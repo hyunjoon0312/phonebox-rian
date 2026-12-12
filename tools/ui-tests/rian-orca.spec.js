@@ -48,7 +48,7 @@ for (const viewport of [{width:420,height:880},{width:780,height:360},{width:128
     await expect(page.locator('#list img')).toHaveCount(0);
     expect(await page.evaluate(() => window.injected)).toBeUndefined();
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
-    for (const selector of ['#active','#refresh','#search']) {
+    for (const selector of ['#active','#refresh',viewport.width < 500 ? '#toggle-search' : '#search']) {
       expect((await page.locator(selector).boundingBox()).height).toBeGreaterThanOrEqual(42);
     }
     await page.locator('[data-session-id="2"]').click();
@@ -147,9 +147,11 @@ test('connection loss keeps the last useful list, disables control and recovers 
   await expect(page.locator('[data-session-id="1"]')).toBeDisabled();
   await page.clock.fastForward(2001);
   await expect(page.locator('#message')).toHaveText('Offline');
+  await expect(page.locator('#footer')).toHaveClass('error');
   await push(page,sessions,3);
   await expect(page.locator('[data-session-id="1"]')).toBeEnabled();
   await expect(page.locator('#message')).toHaveText('다시 연결되었습니다');
+  await expect(page.locator('#footer')).toHaveClass('quiet');
   await page.clock.fastForward(26000);
   await expect(page.locator('[data-session-id="1"]')).toBeDisabled();
 });
@@ -266,7 +268,8 @@ test('keyboard focus remains visible and Enter opens the previous session', asyn
   await page.setViewportSize({width:375,height:880});
   await load(page);
   await push(page,sessions,2,{}, {currentId:1,previousId:3,revision:2});
-  await page.locator('#search').focus();
+  await page.locator('#toggle-search').press('Enter');
+  await expect(page.locator('#search')).toBeFocused();
   expect(await page.locator('#search').evaluate(e => getComputedStyle(e).outlineStyle)).toBe('solid');
   await page.locator('#reopen').focus();
   expect(await page.locator('#reopen').evaluate(e => getComputedStyle(e).outlineStyle)).toBe('solid');
@@ -310,7 +313,7 @@ test('search counts match each tab and switching to the only matches preserves t
   await expect(page.locator('#search')).toHaveValue('archive');
   await expect(page.locator('#list .title')).toHaveText(['Historical completion']);
   await page.locator('#search').fill('claude');
-  await page.getByRole('button',{name:'진행 중에서 1개 보기'}).click();
+  await page.getByRole('button',{name:'현재·최근에서 1개 보기'}).click();
   await expect(page.locator('#list .title')).toHaveText(['New completion']);
   await page.locator('#clear').click();
   await expect(page.locator('#search')).toBeFocused();
@@ -386,7 +389,7 @@ test('long titles, previous target and controls reflow in a constrained PhoneBox
 
 test('active summary counts each session once and overflow cue follows the list', async ({page}) => {
   await page.setViewportSize({width:768,height:360});
-  const rows = sessions.map(s => ({...s,recentlyUsed:true}));
+  const rows = sessions.map(s => ({...s,recentlyUsed:true, title:s.title.repeat(4)}));
   await load(page,rows);
   await expect(page.locator('#hint')).toHaveText('작업·대기 1개 · 새 완료 2개 · 최근 4시간 2개');
   await expect(page.locator('#more')).toBeVisible();
@@ -396,4 +399,47 @@ test('active summary counts each session once and overflow cue follows the list'
   await expect(page.locator('#more')).toBeVisible();
   await page.locator('#history').click();
   await expect(page.locator('#more')).toBeHidden();
+});
+
+test('the normal toolbar stays on one row with a previous session and leaves room for the cards', async ({page}) => {
+  const rows = Array.from({length:12}, (_,i) => ({...sessions[0], id:i+1, title:'작업 목록 정리'}));
+  await load(page,rows);
+  await push(page,rows,2,{}, {currentId:1,previousId:2,revision:2});
+  for (const [width,height,minimum] of [[700,300,6],[360,760,7],[320,568,5]]) {
+    await page.setViewportSize({width,height});
+    const list = await page.locator('#list').boundingBox();
+    expect(list.y).toBeLessThanOrEqual(60);
+    expect(list.y+list.height).toBeGreaterThanOrEqual(height-10);
+    expect(await page.locator('.session').evaluateAll((nodes,bottom) =>
+      nodes.filter(n => n.getBoundingClientRect().bottom <= bottom).length, list.y+list.height)).toBeGreaterThanOrEqual(minimum);
+    await expect(page.locator('#reopen')).toHaveAccessibleName(/직전 세션 열기.*작업 목록 정리/);
+    await expect(page.locator('#more')).toBeEmpty();
+  }
+});
+
+test('compact search keeps active filters visible on rotation and resets on close', async ({page}) => {
+  await page.setViewportSize({width:360,height:760});
+  await load(page);
+  const toggle = page.locator('#toggle-search'), input = page.locator('#search');
+  await expect(input).toBeHidden();
+  await toggle.click();
+  await expect(input).toBeFocused();
+  await expect(toggle).toHaveAccessibleName('검색 닫기');
+  await input.fill('archive');
+  await page.locator('#history').click();
+  await expect(page.locator('#list .session')).toHaveCount(1);
+  await page.setViewportSize({width:760,height:360});
+  await expect(toggle).toBeHidden();
+  await input.fill('tools');
+  await page.setViewportSize({width:360,height:760});
+  await expect(input).toBeVisible();
+  await expect(input).toHaveValue('tools');
+  await toggle.click();
+  await expect(input).toBeHidden();
+  await expect(input).toHaveValue('');
+  await expect(page.locator('#list .session')).toHaveCount(2);
+  await toggle.press('Enter');
+  await input.press('Escape');
+  await expect(toggle).toBeFocused();
+  await expect(toggle).toHaveAttribute('aria-expanded','false');
 });
