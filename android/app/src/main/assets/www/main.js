@@ -108,7 +108,7 @@ export const FALLBACK_PAGES = [{
 export const DEFAULT_CFG = {
   weather: { city: 'Tallinn', lat: 59.437, lon: 24.745, unit: 'celsius', model: '' },
   night: { enabled: true, start: '00:30', end: '07:30', brightness: 0.02 },
-  display: { showSeconds: true, idleReturnSec: 90, vibrate: true, confirmHighRiskSecondTap: true, finishToast: true, finishToastSec: 3, finishSound: false, approvalSound: false, notifySound: false, finishTone: 'rising', approvalTone: 'beeps', notifyTone: 'beeps', finishSoundVolume: 70, volumeKeys: true, nightWhenUnreachable: false, unreachableNightDelayMin: 5, controlsSide: 'none', pageBar: 'dots', pageBarSide: 'bottom' },
+  display: { showSeconds: true, idleReturnSec: 90, vibrate: true, sessionFlash: false, lockClockStyle: 'classic', confirmHighRiskSecondTap: true, finishToast: true, finishToastSec: 3, finishSound: false, approvalSound: false, notifySound: false, finishTone: 'rising', approvalTone: 'beeps', notifyTone: 'beeps', finishSoundVolume: 70, volumeKeys: true, nightWhenUnreachable: false, unreachableNightDelayMin: 5, controlsSide: 'none', pageBar: 'dots', pageBarSide: 'bottom' },
   opencode: { alwaysCountdownSec: 10 },
   workBuddy: { alwaysCountdownSec: 10 },
   pages: FALLBACK_PAGES,
@@ -129,6 +129,8 @@ let writeBarrier = 0; // config reads numbered below this started before the pan
 export let online = null;
 let offlineGeneration = 0;
 export let lastTouch = Date.now();
+let lastMacActivity = 0;
+let macClock = false; // transient, never stored as the user's AOD preference
 export let lastUserTouch = 0;     // last real touch or key (rules wait a while after it)
 let lastFrameTouch = 0;           // Custom HTML touches also pause rotation, but don't defer rule switches
 export let wakeUntil = 0;
@@ -212,7 +214,7 @@ export async function api(path, method = 'GET', timeout = 2500) {
   try {
     const work = (async () => {
       // the app's bridge waits as long as this call does (X-PhoneBox-Timeout), not its own 4 s (#720)
-      const r = await fetch(API + path, { method, signal: ctl.signal, cache: 'no-store', headers: { ...PANEL_HEADERS, 'X-PhoneBox-Timeout': String(timeout) } });
+      const r = await fetch(API + path, { method, priority: method === 'POST' ? 'high' : 'auto', signal: ctl.signal, cache: 'no-store', headers: { ...PANEL_HEADERS, 'X-PhoneBox-Timeout': String(timeout) } });
       if (!r.ok) throw Object.assign(new Error('HTTP ' + r.status), { status: r.status });
       const ct = r.headers.get('content-type') || '';
       // Awaited on purpose: the timer is cleared in finally, so returning the promise unawaited let a response that
@@ -233,7 +235,26 @@ export function buzz(pattern, strength = 0) {
 }
 const completionPatterns = new Map([['single', '0,70'], ['long', '0,240']]);
 const completionStrengths = new Map([['soft', 35], ['medium', 65], ['strong', 100]]);
+// A burst of session updates produces one gentle pulse. A prompt takes priority.
+function lightEdges(kind) {
+  if (PREVIEW || nightOn || document.hidden || !cfg.display?.sessionFlash) return;
+  const active = document.querySelector('.session-flash');
+  if (active) {
+    if (kind === 'input') active.dataset.kind = kind;
+    return;
+  }
+  const edge = h('div', 'session-flash');
+  edge.dataset.kind = kind;
+  edge.setAttribute('aria-hidden', 'true');
+  document.body.append(edge);
+  setTimeout(() => edge.remove(), 1900);
+}
+function sessionAttention(pattern) {
+  if (cfg.display?.sessionFlash) lightEdges('input');
+  else buzz(pattern);
+}
 function buzzCompletion() {
+  if (cfg.display?.sessionFlash) return lightEdges('done');
   const d = cfg.display;
   buzz(completionPatterns.get(d?.finishVibrationPattern) ?? '0,70,110,70', completionStrengths.get(d?.finishVibrationStrength));
 }
@@ -596,8 +617,38 @@ const fmtNightClock = (d) => fmtClock(d.getHours(), d.getMinutes(), clockPeriod(
 // phone held upright or a 12-hour time with its period fits instead of being cut off (#1207)
 function showNightClock(d) {
   const el = $('nClock'), text = fmtNightClock(d);
-  el.textContent = text;
+  const style = macClock ? cfg.display?.lockClockStyle || 'classic' : 'classic';
+  if (el.dataset.style === style && el.dataset.time === text) return;
+  const previous = el.dataset.style === style ? el.dataset.time : '';
+  el.dataset.style = style;
+  el.dataset.time = text;
   el.style.setProperty('--n', String(Math.max(5, text.length)));
+  if (style === 'flip') {
+    const [hm, ...period] = text.split(' ');
+    const cards = hm.split(':').map((v, i) => {
+      const card = h('span', 'flip-card', v);
+      const old = previous && previous.split(' ')[0].split(':')[i];
+      if (old && old !== v && !eInk) {
+        card.dataset.old = old;
+        card.dataset.new = v;
+      }
+      return card;
+    });
+    const colon = h('span', 'flip-colon', ':');
+    el.replaceChildren(cards[0], colon, cards[1]);
+    if (period.length) el.append(h('small', null, ' ' + period.join(' ')));
+  } else if (style === 'analog') {
+    const dial = h('span', 'lock-dial');
+    dial.setAttribute('aria-hidden', 'true');
+    for (let i = 0; i < 12; i++) {
+      const line = h('i');
+      line.style.transform = 'rotate(' + (i * 30) + 'deg)';
+      dial.append(line);
+    }
+    dial.style.setProperty('--hour', (d.getHours() * 30 + d.getMinutes() / 2) + 'deg');
+    dial.style.setProperty('--minute', (d.getMinutes() * 6) + 'deg');
+    el.replaceChildren(dial, h('span', null, text));
+  } else el.textContent = text;
 }
 export const fmtHM = (d) => fmtClock(d.getHours(), d.getMinutes());
 export const fmtTime = (ms) => { const s = Math.max(0, Math.floor(ms / 1000)), m = Math.floor(s / 60); return (m >= 60 ? Math.floor(m / 60) + ':' + pad(m % 60) : m) + ':' + pad(s % 60); };
@@ -1065,20 +1116,44 @@ export function olderVersion(a, b) {
   return false;
 }
 
+// Use the reported windows, never the order of the limits. Codex may report only
+// a weekly limit. Model-specific weekly detail stays on the full quotas page.
+function clockQuotas(options) {
+  const wanted = providersFor(options);
+  const row = h('div', 'clock-quotas');
+  for (const p of quotaProviders()) {
+    if (!quotaWanted(wanted, p.id)) continue;
+    const limits = (p.limits || []).filter(l => Number.isFinite(l.percent));
+    const short = limits.find(l => l.label === '5-hour session' || l.label === '5-hour');
+    const weekly = limits.find(l => l.label === 'Weekly');
+    const shown = short || weekly ? [short, weekly].filter(Boolean) : limits.slice(0, 1);
+    if (!shown.length && !p.error) continue;
+    const group = h('span', 'qm', h('bdi', 'qm-name', p.name));
+    if (!shown.length) group.append(' —');
+    for (const [i, limit] of shown.entries()) {
+      const label = quotaText(limit === short ? '5-hour' : limit.label);
+      const value = h('bdi', 'qm-value', Math.round(limit.percent) + '%');
+      value.dir = 'ltr';
+      if (limit.percent >= 95) value.classList.add('critical');
+      else if (limit.percent >= 80) value.classList.add('warning');
+      group.append(h('span', 'qm-window', i ? ' · ' : ' ', label, ' ', value));
+    }
+    row.append(group);
+  }
+  if (!row.childElementCount) return null;
+  const usage = h('div', 'clock-usage', h('span', 'usage-title', t('panel.clockUsage')), row);
+  usage.setAttribute('role', 'group');
+  usage.setAttribute('aria-label', t('panel.clockUsage'));
+  return usage;
+}
+
 export function renderStatus(el, o = {}) {
   el.pbStatusOptions = o; // for onAppUpdate, which redraws the line at once
   const via = transport();
   const name = online ? (D.state?.host || 'PC') + (via === 'wifi' ? ' · ' + t('status.wiFi') : via === 'usb' ? ' · ' + t('status.usb') : '') : online === false ? t('panel.pcNotConnected') : t('panel.connecting');
-  const kids = [h('span', 'dot ' + (online ? 'on' : online === false ? 'off' : '')), h('span', null, name)];
+  const kids = [h('span', 'dot ' + (online ? 'on' : online === false ? 'off' : '')), h('span', 'connection-name', name)];
   const bat = phoneBattery();
   if (bat) kids.push(h('span', 'sep', '·'), h('span', null, bat));
-  for (const p of quotaProviders()) {
-    const l = p.limits?.[0];
-    if (!l || !quotaWanted(providersFor(o), p.id)) continue;
-    const s = h('span', 'qm', h('span', 'sep', '·'), p.name + ' ', h('b', null, Math.round(l.percent) + '%'));
-    if (l.percent >= 95) s.style.color = '#f87171'; else if (l.percent >= 80) s.style.color = '#fbbf24';
-    kids.push(s);
-  }
   const waiting = (D.work?.sessions || []).filter((s) => s.status === 'waiting').length;
   if (waiting) kids.push(h('span', 'sep', '·'), h('span', 'smini', t('status.waitingCount', { n: waiting })));
   const u = D.state?.update;
@@ -1115,10 +1190,10 @@ export function renderStatus(el, o = {}) {
   }
   // the rebuild replaces the update notice: a keyboard that was on it stays on it
   const hadFocus = el.contains(document.activeElement) && document.activeElement.matches('[data-app-update]');
-  el.replaceChildren(...kids);
+  const quotas = clockQuotas(o);
+  el.replaceChildren(h('div', 'connection-line', kids));
+  if (quotas) el.append(quotas);
   if (hadFocus) el.querySelector('[data-app-update]')?.focus();
-  // Too long for the widget: drop the quota summaries, the most dispensable part.
-  while (el.scrollWidth > el.clientWidth + 1 && el.querySelector('.qm')) [...el.querySelectorAll('.qm')].pop().remove();
 }
 
 // ---------------------------------------------------------------- shortcuts
@@ -1692,7 +1767,7 @@ export function notifyTransitions(sessions, changes = null) {
       finished++;
     } else if (workLoaded && before && before !== s.status) {
       if (s.status === 'waiting') {
-        buzz('0,90,90,90,90,160');
+        sessionAttention('0,90,90,90,90,160');
         toast(s.waitingFor || t('panel.needsInput'), 'err', s.name);
       }
       // WorkBuddy has no idle: its busy turn ends as completed, stopped or failed. A failed turn
@@ -1700,7 +1775,7 @@ export function notifyTransitions(sessions, changes = null) {
       // finish toast off), and a feed that went quiet (unknown) says nothing: the row's STALE badge
       // shows it, and a lost feed is not a finished turn.
       else if (s.tool === 'workbuddy' && before === 'busy' && s.status === 'failed') {
-        buzz('0,90,90,90,90,160');
+        sessionAttention('0,90,90,90,90,160');
         toast(t('sess.failed'), 'err', s.name);
       } else if (s.tool === 'workbuddy' && before === 'busy' && (s.status === 'completed' || s.status === 'stopped')) {
         buzzCompletion();
@@ -1917,6 +1992,32 @@ armButton($('psAll'), t('panel.tapToConfirm'), async () => {
 });
 $('psClose').addEventListener('click', () => { haptic(); closeSheet(); });
 
+// The optional Orca adapter publishes snapshots, even on pages without a sessions widget.
+// Establish a baseline after startup or a gap. Reviewing an old completion is not a new event.
+let orcaStates = new Map(), orcaStamp = 0;
+function notifyOrca(data) {
+  if (!cfg.display?.sessionFlash || !data?.ok || !Array.isArray(data.sessions) ||
+      !Number.isFinite(data.updatedAt) || data.disabled) {
+    orcaStates.clear();
+    orcaStamp = 0;
+    return;
+  }
+  if (data.updatedAt <= orcaStamp) return;
+  const next = new Map();
+  const fresh = data.updatedAt - orcaStamp < 45000 && Math.abs(agentClock() - data.updatedAt) < 45000;
+  for (const row of data.sessions) {
+    if (!row?.id) continue;
+    const prev = orcaStates.get(row.id);
+    const input = row.state === 'waiting' || row.state === 'blocked';
+    if (fresh && prev && !prev.input && input) lightEdges('input');
+    else if (fresh && prev && row.state === 'done' && (prev.state === 'working' ||
+      (row.reviewPending && row.completedAt > orcaStamp && row.completedAt > prev.completedAt))) lightEdges('done');
+    next.set(row.id, { state: row.state, input, completedAt: row.completedAt || 0 });
+  }
+  orcaStates = next;
+  orcaStamp = data.updatedAt;
+}
+
 // ---------------------------------------------------------------- pushed data (webhook API)
 export function applyPushChange(d) {
   if (!d || typeof d.version !== 'number') return;
@@ -2080,7 +2181,7 @@ export function renderApproval() {
     // before the night screen wakes: chime() keeps quiet at night, like the finish sound
     if (cfg.display?.approvalSound) playConfiguredSound('approval', cfg.display.finishSoundVolume ?? 70);
     if (nightOn) { wakeUntil = Date.now() + 60_000; setNight(false); }
-    buzz('0,120,80,120,80,240');
+    sessionAttention('0,120,80,120,80,240');
     // A prompt whose answer is still in flight comes back locked: it can be shown again while its own post runs.
     // The Send button and the typed draft belong to the previous question: this one starts clean.
     $('apAllow').disabled = $('apDeny').disabled = $('apAlways').disabled = $('apSkip').disabled = $('apCustomSend').disabled = submitting.has(a.id);
@@ -2573,6 +2674,7 @@ export function buildLayout() {
   applyCustomFont(); // the widgets drawn now decide whether the custom font is needed
   curPage = -1;
   goPage(idx, true);
+  if (!$('overview').hidden) renderOverviewTiles();
   requestAnimationFrame(() => setActive(true));
 }
 
@@ -2586,6 +2688,7 @@ export function runUpdate(m, kind, background = false) {
 
 /** Delivers fresh data to the widgets on the visible pages; the others catch up when they come into view. */
 export function emit(kind, alarmsOnly = false) {
+  if (kind === 'push') notifyOrca(D.push['orca-sessions']?.data);
   const act = activeSet();
   for (const m of mounted) {
     if (!m.def.needs.includes(kind)) continue;
@@ -3069,15 +3172,15 @@ export function requestBack(rule) {
   soon();
 }
 
-/** Seconds of no touch after which this page goes home (0 = stay). */
+/** Seconds without panel or Mac input before this page goes home (0 = stay). */
 const idleLimit = () => pages[curPage]?.idleSec ?? dsp().idleReturnSec ?? 90;
 function idleDue() {
-  if (pagePaused) return false;
+  if (pagePaused || macClock) return false;
   const idle = idleLimit();
   if (!(idle > 0)) return false;
   const maxHold = (dsp().holdMaxMin ?? 30) * 60_000;
   const held = ruleHold && curPage === ruleHold.page && (!maxHold || Date.now() - ruleHold.at < maxHold);
-  return !held && Date.now() - Math.max(lastTouch, lastNav) > idle * 1000
+  return !held && Date.now() - Math.max(lastTouch, lastNav, lastMacActivity) > idle * 1000
     && (curPage !== homeIndex() || !!sheet || !$('overview').hidden);
 }
 
@@ -3150,6 +3253,7 @@ function nextRequest() {
 /** Why a request has to wait, or '' when it may go. */
 function waitReason(req) {
   if (!$('approval').hidden) return 'after the permission prompt';
+  if (macClock) return t('panel.pagePausedWait');
   if (req.kind === 'home') return '';
   if (pagePaused) return t('panel.pagePausedWait');
   if (sheet || !$('overview').hidden) return 'waits until you are done';
@@ -3331,29 +3435,63 @@ export function onScroll() {
 pager.addEventListener('scroll', onScroll, { passive: true });
 
 let overviewOpener;
+
+// Describe the widget, never copy live content, controls or private data into the picker.
+const overviewNames = {
+  quotas: 'AI quotas', sessions: 'AI sessions', meters: 'Memory & disks', html: 'HTML',
+  worldclock: 'World clocks', analog: 'Analog clock', topprocs: 'Top processes',
+  pagebuttons: 'Page buttons', stat: 'Metric tile', gpu: 'GPU',
+};
+function overviewMark({ w, at, o }) {
+  const metricId = w.type === 'chart' ? o.metrics?.[0] : (w.type === 'stat' || w.type === 'gauge') ? o.metric : null;
+  const metric = METRICS[metricId];
+  const name = overviewNames[w.type] || w.type.replace(/-/g, ' ').replace(/^./, c => c.toUpperCase());
+  const title = w.type === 'forecast' ? tp(name) : I18n?.tc(name) || name;
+  const label = metric?.label ? tp(metric.label) : title === name ? tp(name) : title;
+  const glyph = w.type === 'html' ? icon('app-window') : emo(WIDGET_ICONS[w.type] || (w.type === 'stocks' ? '📈' : '◻'));
+  const mark = h('span', metric?.label ? 'ov-metric' : null, h('i', null, glyph), h('small', null, label));
+  mark.style.gridArea = `${at.y + 1} / ${at.x + 1} / span ${at.h} / span ${at.w}`;
+  if (metric?.color) mark.style.setProperty('--ov-ink', `var(${metric.color})`);
+  return mark;
+}
+
+function sizeOverview() {
+  const grid = pager.querySelector('.grid');
+  if (grid?.clientHeight) $('ovGrid').style.setProperty('--ov-ratio', grid.clientWidth / grid.clientHeight);
+}
+
+function renderOverviewTiles() {
+  const container = $('ovGrid');
+  const focused = container.contains(document.activeElement);
+  const focusId = document.activeElement?.dataset?.pageId;
+  // Use the mounted placements, including portrait packing, hidden widgets and tablet rows.
+  const marks = pages.map(() => []);
+  for (const { pi, ctx } of mounted) marks[pi].push(overviewMark(ctx));
+  const tiles = pages.map((p, i) => {
+    const grid = pager.children[i].querySelector('.grid');
+    const map = h('div', 'ov-map', marks[i]);
+    map.setAttribute('aria-hidden', 'true');
+    map.style.gridTemplateColumns = grid.style.gridTemplateColumns;
+    map.style.gridTemplateRows = grid.style.gridTemplateRows;
+    const title = h('div', 'ov-name', h('b', null, `${i + 1}`), rich(` ${p.icon || ''} ${p.title || ''}`));
+    const tile = h('button', 'ov-tile' + (i === curPage ? ' on' : ''), map, title);
+    tile.dataset.pageId = p.id;
+    if (i === curPage) tile.setAttribute('aria-current', 'page');
+    tile.title = p.title || '';
+    tile.addEventListener('click', (e) => { e.stopPropagation(); haptic(); closeOverview(); goPage(i, true); });
+    return tile;
+  });
+  container.style.setProperty('--n', pages.length === 5 || pages.length === 6 ? 3 : Math.min(4, pages.length));
+  container.classList.toggle('ov-three-rows', pages.length >= 7 && pages.length <= 9);
+  container.replaceChildren(...tiles);
+  sizeOverview();
+  if (focused) (tiles.find(tile => tile.dataset.pageId === focusId) || tiles[curPage])?.focus();
+}
+
 export function openOverview() {
   haptic();
   const ov = $('overview');
-  const tile = (p, i) => {
-    const g = designGrid(window.innerWidth, window.innerHeight, gridOptions());
-    const map = h('div', 'ov-map', p.widgets.flatMap((w) => {
-      const at = landscapePlace(w) && placeWidget(w, g.cols, g.rows);
-      if (!at) return [];
-      const b = h('span', null, emo(WIDGET_ICONS[w.type] || '◻'));
-      b.style.gridArea = `${at.y + 1} / ${at.x + 1} / span ${at.h} / span ${at.w}`;
-      return [b];
-    }));
-    // Tracks follow the same grid as the icons, even when the page layout was not rebuilt after a resize.
-    map.setAttribute('aria-hidden', 'true');
-    map.style.gridTemplateColumns = `repeat(${g.cols}, 1fr)`;
-    map.style.gridTemplateRows = `repeat(${g.rows}, 1fr)`;
-    const t = h('button', 'ov-tile' + (i === curPage ? ' on' : ''), map, h('div', 'ov-name', h('b', null, `${i + 1}`), rich(` ${p.icon || ''} ${p.title}`)));
-    if (i === curPage) t.setAttribute('aria-current', 'page');
-    t.title = p.title || '';
-    t.addEventListener('click', (e) => { e.stopPropagation(); haptic(); closeOverview(); goPage(i, true); });
-    return t;
-  };
-  $('ovGrid').replaceChildren(...pages.map(tile));
+  renderOverviewTiles();
   renderRulesBtn();
   renderAodBtn();
   // the phone's own Phone bridge screen (clipboard sharing with a Mac): only inside the Android app, and only when the agent
@@ -3372,7 +3510,6 @@ export function openOverview() {
   oc.hidden = PREVIEW || !bridge?.connectionSettings;
   oc.replaceChildren(icon('wifi', 'm'), t('status.wiFi'));
   renderOverviewPcs();
-  $('ovGrid').style.setProperty('--n', Math.min(4, Math.ceil(Math.sqrt(pages.length * 1.6))));
   if (ov.hidden) overviewOpener = document.activeElement;
   ov.hidden = false;
   if ($('approval').hidden) {
@@ -3813,6 +3950,7 @@ function isTouching(now = Date.now()) {
 const extendWake = (now = Date.now()) => { if (aodOn && nightOn) return; wakeUntil = Math.max(wakeUntil, now + WAKE_MS); };
 
 function wakeFromNight(now = Date.now()) {
+  if (macClock) return;
   if (aodOn && nightOn) { showAodExit(); return; }
   extendWake(now);
   if (darkRoom) {
@@ -3830,6 +3968,7 @@ function recordInteraction(now = Date.now()) {
 
 /** Called by the Android shell (volume keys) and by arrow keys in a desktop browser. */
 window.onAndroidKey = (k) => {
+  if (macClock) return;
   const wasNight = nightOn;
   recordInteraction();
   if (wasNight) return;
@@ -3846,6 +3985,7 @@ function aodKey(back) {
 }
 const AOD_KEYS = ['Enter', ' ', 'Escape', 'Backspace', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'];
 document.addEventListener('keydown', (e) => {
+  if (macClock) return;
   // a permission prompt over AOD keeps its own keys: Enter on Deny must answer it, not move to the way out of AOD
   if (aodOn && nightOn && $('approval').hidden && !e.altKey && !e.ctrlKey && !e.metaKey && AOD_KEYS.includes(e.key)) {
     if (e.target === $('nAodExit') && (e.key === 'Enter' || e.key === ' ')) return; // the button's own click ends AOD
@@ -3869,6 +4009,7 @@ document.addEventListener('keydown', (e) => {
   else if (e.key === 'o') ($('overview').hidden ? openOverview() : closeOverview());
 });
 window.onAndroidBack = () => {
+  if (macClock) return;
   if (!$('approval').hidden) return; // answer it (or let it time out); Back must not dismiss a permission prompt
   if (aodOn && nightOn) { aodKey(true); return; }
   const noteEdit = document.querySelector('.note-edit');
@@ -3880,7 +4021,10 @@ window.onAndroidBack = () => {
   else if (curPage !== homeIndex()) goPage(homeIndex(), true);
   else openOverview();
 };
-window.addEventListener('resize', () => { buildLayout(); goPage(curPage, true); fitPageBar(); });
+window.addEventListener('resize', () => {
+  buildLayout(); goPage(curPage, true); fitPageBar();
+  if (!$('overview').hidden) sizeOverview();
+});
 
 let lastMoveTouch = 0;
 function noteMove() {
@@ -3891,6 +4035,8 @@ function noteMove() {
   recordInteraction(now);
 }
 function onTouchBegin(e) {
+  // If the Mac went to sleep while locked, allow an explicit tap to leave the disconnected clock.
+  if (macClock && online === false) updateMacSession(null);
   if (navQueue.length) { navQueue = navQueue.filter((r) => r.kind !== 'home'); pump(); }
   recordInteraction();
 }
@@ -3984,7 +4130,24 @@ export function isNight(now) {
   return a <= b ? t >= a && t < b : t >= a || t < b;
 }
 
+function updateMacSession(session) {
+  if (PREVIEW) return;
+  const locked = session?.locked === true;
+  if (session?.active || (macClock && !locked)) lastMacActivity = Date.now();
+  if (macClock === locked) return;
+  macClock = locked;
+  document.body.classList.toggle('mac-clock', locked);
+  if (locked) {
+    setTorch(false);
+    showNightClock(new Date());
+    // Drop a pending idle return before it can change the page behind the clock.
+    navQueue = navQueue.filter(r => r.kind !== 'home');
+    if (navCount?.req.kind === 'home') { navCount = null; renderNav(); }
+  }
+}
+
 export function setNight(on) {
+  if (macClock && !on) return;
   if (on === nightOn) return;
   nightOn = on;
   document.body.classList.toggle('night', on);
@@ -4109,8 +4272,14 @@ function reconcileUnreachableNight(now = new Date()) {
   const dark = darkRoom && cfg.display?.nightWhenDark === true;
   // a running rule can hold the night screen up (its "night" action): the agent's active list carries ids only, so match them against cfg.rules
   const ruleNight = (D.state?.rules || []).some((id) => (cfg.rules || []).some((r) => r.id === id && r.then === 'night'));
-  setNight(aodOn ? Date.now() > wakeUntil
-    : (isNight(now) || dark || unreachable || ruleNight) && Date.now() > wakeUntil && !isTouching());
+  const scheduled = isNight(now) || dark || unreachable || ruleNight;
+  // In daylight the regular night palette and 2% backlight are too dim to read across a desk.
+  const daylight = macClock && !scheduled && !aodOn;
+  const changed = document.body.classList.contains('mac-day-clock') !== daylight;
+  if (changed) document.body.classList.toggle('mac-day-clock', daylight);
+  const night = macClock || (Date.now() > wakeUntil && (aodOn || (scheduled && !isTouching())));
+  if (changed && night === nightOn) applyBrightness(true);
+  setNight(night);
 }
 /**
  * Before widgets are built: a timer that ran out while the panel was closed rings during the build, so the night
@@ -4134,6 +4303,7 @@ export function applyBrightness(force = false) {
   if (!bridge) return;
   let v = -1; // the phone's own setting
   if (torchOn === 'screen') v = 1;
+  else if (nightOn && document.body.classList.contains('mac-day-clock')) v = 0.25;
   else if (nightOn) v = cfg.night?.brightness ?? 0.02;
   else if (cfg.display?.autoBrightness && lux != null) v = luxToBrightness(lux);
   if (!force && lastBrightness != null && v >= 0 && lastBrightness >= 0 && Math.abs(v - lastBrightness) < 0.04) return;
@@ -4243,7 +4413,7 @@ function wakeFromDim() {
 
 export function applyBurnIn() {
   const d = cfg.display || {};
-  const shift = d.pixelShift === true && !PREVIEW;
+  const shift = (d.pixelShift === true || macClock) && !PREVIEW;
   const distance = d.pixelShiftDistance === 4 || d.pixelShiftDistance === 8 ? d.pixelShiftDistance : 2;
   document.body.classList.toggle('shifted', shift);
   document.body.classList.toggle('shifted-grid', shift && distance > 2);
@@ -4660,6 +4830,7 @@ export function applyState(s, replayGen = null) {
   if (!fresh) return replayGen === evGen;
   const shownMedia = effectiveMedia(s.media); // s.media stays the agent's own reading (see above)
   D.state = s;
+  updateMacSession(s.macSession);
   media = shownMedia;
   setOnline(true);
   if (s.cfgVersion !== undefined && cfgVersion !== null && s.cfgVersion !== cfgVersion) loadConfig();
@@ -4737,6 +4908,11 @@ document.addEventListener('visibilitychange', () => {
 });
 // what the paused panel skipped is fetched at once, not at the next interval
 function wokeUp() {
+  // Resume even while offline or in backoff. Do not replay a control request.
+  if (!PREVIEW) {
+    pollFails = 0;
+    if (!polling) { clearTimeout(pollTimer); poll(); }
+  }
   if (!online) return;
   loadConfig(); loadPush(); loadApprovals();
   watchMedia(true);
@@ -4748,13 +4924,16 @@ function wokeUp() {
 
 // Failed polls in a row. While the agent can't be reached, the poll waits 2, 4, 8 and then 10 s between attempts instead
 // of 1 s (#1035): each attempt costs the app a connection, and 10 s is still a quick return once the computer is back.
-let pollFails = 0;
+let pollFails = 0, polling = false, pollTimer = 0;
 export const pollWait = (fails) => (fails > 0 ? Math.min(10_000, 1000 * 2 ** fails) : 1000);
 
 export async function poll() {
   // a pending replay must go through even while the stream is live: the stream only sends events newer than
   // its own connect, so the poll is the only way to get the ones the restarted agent queued before it
-  if (idle()) { setTimeout(poll, 2000); return; }
+  if (polling) return;
+  clearTimeout(pollTimer);
+  if (idle()) { pollTimer = setTimeout(poll, 2000); return; }
+  polling = true;
   if (!streaming() || evReplay) {
     const replay = evReplay, gen = evGen;
     try {
@@ -4766,7 +4945,9 @@ export async function poll() {
     }
     catch (_) { if (!streaming()) { setOnline(false); pollFails++; } }
   } else pollFails = 0; // the live stream answers
-  setTimeout(poll, pollWait(pollFails));
+  polling = false;
+  // iOS polls rather than streaming. Shorten only the wait for a Mac unlock.
+  pollTimer = setTimeout(poll, macClock && !pollFails && !streaming() ? 225 : pollWait(pollFails));
 }
 
 // The status pulses (session dots, OBS LED, on-air sign, dictation mic, radio equalizer) are stepped here, not by CSS animations:

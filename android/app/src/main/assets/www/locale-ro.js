@@ -103,7 +103,7 @@ window.PhoneBoxLocaleData = Object.assign(window.PhoneBoxLocaleData || {}, {
       "panel.dismissWebview": "Închide avertismentul WebView",
       "panel.stay": "Rămâi",
       "panel.goNow": "Mergi acum",
-      "panel.nobodyAround": "Nu e nimeni prin preajmă",
+      "panel.nobodyAround": "Inactivitate",
       "panel.done": "Gata",
       "panel.pageSwitch": "Schimbare de pagină",
       "panel.switchingTo": "Se trece la {target}",

@@ -472,6 +472,10 @@ public sealed class DisplayConfig
     public int IdleReturnSec { get; set; } = 90;
     /// <summary>Vibrate when a session finishes or needs input.</summary>
     public bool Vibrate { get; set; } = true;
+
+    /// <summary>Use an edge light instead of vibration for session events.</summary>
+    public bool SessionFlash { get; set; }
+    public string LockClockStyle { get; set; } = "classic";
     /// <summary>
     /// High-risk Allow / Always / approve* need a second tap on the phone (today's behaviour, on by default).
     /// Turning it off removes only that second tap; the high-risk banner and the countdown stay (#1379).
@@ -1372,6 +1376,7 @@ public sealed class Shortcut
     /// <summary>How big the icon (emoji or picture) is on the phone's key: empty = default, "m", "l" or "max" (fills the key).</summary>
     [JsonConverter(typeof(IconSizeJsonConverter))]
     public string? IconSize { get; set; }
+    public bool SiteIcon { get; set; }
     public static readonly string[] IconSizes = ["m", "l", "max"];
     /// <summary>A program, address or file; or builtin:lock / monitor-off / mute / keys / text / macro, or the phone
     /// mic command (builtin:phone-mic, see PhoneDevices).</summary>
@@ -1734,6 +1739,7 @@ public sealed partial class ConfigStore(string path)
         c.Display.HoldMaxMin = Math.Clamp(c.Display.HoldMaxMin, 0, 1440);
         c.Display.RotationSec = Math.Clamp(c.Display.RotationSec, 5, 3600);
         c.Display.FinishToastSec = FinishToastSecJsonConverter.Snap(c.Display.FinishToastSec);
+        c.Display.LockClockStyle = c.Display.LockClockStyle is "flip" or "analog" or "minimal" ? c.Display.LockClockStyle : "classic";
         c.Display.FinishVibrationPattern = c.Display.FinishVibrationPattern is "single" or "long" ? c.Display.FinishVibrationPattern : "default";
         c.Display.FinishVibrationStrength = c.Display.FinishVibrationStrength is "soft" or "medium" or "strong" ? c.Display.FinishVibrationStrength : "default";
         c.Display.FinishSoundVolume = Math.Clamp(c.Display.FinishSoundVolume, 10, 100);

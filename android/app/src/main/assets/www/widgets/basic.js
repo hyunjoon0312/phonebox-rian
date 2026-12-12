@@ -1304,8 +1304,8 @@ W.sessions = {
             h('span', 'st'), h('span', 'tl ' + s.tool, toolIcon(s.tool)),
             // inside the name's column, so the bar and the list sit under the meta line across its width
             h('span', 'sess-main', h('span', 'nm', titleOf(s)), h('span', 'sess-meta', [
-              folderOf(s),
-              [s.model, s.effort].filter(Boolean).join(' · ') || statusText(s),
+              ...(['waiting', 'failed'].includes(s.status) ? [statusText(s), folderOf(s), s.model, s.effort]
+                : [folderOf(s), [s.model, s.effort].filter(Boolean).join(' · ') || statusText(s)]),
               // the running step's name, unless the full list below already shows it (past the 50 steps sent, it doesn't)
               prog ? tpv('{done}/{total} steps', { done: prog.done, total: prog.total })
                 + (prog.current && (detail !== 'full' || !prog.steps?.some((st) => st.status === 'in_progress')) ? ' · ' + prog.current : '') : '',

@@ -251,6 +251,9 @@ table.items td.val { font-family: Consolas, monospace; font-size: 12px; max-widt
 .swatches button.on { border-color: var(--text); }
 .emojis { display: flex; gap: 2px; flex-wrap: wrap; margin-top: 4px; }
 .emojis button { border: 0; background: none; font-size: 18px; width: 30px; height: 30px; border-radius: 6px; cursor: pointer; color: inherit; display: inline-grid; place-items: center; }
+.site-icon[hidden] { display: none; }
+#editor .shortcut-palette button { width: 40px; height: 40px; }
+.shortcut-palette button[aria-pressed="true"] { outline: 2px solid var(--accent); outline-offset: -2px; }
 .emojis button:hover { background: var(--panel-2); }
 input[type=color] { width: 42px; height: 34px; border: 1px solid var(--line); border-radius: 8px; background: var(--panel-2); padding: 2px; }
 .icon-input { width: 70px; text-align: center; font-size: 20px; }
@@ -613,6 +616,40 @@ input[type="checkbox"]:not(.switch input) { min-width: 24px; min-height: 24px; m
   #peHead .icon-input + input { grid-column: 2 / -1; width: 100%; }
   #peHead .check { grid-column: 1 / 3; }
 }
+
+/* Frosted surfaces keep the editor canvas and user-selected panel themes independent. */
+body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif; }
+@media not all and (prefers-reduced-transparency: reduce) {
+  body {
+    background: radial-gradient(ellipse at 7% 4%, #40bece25, transparent 48%),
+      radial-gradient(ellipse at 95% 80%, #8d84ed20, transparent 60%), var(--bg);
+    background-attachment: fixed;
+  }
+  header { background: color-mix(in srgb, var(--panel) 72%, transparent); -webkit-backdrop-filter: saturate(150%) blur(22px); backdrop-filter: saturate(150%) blur(22px); }
+  .card {
+    background: linear-gradient(145deg, #ffffff10, transparent 44%), color-mix(in srgb, var(--panel) 80%, transparent);
+    border-color: color-mix(in srgb, var(--line) 65%, white 15%);
+    box-shadow: 0 6px 24px #14283c0a, inset 0 1px #ffffff25; border-radius: 20px;
+  }
+}
+.stock-search { display: flex; gap: 8px; }
+.stock-search input { flex: 1; min-width: 0; }
+.stock-search :is(input, button), #stockResults button { min-height: 44px; }
+#stockMessage { color: var(--muted); }
+#stockResults { max-height: 240px; overflow-y: auto; }
+#stockResults button {
+  display: flex; align-items: center; gap: 8px; text-align: start; flex-wrap: wrap; cursor: pointer;
+  background: transparent; width: 100%; border: 0; border-bottom: 1px solid var(--line); padding: 9px 6px;
+}
+#stockResults strong { overflow-wrap: anywhere; }
+#stockResults button span, #stockResults button[aria-disabled="true"] b { color: var(--muted); font-size: 13px; }
+#stockResults b { margin-inline-start: auto; color: var(--accent); }
+#stockResults button:hover, .stock-chip:hover { background: var(--panel-2); }
+#stockList { display: flex; flex-wrap: wrap; gap: 6px; }
+.stock-chip { min-height: 38px; max-width: 100%; overflow-wrap: anywhere; cursor: pointer; border-radius: 20px; border: 1px solid var(--line); background: var(--panel); padding: 5px 12px; }
+.stock-chip span { margin-inline-start: 8px; font-size: 17px; }
+.stock-manual summary { cursor: pointer; color: var(--muted); padding-block: 8px; }
+.stock-search :focus-visible, #stockResults button:focus-visible, .stock-chip:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
 </style>
 </head>
 <body>
@@ -770,10 +807,23 @@ input[type="checkbox"]:not(.switch input) { min-width: 24px; min-height: 24px; m
 
       <div class="card" data-area="data">
         <h3 data-i18n="s.stocks.title">Stock watchlist</h3>
+        <div class="field">
+          <label for="stockQuery" data-i18n="s.stocks.query">Company or ticker</label>
+          <div class="stock-search">
+            <input id="stockQuery" type="search" autocomplete="off" maxlength="64" placeholder="Apple · NVDA · 삼성전자">
+            <button type="button" id="stockFind" class="btn primary" data-i18n="s.stocks.find">Search</button>
+          </div>
+          <span class="hint" data-i18n="s.stocks.lookup">Search sends your query to NAVER. Select a result and save to update your watchlist.</span>
+          <div id="stockMessage" role="status"></div>
+          <div id="stockResults"></div>
+          <div id="stockList"></div>
+        </div>
+        <details class="stock-manual"><summary data-i18n="s.stocks.manual">Edit symbols manually</summary>
         <div class="field"><label for="stockSymbols" data-i18n="s.stocks.symbols">Symbols (one per line, up to 20)</label>
           <textarea id="stockSymbols" data-bind="stocks" data-type="stock-symbols" rows="3" spellcheck="false" placeholder="sh000001&#10;hk00700&#10;usaapl"></textarea>
           <span class="hint" data-i18n="s.stocks.hint">Use sh, sz or bj for mainland China, hk for Hong Kong, and us for US stocks.</span>
         </div>
+        </details>
       </div>
 
       <div class="card" data-area="data">
@@ -1122,7 +1172,17 @@ input[type="checkbox"]:not(.switch input) { min-width: 24px; min-height: 24px; m
           </div>
           <div class="field" style="max-width:420px"><label data-i18n="s.display.timeFormat">Time format</label>
           <select data-bind="display.hour12" data-type="hour12"><option value="false" data-i18n="s.display.h24">24-hour (14:05)</option><option value="true" data-i18n="s.display.h12">12-hour (2:05 PM)</option><option value="auto" data-i18n="s.display.orientation.auto">Follow the phone</option></select></div>
+        <div class="field" id="lockClockOption" hidden>
+          <label for="lockClockStyle" data-i18n="s.display.lock.style">Mac lock screen clock</label>
+          <select id="lockClockStyle" data-bind="display.lockClockStyle">
+            <option value="classic" data-i18n="s.display.lock.classic">Classic</option>
+            <option value="flip" data-i18n="s.display.lock.flip">Flip</option>
+            <option value="minimal" data-i18n="s.display.lock.minimal">Minimal</option>
+            <option value="analog" data-i18n="s.display.lock.analog">Analog</option>
+          </select>
+        </div>
         <label class="check"><input type="checkbox" data-bind="display.showSeconds"> <span data-i18n="s.display.showSeconds">Show seconds on the clock</span></label>
+        <label class="check"><input type="checkbox" data-bind="display.sessionFlash"> <span data-i18n="s.display.sessionFlash">Light up screen edges instead of session vibrations (mint for completion, amber for input)</span></label>
         <label class="check"><input type="checkbox" data-bind="display.vibrate"> <span data-i18n="s.display.vibrate">Vibrate when a session finishes or needs input</span></label>
         <div class="field" style="max-width:420px">
           <label for="finishVibrationPattern" data-i18n="s.display.finishVibrationPattern">Completion vibration pattern</label>
@@ -1881,7 +1941,7 @@ const rich = (text) => {
 const plain = (text) => String(text == null ? '' : text).replace(EMOJI_RE, '').replace(/\s+/g, ' ').trim();
 
 const COLORS = ['#ef4444', '#f97316', '#f59e0b', '#e5b84b', '#84cc16', '#22c55e', '#14b8a6', '#0ea5e9', '#2f80ed', '#6366f1', '#a855f7', '#ec4899', '#d97757', '#64748b', '#9ca3af'];
-const EMOJIS = ['⌨️', '💻', '📁', '📝', '🌐', '🎧', '🎵', '💬', '📧', '📅', '🧮', '⚙️', '✂️', '📊', '🔇', '🔊', '🌙', '🔒', '🚀', '🐙', '🐳', '🧪', '🛠️', '📦', '🎮', '📷', '🎙️', '⭐', '✳️', '🦊'];
+const QUICK_ICONS = ['⌨️', '💻', '📁', '📝', '🌐', '🎧', '🎵', '💬', '📧', '📅', '🧮', '⚙️', '✂️', '📊', '🔇', '🔊', '🌙', '🔒', '🚀', '🐙', '🐳', '🧪', '🛠️', '📦', '🎮', '📷', '🎙️', '⭐', '✳️', '🦊'];
 let osName = 'windows';
 const PRESETS_LINUX = [
   ['', 'Pick a preset…'],
@@ -4048,6 +4108,75 @@ $('haTest').onclick = async () => {
 };
 // MQTT: the password is write-only. The page never gets it back, only "passwordSet"; typing one replaces it, and a save
 // without one keeps the stored one. "Remove" sends an empty one.
+// Stock search is explicit. Typing and editing the saved list stay on this computer.
+const stockMatches = new Map();
+let stockRequest;
+function stockCodes() {
+  return [...new Set($('stockSymbols').value.toLowerCase().split(/[\n,;]+/).map(s => s.trim()).filter(Boolean))];
+}
+function setStockCodes(codes) {
+  $('stockSymbols').value = codes.join('\n');
+  $('stockSymbols').dispatchEvent(new Event('input', { bubbles: true }));
+}
+function renderWatchlist() {
+  const codes = stockCodes();
+  $('stockList').replaceChildren(...codes.map((code, i) => {
+    const name = stockMatches.get(code)?.name;
+    const label = name ? name + ' · ' + code.slice(2).toUpperCase() : code.toUpperCase();
+    return h('button', { type: 'button', class: 'stock-chip', 'aria-label': t('s.stocks.remove', { name: label }),
+      onclick() {
+        setStockCodes(stockCodes().filter(c => c !== code));
+        $('stockMessage').textContent = '';
+        const buttons = $('stockList').children;
+        (buttons[i] || buttons[i - 1] || $('stockQuery')).focus();
+      } }, label, h('span', { 'aria-hidden': 'true' }, '×'));
+  }));
+  for (const button of $('stockResults').querySelectorAll('button')) {
+    const selected = codes.includes(button.dataset.code);
+    button.setAttribute('aria-disabled', String(selected));
+    button.lastChild.textContent = t(selected ? 's.stocks.added' : 's.stocks.add');
+  }
+}
+async function searchStocks() {
+  const query = $('stockQuery').value.trim();
+  if (!query) { $('stockQuery').focus(); return; }
+  stockRequest?.abort();
+  const request = stockRequest = new AbortController();
+  const message = $('stockMessage');
+  message.textContent = t('s.stocks.loading');
+  $('stockResults').replaceChildren();
+  try {
+    const response = await fetch('/api/settings/stock-search', { method: 'POST', signal: request.signal,
+      headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ query }) });
+    if (!response.ok) throw new Error();
+    const matches = await response.json();
+    if (request.signal.aborted) return;
+    message.textContent = matches.length ? '' : t('s.stocks.none');
+    for (const item of matches) {
+      stockMatches.set(item.code, item);
+      $('stockResults').append(h('button', { type: 'button', 'data-code': item.code, onclick() {
+        const codes = stockCodes();
+        if (codes.includes(item.code)) return;
+        if (codes.length >= 20) { message.textContent = t('s.stocks.limit'); return; }
+        setStockCodes([...codes, item.code]);
+        message.textContent = item.name + ' · ' + t('s.stocks.added');
+      } }, h('strong', {}, item.name), h('span', { dir: 'ltr' }, item.symbol + ' · ' + item.exchange), h('b')));
+    }
+    renderWatchlist();
+  } catch (_) {
+    if (!request.signal.aborted) message.textContent = t('s.stocks.error');
+  }
+}
+$('stockFind').addEventListener('click', searchStocks);
+$('stockQuery').addEventListener('keydown', e => {
+  if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); searchStocks(); }
+});
+$('stockQuery').addEventListener('input', () => {
+  stockRequest?.abort();
+  $('stockMessage').textContent = '';
+  $('stockResults').replaceChildren();
+});
+
 function renderMqtt() {
   const saved = !!cfg.mqtt.passwordSet && cfg.mqtt.password !== '';
   if (cfg.mqtt.passwordSet && cfg.mqtt.password === '') markRemoving(cfg.mqtt);
@@ -5642,9 +5771,10 @@ function paintDeckIcon(ki, s) {
   // the browser logs it, on every render. An agent that cannot say leaves the grid asking as it did before.
   deckUploadsKnown().then((uploads) => {
     if (deckPics.get(s.id) !== mine) return; // replaced or removed while this was in flight
-    if (uploads?.get(s.id)?.upload === false) { deckPics.set(s.id, { none: true }); return; }
+    const site = s.siteIcon && uploads?.get(s.id)?.rev != null;
+    if (!site && uploads?.get(s.id)?.upload === false) { deckPics.set(s.id, { none: true }); return; }
     // upload=true: only a picture the user chose replaces the emoji here; a program's own icon never does
-    return fetch(`/api/shortcuts/icon?id=${encodeURIComponent(s.id)}&upload=true`).then(async (res) => {
+    return fetch(`/api/shortcuts/icon?id=${encodeURIComponent(s.id)}${site ? '' : '&upload=true'}`).then(async (res) => {
       if (deckPics.get(s.id) !== mine) return; // replaced or removed while this was in flight
       if (!res.ok) {
         // a 404 is the agent saying this key has no upload; any other status may pass, so the next card asks again
@@ -5687,6 +5817,26 @@ function renderDeck() {
   renderEditor();
 }
 
+const EXTRA_ICONS = [
+  ['s.k.groupWork', '📂 🗂️ 🗃️ 📋 📌 📎 📑 📄 📚 📖 ✏️ 🖊️ 🔍 🔖 🗒️ 📈 📉 💹 💰 💳 🏦 🎯 ✅ 🗓️ ⏰ ⏱️'],
+  ['s.k.groupTech', '🖥️ 🖱️ 🖨️ 📱 📡 📶 ☁️ 🔗 🧑‍💻 🤖 🧠 🛰️ 💾 💿 🗜️ 🐍 🐧 🐛 🔧 🔨 🧰 ⚡ 🔋 🔌 🔑 🛡️ 🔓'],
+  ['s.k.groupMedia', '▶️ ⏸️ ⏹️ ⏮️ ⏭️ 🔁 🔀 🎶 🎼 🎹 🎸 🎤 📻 📺 🎬 🎞️ 📹 🖼️ 🎨 🖌️ 🎮 🕹️ 📰 🎟️ 🎥'],
+  ['s.k.groupLife', '🏠 🏢 🏫 🏪 💡 ☀️ 🌤️ 🌈 🌎 💧 🔥 🌱 🌿 ☕ 🍎 🛒 🎁 ✈️ 🚗 🚲 🏃 🧘 ❤️ 💜 💙 🟢 🔴'],
+  ['s.k.groupChat', '📞 ☎️ 📲 📨 📥 📤 ✉️ 💌 📬 🔔 🔕 📢 👤 👥 🙋 👋 💭 🔄 ↩️ ⬆️ ⬇️ ⬅️ ➡️ 🔝 🆕']
+];
+function shortcutPicker(input, choose) {
+  const area = h('div', { class: 'emojis shortcut-palette' });
+  const groups = [['s.k.groupQuick', QUICK_ICONS], ...EXTRA_ICONS.map(([key, icons]) => [key, icons.split(' ')])];
+  const show = index => area.replaceChildren(...groups[index][1].map(em =>
+    h('button', { type: 'button', 'data-emoji': em, title: em, 'aria-label': em, 'aria-pressed': String(input.value === em),
+      onclick() { input.value = em; choose(em); } }, rich(em))));
+  const select = h('select', { 'aria-label': t('s.k.iconGroup'), onchange: e => show(+e.target.value) },
+    ...groups.map(([key], i) => h('option', { value: String(i) }, t(key))));
+  show(0);
+  return h('div', { class: 'field' }, h('label', {}, t('s.z.iconEmoji')),
+    h('div', { class: 'row' }, input, select), area);
+}
+
 function addShortcut() {
   cfg.shortcuts.push({ id: '', label: t('s.k.newShortcut'), icon: '⭐', color: '#0ea5e9', cmd: '' });
   selKey = cfg.shortcuts.length - 1;
@@ -5706,16 +5856,37 @@ function renderEditor() {
     h('input', { type: 'text', class: key === 'label' ? '' : 'technical-input', value: s[key] ?? '', placeholder: ph, oninput: (e) => upd(key, e.target.value) }),
     hint ? h('span', { class: 'hint' }, hint) : null);
 
-  const iconIn = h('input', { type: 'text', class: 'icon-input', value: s.icon || '', maxlength: 8, oninput: (e) => upd('icon', e.target.value) });
+  const siteCheck = h('input', { type: 'checkbox', checked: s.siteIcon === true, onchange: e => {
+    forgetDeckPic(s.id); upd('siteIcon', e.target.checked);
+  } });
+  const siteField = h('div', { class: 'field site-icon' },
+    h('label', { class: 'check' }, siteCheck, t('s.k.siteIcon')), h('span', { class: 'hint' }, t('s.k.siteHint')));
+  const refreshSite = () => {
+    let web = false;
+    try {
+      const u = new URL(s.cmd);
+      web = ['https:', 'http:'].includes(u.protocol) && !u.username && !u.password && !u.port && u.hostname.includes('.');
+    } catch (_) {}
+    siteField.hidden = !web;
+    if (web && !s.id && s.siteIcon == null) siteCheck.checked = s.siteIcon = true;
+  };
+  const choose = value => {
+    if (s.siteIcon) forgetDeckPic(s.id);
+    siteCheck.checked = s.siteIcon = false;
+    upd('icon', value);
+    for (const b of ed.querySelectorAll('.shortcut-palette button')) b.setAttribute('aria-pressed', String(b.dataset.emoji === value));
+  };
+  const iconIn = h('input', { type: 'text', class: 'icon-input', 'aria-label': t('s.z.iconEmoji'), value: s.icon || '', maxlength: 8, oninput: (e) => choose(e.target.value) });
   const colorIn = h('input', { type: 'color', value: s.color || '#6b7280', oninput: (e) => { upd('color', e.target.value); markSwatch(); } });
   const sw = h('div', { class: 'swatches' }, ...COLORS.map((c) => h('button', { title: c, style: { background: c }, 'data-c': c,
     onclick: () => { colorIn.value = c; upd('color', c); markSwatch(); } })));
   const markSwatch = () => sw.querySelectorAll('button').forEach((b) => b.classList.toggle('on', b.dataset.c === s.color));
   markSwatch();
-  const cmdIn = h('input', { type: 'text', class: 'technical-input', value: s.cmd || '', placeholder: t('s.k.cmdPlaceholder'), oninput: (e) => upd('cmd', e.target.value, false) });
-  const preset = h('select', { onchange: (e) => { if (e.target.value) { cmdIn.value = e.target.value; upd('cmd', e.target.value, false); cmdIn.focus(); } e.target.value = ''; } },
+  const cmdIn = h('input', { type: 'text', class: 'technical-input', value: s.cmd || '', placeholder: t('s.k.cmdPlaceholder'), oninput: e => { upd('cmd', e.target.value, false); refreshSite(); } });
+  const preset = h('select', { onchange: (e) => { if (e.target.value) { cmdIn.value = e.target.value; upd('cmd', e.target.value, false); refreshSite(); cmdIn.focus(); } e.target.value = ''; } },
     ...presets().map(([v, l]) => h('option', { value: v }, tl(l))));
 
+  refreshSite();
   ed.append(
     h('div', { class: 'row', style: { justifyContent: 'space-between', marginBottom: '12px' } },
       h('h3', { style: { margin: 0 } }, t('s.k.edit')),
@@ -5727,12 +5898,11 @@ function renderEditor() {
     h('div', { class: 'grid2' },
       h('div', {},
         text('label', t('s.k.label'), t('s.k.labelHint')),
-        h('div', { class: 'field' }, h('label', {}, t('s.z.iconEmoji')), h('div', { class: 'row' }, iconIn),
-          h('div', { class: 'emojis' }, ...EMOJIS.map((em) => h('button', { 'data-emoji': em, title: em, 'aria-label': em, onclick: () => { iconIn.value = em; upd('icon', em); } }, rich(em))))),
+        shortcutPicker(iconIn, choose),
         customIconField(s),
         iconSizeField(s, upd),
         h('div', { class: 'field' }, h('label', {}, t('s.z.colour')), h('div', { class: 'row' }, colorIn), sw)),
-      h('div', {}, ...actionFields(s, upd, text, cmdIn, preset),
+      h('div', {}, ...actionFields(s, upd, text, cmdIn, preset, siteField),
         h('div', { class: 'field' }, h('label', {}, tc('Id')), s.id ? h('code', {}, s.id) : h('span', { class: 'hint' }, t('s.k.genOnSave'))))));
 }
 
@@ -5817,7 +5987,7 @@ function customIconField(s) {
 // What a key does: run a program, press keys, type text or run a macro; plus the on / off (toggle) options.
 const KINDS = () => ({ run: t('s.k.runProgram'), keys: t('s.k.pressKeys'), text: t('s.k.typeText'), macro: t('s.k.runMacro'), cycle: t('s.k.cycle') });
 const kindOf = (s) => (s.cmd === 'builtin:keys' ? 'keys' : s.cmd === 'builtin:text' ? 'text' : s.cmd === 'builtin:macro' ? 'macro' : s.cmd === 'builtin:cycle' ? 'cycle' : 'run');
-function actionFields(s, upd, text, cmdIn, preset) {
+function actionFields(s, upd, text, cmdIn, preset, siteField) {
   const kind = kindOf(s);
   const area = (value, ph, rows, oninput) => h('textarea', { rows, class: kind === 'macro' ? 'technical-input' : '', placeholder: ph, spellcheck: 'false', oninput }, value);
   const fields = [h('div', { class: 'field' }, h('label', {}, t('s.k.whatItDoes')),
@@ -5833,7 +6003,7 @@ function actionFields(s, upd, text, cmdIn, preset) {
     } }, ...Object.entries(KINDS()).map(([k, l]) => h('option', { value: k, selected: k === kind }, l))))];
   if (kind === 'run') {
     fields.push(
-      h('div', { class: 'field' }, h('label', {}, t('s.k.command')), cmdIn, preset,
+      h('div', { class: 'field' }, h('label', {}, t('s.k.command')), cmdIn, preset, siteField,
         h('span', { class: 'hint' }, osName === 'windows' ? t('s.js.commandHintWindows') : t('s.js.commandHint'))),
       text('args', t('s.k.arguments'), osName === 'windows' ? t('s.k.argsPlaceholderWindows') : t('s.k.argsPlaceholderUnix')),
       text('cwd', t('s.k.workingFolder'), t('s.k.optional')));
@@ -6548,6 +6718,7 @@ function bindForm() {
       if (p === 'display.widgetFill') $('widgetFillValue').textContent = val + '%';
       if (p === 'libreHardwareMonitorPort') renderLhmSetup();
       $('nbv').textContent = Math.round(cfg.night.brightness * 100) + '%';
+      if (p === 'stocks') renderWatchlist();
       if (p === 'charge.method') renderCharge();
       if (p === 'computerTime.ignore') renderComputerTimeApps();
       if (p === 'lan.enabled') renderLanStatus();
@@ -6561,6 +6732,7 @@ function bindForm() {
     };
   });
   bindCodexBar();
+  renderWatchlist();
   renderMqtt();
   renderKlipper();
   renderBambu();
@@ -6662,6 +6834,7 @@ async function loadInfo() {
     if ($('phoneMicCard')) { $('phoneMicCard').hidden = osName !== 'windows'; if (osName === 'windows') renderPhoneMicState(); }
     $('deviceBatteriesCard').hidden = osName !== 'windows'; // the Corsair reader is Windows only
     $('computerTimeCard').hidden = osName !== 'windows'; // recording is Windows only for now
+    $('lockClockOption').hidden = osName !== 'macos';
     $('followComputerLockOption').style.display = osName === 'macos' ? '' : 'none';
     $('bridgeCard').style.display = osName === 'macos' ? '' : 'none';
     $('computerNotificationsCard').style.display = osName === 'linux' ? '' : 'none';
@@ -6750,7 +6923,7 @@ function fillDefaults() {
   cfg.codexBar ??= { providers: DEFAULT_PROVIDERS, rotate: true, pageSize: 2, rotateInterval: 8 };
   for (const [k, v] of Object.entries({ language: 'auto', hour12: false, idleReturnSec: 90, switchCountdownSec: 3, touchGraceSec: 20, minDwellSec: 15, holdMaxMin: 30, keepAwake: true, openOnConnect: true,
     finishVibrationPattern: 'default', finishVibrationStrength: 'default',
-    showSeconds: true, weekStart: 'monday', vibrate: true, finishToast: true, finishToastSec: 3, finishSound: false, approvalSound: false, notifySound: false, finishTone: 'rising', approvalTone: 'beeps', notifyTone: 'beeps', finishSoundVolume: 70, volumeKeys: true, artTint: true, nightWhenUnreachable: false, unreachableNightDelayMin: 5, proximityWake: true, orientation: 'landscape', tabletRows: false, theme: 'default', accent: '#2dd4bf' })) cfg.display[k] ??= v;
+    showSeconds: true, weekStart: 'monday', vibrate: true, sessionFlash: false, lockClockStyle: 'classic', finishToast: true, finishToastSec: 3, finishSound: false, approvalSound: false, notifySound: false, finishTone: 'rising', approvalTone: 'beeps', notifyTone: 'beeps', finishSoundVolume: 70, volumeKeys: true, artTint: true, nightWhenUnreachable: false, unreachableNightDelayMin: 5, proximityWake: true, orientation: 'landscape', tabletRows: false, theme: 'default', accent: '#2dd4bf' })) cfg.display[k] ??= v;
   cfg.charge ??= { enabled: false, min: 50, max: 80, method: 'ha' };
   cfg.steam ??= { enabled: false };
   cfg.slack ??= { enabled: false };

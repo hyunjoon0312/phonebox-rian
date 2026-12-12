@@ -25,6 +25,8 @@ final class AgentClient {
     private let preferred: PairedComputer?
     private let onSwitch: @MainActor (_ from: String, _ to: PairedComputer) -> Void
     private let pinned: PinnedSession
+    // Widget commands should never queue behind charts, artwork or status polls.
+    private let controls: PinnedSession
     private let deviceID: String
     private let appVersion: String
     private let model: String
@@ -49,6 +51,7 @@ final class AgentClient {
         self.preferred = preferred.flatMap { pick in others.first { $0.id == pick.id } }
         self.onSwitch = onSwitch
         self.pinned = PinnedSession(pin: computer.fingerprint, timeout: 8)
+        self.controls = PinnedSession(pin: computer.fingerprint, timeout: 8)
         self.deviceID = DeviceIdentity.deviceID
         self.appVersion = DeviceIdentity.appVersion
         self.model = DeviceIdentity.model
@@ -83,7 +86,8 @@ final class AgentClient {
             if let body { request.httpBody = body }
 
             do {
-                let (response, data) = try await pinned.data(for: request)
+                let transport = upper == "POST" ? controls : pinned
+                let (response, data) = try await transport.data(for: request)
                 let status = response.statusCode
                 if !(100...599).contains(status) || (300..<400).contains(status) {
                     return AgentReply(
@@ -213,5 +217,6 @@ final class AgentClient {
         invalidated = true
         lock.unlock()
         pinned.invalidate()
+        controls.invalidate()
     }
 }

@@ -8,14 +8,15 @@ const shim = fs.readFileSync(
   'utf8'
 );
 
-function panelBridge() {
+function panelBridge(isPad = false) {
+  const nativeMessages = [];
   const requests = [];
   const replies = [];
   const window = {
     __phoneboxIOS: true,
     __phoneboxBridgeKey: 'test-key',
     __phoneboxKey: 'test-key',
-    __phoneboxBridgeState: { pcs: [], version: 'test', is24Hour: true },
+    __phoneboxBridgeState: { isPad, pcs: [], version: 'test', is24Hour: true },
     location: { href: 'phonebox://localhost/www/index.html', protocol: 'phonebox:', host: 'localhost' },
     fetch: async () => ({ ok: true }),
     webkit: {
@@ -28,7 +29,12 @@ function panelBridge() {
             })));
           },
         },
-        phoneboxNative: { postMessage: async () => ({ ok: true }) },
+        phoneboxNative: {
+          async postMessage(message) {
+            nativeMessages.push(message);
+            return { ok: true };
+          },
+        },
       },
     },
   };
@@ -38,8 +44,17 @@ function panelBridge() {
     Uint8Array, ArrayBuffer, Promise, Number, JSON, String, Object, TypeError,
   };
   vm.runInNewContext(shim, context);
-  return { window, requests, replies };
+  return { window, requests, replies, nativeMessages };
 }
+
+test('iPad overview opens paired computers only with the panel key', () => {
+  expect(panelBridge().window.Android.connectionSettings).toBeUndefined();
+  const { window, nativeMessages } = panelBridge(true);
+  window.Android.connectionSettings('wrong-key');
+  expect(nativeMessages).toEqual([]);
+  window.Android.connectionSettings('test-key');
+  expect(nativeMessages).toEqual([{ key: 'test-key', method: 'connectionSettings' }]);
+});
 
 async function drainReplies(replies) {
   for (;;) {

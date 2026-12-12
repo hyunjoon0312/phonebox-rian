@@ -306,6 +306,7 @@ test('Replace widgets from a template and Clear drop the page\'s own upright lay
 
   // give it a layout of its own again, then clear the page
   await page.evaluate(() => { const p = cfg.pages[0]; p.upright = true; p.widgets[0].upright = { x: 0, y: 0, w: 2, h: 2 }; });
+  page.once('dialog', dialog => dialog.accept());
   await page.locator('#peHead button', { hasText: 'Clear' }).click();
   expect(await saved(page)).toEqual({ upright: null, places: [] });
 });
@@ -451,7 +452,7 @@ test('two displays select their own layout and rotating preserves the selected p
   }
 });
 
-test('the overview keeps the landscape map and omits widgets left off landscape', async ({ page }) => {
+test('the open overview follows the active orientation and its hidden widgets', async ({ page }) => {
   const mixed = { ...OWN, widgets: [OWN.widgets[0], { ...OWN.widgets[1], landscapeHidden: true }] };
   await page.setViewportSize({ width: 400, height: 800 });
   await seed(page, [mixed]);
@@ -460,7 +461,10 @@ test('the overview keeps the landscape map and omits widgets left off landscape'
   await page.evaluate(() => window.openOverview());
   const marks = page.locator('#overview .ov-map > span');
   await expect(marks).toHaveCount(1);
+  await expect(marks).toHaveCSS('grid-area', '5 / 1 / span 8 / span 6');
+  await page.setViewportSize({ width: 1194, height: 834 });
   await expect(marks).toHaveCSS('grid-area', '1 / 1 / span 2 / span 5');
+  await expect(page.locator('.ov-tile')).toBeFocused();
 });
 
 test('the Android bridge still receives each saved orientation preference', async ({ page }) => {

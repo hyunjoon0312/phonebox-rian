@@ -126,6 +126,11 @@
       version: function (key) { return bridgeAllowed(key) ? String(bridgeState.version || '') : ''; },
       is24Hour: function (key) { return bridgeAllowed(key) ? bridgeState.is24Hour === true : true; }
     };
+    if (bridgeState.isPad) {
+      window.Android.connectionSettings = function (key) {
+        if (bridgeAllowed(key)) nativeMessage('connectionSettings');
+      };
+    }
   }
 
   function bridge() {

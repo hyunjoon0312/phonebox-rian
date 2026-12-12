@@ -114,7 +114,7 @@ window.PhoneBoxLocaleData = Object.assign(window.PhoneBoxLocaleData || {}, {
       "panel.dismissWebview": "رفض WebView إشعار",
       "panel.stay": "البقاء",
       "panel.goNow": "إذهب الآن",
-      "panel.nobodyAround": "لا أحد بالجوار",
+      "panel.nobodyAround": "لا يوجد نشاط",
       "panel.done": "أنجز",
       "panel.pageSwitch": "الصفحة",
       "panel.switchingTo": "التحول إلى {target}",

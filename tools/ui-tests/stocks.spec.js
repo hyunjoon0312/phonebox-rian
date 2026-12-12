@@ -74,3 +74,22 @@ test('the stock watchlist and charts render and refresh', async ({ page }) => {
   await expect(page.locator('.fx-list')).toContainText('Shanghai Composite');
   expect(errors).toEqual([]);
 });
+
+test('stock search adds results once and allows removal without entering a ticker', async ({page}) => {
+  await page.goto('/settings/#s/data/stocks');
+  await page.evaluate(() => {
+    const original = window.fetch;
+    window.fetch = (input,...rest) => String(input).endsWith('/stock-search')
+      ? Promise.resolve(Response.json([{code:'usaapl',symbol:'AAPL',name:'애플',exchange:'NASDAQ'}]))
+      : original(input,...rest);
+  });
+  await page.fill('#stockQuery', '애플');
+  await page.press('#stockQuery', 'Enter');
+  const result = page.locator('#stockResults button');
+  await expect(result).toContainText('AAPL');
+  await result.click();
+  await expect(result).toHaveAttribute('aria-disabled','true');
+  await expect(page.locator('#stockSymbols')).toHaveValue(/usaapl/);
+  await page.locator('.stock-chip').filter({ hasText: /애플|AAPL/i }).click();
+  await expect(page.locator('#stockSymbols')).not.toHaveValue(/usaapl/);
+});

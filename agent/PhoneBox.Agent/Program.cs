@@ -697,16 +697,24 @@ app.MapGet("/api/info", (AdbReverse adb, ConfigStore cfg, SystemMonitor monitor,
 }));
 
 // Quotes for the Stocks widget: the watchlist comes from Config.Stocks.
-app.MapGet("/api/stocks", (StockService stocks, ConfigStore cfg) =>
+app.MapPost("/api/settings/stock-search", async (StockService stocks, StockService.SearchRequest request, CancellationToken ct) =>
+{
+    var query = request.Query?.Trim();
+    if (query is not { Length: >= 1 and <= 64 } || query.Any(char.IsControl)) return Results.BadRequest();
+    try { return Results.Json(await stocks.SearchAsync(query, ct)); }
+    catch (Exception) when (!ct.IsCancellationRequested) { return Results.StatusCode(502); }
+});
+app.MapGet("/api/stocks", async (StockService stocks, ConfigStore cfg) =>
 {
     if (!cfg.Get().Widgets(enabledPagesOnly: true).Any(w => w.Type == "stocks")) return Results.NotFound();
-    var (quotes, updated, error) = stocks.Snapshot();
-    return Results.Json(new { quotes, updated, error });
+    var (quotes, updated, error) = await stocks.SnapshotAsync();
+    return Results.Json(new { quotes, updated, error, singleChart = cfg.Get().Stocks.Count == 1 });
 });
 // Intraday minute prices for one symbol (the Stocks widget's chart mode).
 app.MapGet("/api/stocks/minutes", async (StockService stocks, ConfigStore cfg, string? code) =>
 {
-    if (!cfg.Get().Widgets(enabledPagesOnly: true).Any(w => w.Type == "stocks" && w.Str("mode") == "chart")) return Results.NotFound();
+    var settings = cfg.Get();
+    if (!settings.Widgets(enabledPagesOnly: true).Any(w => w.Type == "stocks" && (settings.Stocks.Count == 1 || w.Str("mode") == "chart"))) return Results.NotFound();
     var (points, prev, date, updated, error) = await stocks.MinutesAsync(code ?? "");
     return points is null
         ? Results.Json(new { error = error ?? "no data" }, statusCode: 404)
@@ -822,6 +830,7 @@ object State(IServiceProvider sp, long? ev, bool includeAndroid = true, string? 
         ping = sp.GetRequiredService<PingMonitor>().Snapshot(),
         rules = sp.GetRequiredService<RuleEngine>().Active(),
         rulesPaused = sp.GetRequiredService<RuleEngine>().PausedUntil(),
+        macSession = sp.GetRequiredService<SessionLockMonitor>().Snapshot,
         privacy = sp.GetRequiredService<PrivacyMonitor>().Snapshot(),
         obs = sp.GetRequiredService<ObsMonitor>().Snapshot() is { Connected: true } o ? new { o.Streaming, o.Recording, o.RecordPaused } : null,
         toggles = Shortcuts.States(sp.GetRequiredService<ConfigStore>().Get(), push, sp.GetRequiredService<AudioControl>()),
@@ -1860,12 +1869,15 @@ app.MapPost("/api/run/{id}", (string id, bool? hold, string? value, ConfigStore 
 
 // Real icon for a shortcut: an image the user uploaded (settings page) takes priority; otherwise its program's own
 // icon, when its command is an actual file on disk. 404 when neither exists (shell addresses, protocol handlers,
-// URLs, builtin: commands, and App Execution Alias stubs with no icon of their own), so the phone shows the emoji.
+// URLs without a site icon, builtin: commands, and App Execution Alias stubs with no icon of their own), so the phone shows the emoji.
 // upload=true: the upload only (see ShortcutIcons.Picture).
-app.MapGet("/api/shortcuts/icon", (string id, bool? upload, ConfigStore cfg, ShortcutIconUploads icons, HttpResponse res) =>
+app.MapGet("/api/shortcuts/icon", async (string id, bool? upload, ConfigStore cfg, ShortcutIconUploads icons, HttpResponse res) =>
 {
     if (cfg.Get().Shortcuts.FirstOrDefault(s => s.Id == id) is not { } sc) return Results.NotFound();
-    if (ShortcutIcons.Picture(sc, icons, upload == true) is not { } found) return Results.NotFound();
+    var picture = ShortcutIcons.Picture(sc, icons, upload == true);
+    if (picture == null && upload != true && ShortcutSites.Origin(sc) is { } site)
+        picture = await ShortcutSites.PictureAsync(site);
+    if (picture is not { } found) return Results.NotFound();
     res.Headers["Content-Security-Policy"] = "default-src 'none'; style-src 'unsafe-inline'; sandbox";
     res.Headers["X-Content-Type-Options"] = "nosniff";
     return Results.File(found.Bytes, found.ContentType);

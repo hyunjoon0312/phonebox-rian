@@ -15,10 +15,11 @@ struct PanelView: UIViewRepresentable {
     let preferred: PairedComputer?
     let usb: USBLink
     let onSwitch: @MainActor (_ from: String, _ to: PairedComputer) -> Void
+    let onOptions: @MainActor () -> Void
     let onSelect: @MainActor (_ id: String) -> Void
 
     func makeCoordinator() -> Coordinator {
-        Coordinator(computer: computer, others: others, preferred: preferred, usb: usb, onSwitch: onSwitch, onSelect: onSelect)
+        Coordinator(computer: computer, others: others, preferred: preferred, usb: usb, onSwitch: onSwitch, onOptions: onOptions, onSelect: onSelect)
     }
 
     func makeUIView(context: Context) -> WKWebView {
@@ -50,6 +51,7 @@ struct PanelView: UIViewRepresentable {
             preferred: PairedComputer?,
             usb: USBLink,
             onSwitch: @escaping @MainActor (_ from: String, _ to: PairedComputer) -> Void,
+            onOptions: @escaping @MainActor () -> Void,
             onSelect: @escaping @MainActor (_ id: String) -> Void
         ) {
             let client = AgentClient(computer: computer, others: others, preferred: preferred, onSwitch: onSwitch)
@@ -59,7 +61,7 @@ struct PanelView: UIViewRepresentable {
             self.schemeHandler = PanelSchemeHandler(client: client)
             self.proxyHandler = PanelProxyHandler(client: client, bridgeKey: key)
             self.pairedComputers = [computer] + others
-            self.nativeBridge = PanelNativeBridge(bridgeKey: key, computers: [computer] + others, onSelect: onSelect)
+            self.nativeBridge = PanelNativeBridge(bridgeKey: key, computers: [computer] + others, onOptions: onOptions, onSelect: onSelect)
             self.bridgeKey = key
             super.init()
             // iOS suspends the app in the background: failures before and after that are not one outage
@@ -145,6 +147,7 @@ struct PanelView: UIViewRepresentable {
             let state: String
             if let data = try? JSONSerialization.data(withJSONObject: [
                 "pcs": paired,
+                "isPad": UIDevice.current.userInterfaceIdiom == .pad,
                 "version": DeviceIdentity.appVersion,
                 "is24Hour": Self.is24HourClock,
                 "battery": PhoneBattery.snapshot(),

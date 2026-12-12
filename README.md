@@ -1,5 +1,8 @@
 # Rian PhoneBox
 
+**Installing this fork on another Mac or phone?** See the [Korean transfer guide](extras/mac-mobile/guide.md)
+and [kit build instructions](extras/mac-mobile/README.md). The upstream setup script downloads upstream releases.
+
 A personal fork of [ersinkoc/phonebox](https://github.com/ersinkoc/phonebox), starting with a **Mac Orca session panel**.
 This fork includes the installable [Orca module](extras/orca-sessions/README.md) and UI changes to the panel,
 desktop settings, and Android and iOS apps. The module works with upstream PhoneBox. The other UI changes
@@ -10,6 +13,12 @@ require builds from this fork. There are no official signed Rian binaries.
 - Tap a completed card to open it and automatically mark that completion reviewed after a successful focus.
 - Keep unreviewed completions across reconnects and adapter restarts.
 - Install on another Mac from this repository, with dependency checks and preservation of existing PhoneBox settings.
+
+Panel settings in this fork
+
+- In Display, choose a Mac lock clock (Classic, Flip, Minimal or Analog) and optionally replace session vibrations with a mint completion light or an amber input light. These alerts work while the panel is visible.
+- In Widgets and data → Stock watchlist, search for a company, add results and save. A single symbol shows its intraday chart. The panel checks prices every five seconds while active and respects longer feed intervals. Extended US trades appear when supplied. Quotes can be delayed, cached or unavailable.
+- New web shortcuts can use the website’s icon after saving. An uploaded image takes priority. Select a manual icon to disable the automatic lookup. See [privacy details](PRIVACY.md).
 
 With PhoneBox and Orca already running on the Mac:
 

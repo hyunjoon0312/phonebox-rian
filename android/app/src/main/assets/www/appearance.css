@@ -126,3 +126,45 @@ body .w .deck-vertical .deck-slider::-webkit-slider-runnable-track {
 body .w .deck-vertical .deck-slider::-webkit-slider-thumb { margin: 0 0 0 -6px; }
 
 body.no-shadows .w[data-widget-shadow] { box-shadow: none !important; }
+
+/* PhoneBox glass. Shared lighting for the panel, picker and sheets. Keep swiping pages
+   inexpensive by sampling the backdrop only on stationary overlays. */
+body:is([data-theme="default"], [data-theme="white"]) {
+  --pb-rim: rgba(235, 247, 255, .18);
+  --pb-shine: rgba(244, 251, 255, .11);
+  --pb-depth: 0 8px 24px #020b161c, inset 0 1px 0 #ffffff24;
+  --pb-frost: rgba(13, 23, 36, .88);
+  --pb-pane: linear-gradient(135deg, var(--pb-shine), transparent 50%), rgba(31, 50, 73, .35);
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
+}
+body[data-theme="white"] {
+  --pb-rim: #ffffffeb; --pb-shine: #ffffffb0; --pb-frost: rgba(246, 250, 255, .93);
+  --pb-pane: linear-gradient(140deg, #ffffffdc, #ffffff80);
+  --pb-depth: 0 6px 18px #1d425614, inset 0 1px #fff;
+}
+@media not all and (prefers-reduced-transparency: reduce) {
+  body:is([data-theme="default"], [data-theme="white"]):not(.has-wallpaper)::before {
+    background: radial-gradient(ellipse at 85% 12%, rgba(var(--ambient), .29), transparent 56%),
+      radial-gradient(ellipse at 15% 105%, #367ac34d, transparent 55%),
+      radial-gradient(ellipse at 55% 60%, #776dc526, transparent 70%);
+  }
+  body:is([data-theme="default"], [data-theme="white"]) :is(
+    .w.card:not([data-widget-surface], .bare-html, .w-note, .w-image, .w-discord-bar, .w-processes, .w-shortcuts, .w-quotas),
+    .w:not([data-widget-surface]) :is(.proc, .key:not(.k-cover), .q-card),
+    #overview .ov-tile, #overview .ov-pc:not(.on), #dots.pagebar, #ptitle) {
+    background-image: linear-gradient(142deg, var(--pb-shine), transparent 52%, #ffffff06);
+    border-color: var(--pb-rim); box-shadow: var(--pb-depth);
+  }
+  body:is([data-theme="default"], [data-theme="white"]) .w.card:not([data-widget-surface], .has-widget-radius, .bare-html, .w-note, .w-image) {
+    border-radius: clamp(14px, 2.8vmin, 26px);
+  }
+  body:is([data-theme="default"], [data-theme="white"]) :is(#overview, .p-sheet, .ap-card, .toast, .session-panel) {
+    background: var(--pb-frost); -webkit-backdrop-filter: blur(22px) saturate(155%); backdrop-filter: blur(22px) saturate(155%);
+  }
+  body:is([data-theme="default"], [data-theme="white"]) #overview .ov-tile {
+    background: var(--pb-pane); border-radius: 19px;
+  }
+  body:is([data-theme="default"], [data-theme="white"]) #overview .ov-tile.on {
+    border-color: var(--accent); box-shadow: 0 0 0 2px rgba(var(--ambient), .35), var(--pb-depth);
+  }
+}

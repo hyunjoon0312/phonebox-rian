@@ -30,7 +30,7 @@ public sealed class StockIntegrationTests : IDisposable
     }
 
     [Fact]
-    public void PartialRefreshRetainsPreviousQuoteAndRejectsInvalidPrices()
+    public async Task PartialRefreshRetainsPreviousQuoteAndRejectsInvalidPrices()
     {
         var store = new ConfigStore(Path.Combine(_root, "config.json"));
         Assert.Null(store.Save("""{"stocks":["sh000001","hk00700"]}"""));
@@ -39,13 +39,13 @@ public sealed class StockIntegrationTests : IDisposable
         var stocks = new StockService(store, NullLogger<StockService>.Instance, http);
 
         feed.Body = Quote("sh000001", "3375.21") + Quote("hk00700", "410.8");
-        var first = stocks.Snapshot();
+        var first = await stocks.SnapshotAsync();
         Assert.Equal(2, first.Quotes.Count);
         Assert.Null(first.Error);
 
         Assert.Null(store.Save("""{"stocks":["sh000001","hk00700","usaapl"]}"""));
         feed.Body = Quote("sh000001", "3377.25") + Quote("usAAPL", "0");
-        var partial = stocks.Snapshot();
+        var partial = await stocks.SnapshotAsync();
         Assert.Equal("incomplete quotes", partial.Error);
         Assert.Equal(first.Updated, partial.Updated);
         Assert.Collection(partial.Quotes,
@@ -54,7 +54,7 @@ public sealed class StockIntegrationTests : IDisposable
     }
 
     [Fact]
-    public void QuotesCarryEnglishNamesForUsAndHongKongSymbols()
+    public async Task QuotesCarryEnglishNamesForUsAndHongKongSymbols()
     {
         var store = new ConfigStore(Path.Combine(_root, "config.json"));
         Assert.Null(store.Save("""{"stocks":["usaapl","hk00700","sh000001"]}"""));
@@ -67,7 +67,7 @@ public sealed class StockIntegrationTests : IDisposable
         using var http = new HttpClient(feed);
         var stocks = new StockService(store, NullLogger<StockService>.Instance, http);
 
-        var snapshot = stocks.Snapshot();
+        var snapshot = await stocks.SnapshotAsync();
 
         Assert.Collection(snapshot.Quotes,
             quote =>
@@ -144,6 +144,65 @@ public sealed class StockIntegrationTests : IDisposable
             point => Assert.Equal(new object[] { "0931", 131.10 }, point));
         Assert.Equal("20261209", minutes.Date);
         Assert.Equal(130.14, minutes.PrevClose);
+    }
+
+    [Theory]
+    [InlineData("AFTER_MARKET", "2026-12-10T19:59:00-05:00", "105", "post", 105)]
+    [InlineData("PRE_MARKET", "2026-12-11T08:12:00-05:00", "103", "pre", 103)]
+    [InlineData("PRE_MARKET", "2026-12-10T08:12:00-05:00", "103", "regular", 100)]
+    [InlineData("AFTER_MARKET", "2026-12-10T19:59:00-05:00", "0", "regular", 100)]
+    public void ChoosesOnlyValidNewerExtendedTrades(string type, string at, string price, string session, double expected)
+    {
+        using var doc = System.Text.Json.JsonDocument.Parse($$"""
+            {"stockExchangeType":{"nationType":"USA","delayTime":15},"symbolCode":"AAPL","closePrice":"100",
+             "localTradedAt":"2026-12-10T16:00:00-05:00","marketStatus":"CLOSE",
+             "overMarketPriceInfo":{"overMarketStatus":"OPEN","tradingSessionType":"{{type}}",
+             "localTradedAt":"{{at}}","overPrice":"{{price}}","fluctuationsRatio":"3.4"}
+            }
+            """);
+        var quote = Assert.IsType<StockQuote>(StockService.ParseMarketQuote(doc.RootElement));
+        Assert.Equal(session, quote.Session);
+        Assert.Equal(expected, quote.Price);
+        Assert.Equal(100d, quote.RegularPrice);
+        Assert.Equal(15, quote.DelayMinutes);
+        Assert.Equal(session != "regular", quote.Trading);
+        if (quote.Trading) Assert.Equal(3.4, quote.ChangePct);
+    }
+
+    [Fact]
+    public async Task SearchMapsOnlySupportedUniqueSymbols()
+    {
+        using var feed = new QuoteFeed { Body = """
+            {"result":{"items":[{"code":"AAPL","typeCode":"NASDAQ"},{"code":"AAPL","typeCode":"NASDAQ"},
+              {"code":"005930","typeCode":"KOSPI"},{"code":"BAD?","typeCode":"NYSE"},{"code":"ZZ","typeCode":"OTHER"}]}}
+            """ };
+        using var http = new HttpClient(feed);
+        var store = new ConfigStore(Path.Combine(_root, "config.json"));
+        var stocks = new StockService(store, NullLogger<StockService>.Instance, http);
+        var matches = await stocks.SearchAsync("애플", CancellationToken.None);
+        Assert.Equal(["usaapl", "kr005930"], matches.Select(x => x.Code));
+    }
+
+    [Fact]
+    public async Task UsFundUsesItsExchangeSuffixForExtendedHours()
+    {
+        var store = new ConfigStore(Path.Combine(_root, "config.json"));
+        Assert.Null(store.Save("""{"stocks":["usfund"]}"""));
+        using var feed = new QuoteFeed
+        {
+            Reply = url => url.AbsolutePath.EndsWith("FUND,FUND.O,FUND.K", StringComparison.Ordinal)
+                ? """
+                  {"datas":[{"stockExchangeType":{"nationType":"USA"},"symbolCode":"FUND","closePrice":"101",
+                    "localTradedAt":"2026-12-10T16:00:00-05:00","overMarketPriceInfo":{"tradingSessionType":"AFTER_MARKET",
+                    "localTradedAt":"2026-12-10T18:12:00-05:00","overPrice":"102","overMarketStatus":"CLOSE"}}]}
+                  """
+                : "{}"
+        };
+        using var http = new HttpClient(feed);
+        var quote = Assert.Single((await new StockService(store, NullLogger<StockService>.Instance, http).SnapshotAsync()).Quotes);
+        Assert.Equal("post", quote.Session);
+        Assert.Equal(102, quote.Price);
+        Assert.False(quote.Trading);
     }
 
     private sealed class QuoteFeed : HttpMessageHandler

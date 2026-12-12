@@ -46,6 +46,7 @@ internal sealed class RadioLogoCache : IDisposable
                 AutomaticDecompression = DecompressionMethods.All,
                 ConnectTimeout = TimeSpan.FromSeconds(4),
                 AllowAutoRedirect = false,
+                UseCookies = false,
                 UseProxy = false,
                 ConnectCallback = ConnectPublicEndpointAsync,
             };
@@ -242,7 +243,7 @@ internal sealed class RadioLogoCache : IDisposable
     }
 
     /// <summary>Downloads and sniffs a raster image from a validated public URI.</summary>
-    private async Task<(byte[] Bytes, string Mime)?> DownloadRasterAsync(Uri uri, CancellationToken ct)
+    internal async Task<(byte[] Bytes, string Mime)?> DownloadRasterAsync(Uri uri, CancellationToken ct)
     {
         try
         {

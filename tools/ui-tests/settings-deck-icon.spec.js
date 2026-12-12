@@ -176,3 +176,19 @@ test('removing an upload clears the custom preview even when the program has its
   await cards.first().click();
   await expect(preview).toBeHidden();
 });
+
+test('new web shortcuts offer an automatic site icon until a manual icon is chosen', async ({page}) => {
+  await page.goto('/settings/#shortcuts');
+  await page.locator('.key.add').click();
+  const input = page.locator('#editor input.technical-input').first();
+  await input.fill('https://example.org/');
+  const site = page.locator('#editor .site-icon input');
+  await expect(site).toBeChecked();
+  await page.locator('#editor .shortcut-palette').locator('button').first().click();
+  await expect(site).not.toBeChecked();
+  await page.locator('#editor select[aria-label="Icon category"]').selectOption('2');
+  await page.locator('[data-emoji="🤖"]').first().click();
+  await expect(page.locator('#editor .icon-input')).toHaveValue('🤖');
+  await input.fill('builtin:keys');
+  await expect(site).toBeHidden();
+});

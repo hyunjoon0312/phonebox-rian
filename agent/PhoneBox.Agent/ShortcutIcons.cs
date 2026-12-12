@@ -36,6 +36,7 @@ internal static class ShortcutIcons
     /// <summary>A value that changes when the detected program's own icon could have changed (it was reinstalled).</summary>
     public static long? Revision(Shortcut sc)
     {
+        if (ShortcutSites.Origin(sc) is { } site) return HashCode.Combine(site, DateTime.UtcNow.Date);
         if (CachedResolvePath(sc.Cmd) is not { } path) return null;
         // A plain write time can repeat under heavy load (Windows file timestamps tick in ~15ms steps); folding in
         // the path and size as well means only an actual reinstall (new bytes, almost never the same size) changes

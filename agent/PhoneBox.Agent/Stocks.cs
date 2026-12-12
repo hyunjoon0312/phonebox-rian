@@ -6,21 +6,26 @@ namespace PhoneBox.Agent;
 
 public sealed record StockQuote(
     string Code, string Name, double Price, double PrevClose,
-    double Change, double ChangePct, string Market, string Time, string? EnglishName = null);
+    double Change, double ChangePct, string Market, string Time, string? EnglishName = null,
+    string? Session = null, bool Trading = false, double? RegularPrice = null, int? DelayMinutes = null,
+    string Source = "Tencent");
 
-/// <summary>Live quotes for the Stocks widget, pulled from Tencent's qt.gtimg.cn feed
-/// for the watchlist in Config.Stocks. Quotes are fetched on demand and cached for ~15 s;
+/// <summary>On-demand, shared watchlist quotes. Respect the feed's polling interval;
 /// a failed fetch serves the last good answer with a flag.</summary>
 public sealed partial class StockService(ConfigStore config, ILogger<StockService> log)
 {
     private const int TimeoutMs = 6000;
 
-    static StockService() => Encoding.RegisterProvider(CodePagesEncodingProvider.Instance);
+    static StockService()
+    {
+        Encoding.RegisterProvider(CodePagesEncodingProvider.Instance);
+        Http.DefaultRequestHeaders.UserAgent.ParseAdd("PhoneBox/0.11");
+    }
 
-    private readonly Lock _gate = new();
+    private readonly SemaphoreSlim _gate = new(1, 1);
     private readonly HttpClient _http = Http;
     private Dictionary<string, StockQuote> _cache = [];
-    private long _lastAttempt;
+    private long _nextPoll;
     private long _updatedAt;
     private string? _error;
     private string _symbolsKey = "";
@@ -34,7 +39,7 @@ public sealed partial class StockService(ConfigStore config, ILogger<StockServic
     [GeneratedRegex(@"v_(\w+)=""([^""]*)""")]
     private static partial Regex LineRe();
 
-    [GeneratedRegex(@"\A(?:(?:sh|sz|bj)[0-9]{6}|hk[0-9]{5}|us[a-z][a-z0-9]{0,7})\z", RegexOptions.CultureInvariant)]
+    [GeneratedRegex(@"\A(?:(?:sh|sz|bj)[0-9]{6}|hk[0-9]{5}|kr[0-9]{6}|us[a-z][a-z0-9]{0,7})\z", RegexOptions.CultureInvariant)]
     private static partial Regex CodePattern();
 
     internal static string? NormalizeCode(string? code)
@@ -44,59 +49,46 @@ public sealed partial class StockService(ConfigStore config, ILogger<StockServic
     }
 
     /// <summary>Quotes for the watchlist saved on the agent.</summary>
-    public (List<StockQuote> Quotes, long Updated, string? Error) Snapshot()
+    public async Task<(List<StockQuote> Quotes, long Updated, string? Error)> SnapshotAsync()
     {
-        var list = config.Get().Stocks.ToArray();
-        if (list.Length == 0) return ([], 0, null);
-
-        var key = string.Join(",", list);
-        lock (_gate)
-        {
-            var now = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
-            if (key != _symbolsKey || now - _lastAttempt > 15_000)
-            {
-                foreach (var stale in _cache.Keys.Except(list).ToList()) _cache.Remove(stale);
-                Fetch(list, now);
-                _symbolsKey = key;
-                _lastAttempt = now;
-            }
-            var quotes = list.Select(c => _cache.TryGetValue(c, out var q) ? q : null).Where(q => q is not null).Cast<StockQuote>().ToList();
-            return (quotes, _updatedAt, _error);
-        }
-    }
-
-    private void Fetch(string[] symbols, long now)
-    {
+        await _gate.WaitAsync();
         try
         {
-            var url = "https://qt.gtimg.cn/q=" + string.Join(",", symbols.Select(Sanitize));
-            var bytes = _http.GetByteArrayAsync(url).ConfigureAwait(false).GetAwaiter().GetResult();
-            // qt.gtimg.cn answers in GB18030 (some HK names use chars outside GB2312)
-            var text = Encoding.GetEncoding("GB18030").GetString(bytes);
-            var next = new Dictionary<string, StockQuote>();
-            foreach (Match m in LineRe().Matches(text))
+            var list = config.Get().Stocks.ToArray();
+            var key = string.Join(",", list);
+            var now = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
+            if (key != _symbolsKey || now >= _nextPoll)
             {
-                var q = Parse(m.Groups[1].Value, m.Groups[2].Value.Split('~'));
-                if (q is not null && symbols.Contains(q.Code, StringComparer.Ordinal)) next[q.Code] = q;
+                if (key != _symbolsKey) _marketPoll.Clear();
+                foreach (var stale in _cache.Keys.Except(list).ToList()) _cache.Remove(stale);
+                var batches = await Task.WhenAll(list.GroupBy(c => c[..2] switch
+                {
+                    "us" => "worldstock", "kr" => "domestic", _ => "legacy"
+                }).Select(g => FetchBatchAsync(g.Key, g.ToArray())));
+                var next = batches.SelectMany(b => b.Quotes).ToDictionary(q => q.Code);
+                foreach (var (code, q) in next) _cache[code] = q;
+                _error = next.Count == list.Length ? null : next.Count == 0 ? "no quotes" : "incomplete quotes";
+                if (_error == null) _updatedAt = now;
+                _symbolsKey = key;
+                _nextPoll = now + batches.Select(b => b.Interval).DefaultIfEmpty(5000).Min();
             }
-            if (next.Count == 0)
-            {
-                _error = "no quotes";
-                return;
-            }
-            foreach (var (code, q) in next) _cache[code] = q;
-            if (next.Count == symbols.Length)
-            {
-                _updatedAt = now;
-                _error = null;
-            }
-            else _error = "incomplete quotes";
+            return (list.Select(c => _cache.GetValueOrDefault(c)).OfType<StockQuote>().ToList(), _updatedAt, _error);
         }
-        catch (Exception ex)
+        finally { _gate.Release(); }
+    }
+
+    private async Task<List<StockQuote>> LegacyQuotesAsync(string[] symbols)
+    {
+        var url = "https://qt.gtimg.cn/q=" + string.Join(",", symbols.Select(Sanitize));
+        var bytes = await _http.GetByteArrayAsync(url);
+        var text = Encoding.GetEncoding("GB18030").GetString(bytes);
+        var quotes = new Dictionary<string, StockQuote>();
+        foreach (Match m in LineRe().Matches(text))
         {
-            log.LogWarning(ex, "stock fetch failed");
-            _error = "fetch failed";
+            var q = Parse(m.Groups[1].Value, m.Groups[2].Value.Split('~'));
+            if (q is not null && symbols.Contains(q.Code, StringComparer.Ordinal)) quotes[q.Code] = q;
         }
+        return quotes.Values.ToList();
     }
 
     /// <summary>Intraday minute prices ("分时图") for one symbol, as [hhmm, price] pairs,
@@ -129,6 +121,13 @@ public sealed partial class StockService(ConfigStore config, ILogger<StockServic
     {
         try
         {
+            if (code.StartsWith("kr", StringComparison.Ordinal))
+                return await DomesticMinutesAsync(code, now);
+            if (code.StartsWith("us", StringComparison.Ordinal))
+            {
+                try { return await ExtendedMinutesAsync(code, now); }
+                catch (Exception ex) { log.LogDebug("Extended chart unavailable: {Error}", ex.GetType().Name); }
+            }
             // The general endpoint returns only the most recent minute for US symbols.
             // Both feeds include the qt block with the previous close.
             var marketPath = code.StartsWith("us", StringComparison.Ordinal) ? "UsMinute" : "minute";

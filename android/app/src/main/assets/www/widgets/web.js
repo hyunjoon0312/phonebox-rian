@@ -488,273 +488,216 @@ W.stocks = {
   needs: ['tick'],
   create(box, { o }) {
     const greenUp = o.colours === 'green-up';
-    const upColor = greenUp ? '#22c55e' : '#ef4444';
-    const downColor = greenUp ? '#ef4444' : '#22c55e';
+    const light = document.body.dataset.theme === 'white';
+    const green = light ? '#137442' : '#22c55e', red = light ? '#b92d3b' : '#ff737b';
+    const upColor = greenUp ? green : red;
+    const downColor = greenUp ? red : green;
     const quoteColor = pct => pct > 0 ? upColor : pct < 0 ? downColor : 'var(--muted)';
     const staleText = stockText('Some data may be stale');
     const chartMode = (o.mode || 'list') === 'chart';
-    // ---- chart mode: rows x cols intraday charts on one screen ----
-    if (chartMode) {
-      // "2*4" = 2 rows, 4 columns (8 charts); legacy "chartCount" = total per screen
-      const m = /^\s*(\d+)\s*[*x×]\s*(\d+)\s*$/i.exec(String(o.chartGrid || ''));
-      let rows, cols;
-      if (m) { rows = Math.min(5, Math.max(1, +m[1])); cols = Math.min(5, Math.max(1, +m[2])); }
-      else {
-        cols = Math.max(1, Math.min(4, Number(o.chartCount) || 2));
-        rows = 1;
-      }
-      const count = rows * cols;
-      const tiles = [];
-      let quoteError = false;
-      const status = h('span', 'w-sub sc-status');
-      status.hidden = true;
-      status.setAttribute('aria-live', 'polite');
-      const updateStatus = () => {
-        status.hidden = !quoteError && !tiles.some(tile => tile.q.err);
-        status.textContent = status.hidden ? '' : staleText;
-      };
-      const grid = h('div', 'sc-grid');
-      grid.style.display = 'grid';
-      grid.style.gridTemplateColumns = `repeat(${cols}, 1fr)`;
-      grid.style.gridTemplateRows = `repeat(${rows}, 1fr)`;
-      grid.style.gap = '6px';
-      grid.style.height = '100%';
-      grid.style.alignContent = 'stretch';
-      const drawTile = (tile, q) => {
-        const [ctx, w, hh, dpr] = sizeCanvas(tile.canvas);
-        const W2 = w, H2 = hh;
-        ctx.clearRect(0, 0, W2, H2);
-        // frame: the day's open as baseline; prices scale to the data with padding
-        const pts = q.points || [];
-        if (pts.length < 2) {
-          // visible reason instead of a blank tile
-          ctx.fillStyle = '#888';
-          ctx.font = '11px sans-serif';
-          ctx.textAlign = 'center';
-          ctx.fillText(q.err ? t('w.offline') : pts.length ? t('w.ratesUnavailable') : t('w.loading'), W2 / 2, H2 / 2);
-          return;
-        }
-        const prices = pts.map((p) => p[1]);
-        const open = prices[0];
-        // prevClose is the 0% baseline; the scale must include it and the last price
-        const prev = q.prevClose > 0 ? q.prevClose : open;
-        const last = prices[prices.length - 1];
-        const lo = Math.min(...prices, prev), hi = Math.max(...prices, prev);
-        const span = (hi - lo) || Math.abs(hi) * 0.001 || 1;
-        const pad = H2 * 0.10;
-        const up = last >= prev;
-        const col = up ? upColor : downColor;
-        // grid lines (3 horizontal)
-        ctx.strokeStyle = 'rgba(128,128,128,0.18)';
-        ctx.lineWidth = 1;
-        for (let i = 1; i < 3; i++) {
-          const y = pad + ((H2 - pad * 2) * i) / 3;
-          ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(W2, y); ctx.stroke();
-        }
-        // 0% baseline (yesterday's close) dashed
-        const oy = pad + (H2 - pad * 2) * (1 - (prev - lo) / span);
-        ctx.setLineDash([3, 3]);
-        ctx.strokeStyle = 'rgba(128,128,128,0.45)';
-        ctx.beginPath(); ctx.moveTo(0, oy); ctx.lineTo(W2, oy); ctx.stroke();
-        ctx.setLineDash([]);
-        // x mapping: by clock time on the market's full-day axis, so a
-        // half-day chart only fills the left part (like 同花顺). Codes:
-        // sh/sz = A-shares (09:15 auction .. 15:30), hk = 09:30..16:00,
-        // anything else falls back to index-based spread.
-        const t0 = String(pts[0][0] || '');
-        let total = 0, elapsed = (i) => i;
-        if (t0.length === 4 && /^\d{4}$/.test(t0)) {
-          const mins = (s) => ((+s.slice(0, 2)) * 60 + (+s.slice(2)));
-          if (/^(sh|sz)/.test(String(q.code || ''))) {
-            const start = mins('0915');               // auction included
-            total = mins('1530') - start;             // to 15:30 after-hours
-            elapsed = (i) => mins(pts[i][0]) - start;
-          } else if (/^hk/.test(String(q.code || ''))) {
-            const start = mins('0930');
-            total = mins('1600') - start;
-            elapsed = (i) => mins(pts[i][0]) - start;
-          }
-        }
-        const n = pts.length;
-        const x = (i) => (total > 0
-          ? (elapsed(i) / total) * W2
-          : (i / (n - 1)) * W2);
-        const y = (p) => pad + (H2 - pad * 2) * (1 - (p - lo) / span);
-        ctx.strokeStyle = col;
-        ctx.lineWidth = Math.max(1.5, dpr > 1 ? 1.5 : 1);
-        ctx.beginPath();
-        pts.forEach(([t, p], i) => {
-          const px = x(i), py = y(p);
-          if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
-        });
-        ctx.stroke();
-        // fill between the line and the 0% baseline (prevClose), gradient fading down
-        ctx.lineTo(x(n - 1), y(prev));
-        ctx.lineTo(x(0), y(prev));
-        ctx.closePath();
-        const g = ctx.createLinearGradient(0, pad, 0, H2);
-        const c = (up !== greenUp) ? '239,68,68' : '34,197,94';
-        g.addColorStop(0, `rgba(${c},0.22)`);
-        g.addColorStop(1, `rgba(${c},0.03)`);
-        ctx.fillStyle = g;
-        ctx.fill();
-        // last price label (top-right; the name lives in the tile header, not here)
-        ctx.fillStyle = col;
-        ctx.font = `${Math.max(10, Math.round(H2 * 0.12))}px sans-serif`;
-        ctx.textAlign = 'right';
-        ctx.fillText(String(Math.round(last * 100) / 100), W2 - 2, pad - 1);
-      };
-      box.append(status, grid);
-      let lastKey = '';
-      const load = every(60_000, async () => {
-        try {
-          const d = await api('/stocks', 'GET', 6000);
-          const quotes = (d.quotes || []).slice(0, count);
-          quoteError = Boolean(d.error && quotes.length);
-          if (!quotes.length) {
-            lastKey = '';
-            tiles.length = 0;
-            updateStatus();
-            grid.replaceChildren(h('div', 'empty', t('w.ratesUnavailable')));
-            return false;
-          }
-          const key = quotes.map(q => q.code).join(',');
-          if (key === lastKey) {
-            quotes.forEach((q, i) => {
-              const tile = tiles[i];
-              tile.q = { ...tile.q, ...q };
-              tile.pct.textContent = quotePercent(q.changePct);
-              tile.pct.style.color = quoteColor(q.changePct);
-            });
-            updateStatus();
-            loadMinutes();
-            return;
-          }
-          lastKey = key;
-          tiles.length = 0;
-          grid.replaceChildren(...quotes.map((q) => {
-            const cell = h('div', 'sc-tile');
-            cell.style.cssText = 'display:flex;flex-direction:column;min-height:0;border:1px solid var(--border,#333);border-radius:8px;overflow:hidden;background:var(--card-bg,transparent)';
-            const head = h('div', 'sc-h');
-            head.style.cssText = 'display:flex;justify-content:space-between;padding:4px 6px 0;font-size:11px;white-space:nowrap;overflow:hidden';
-            const canvas = h('canvas');
-            canvas.style.cssText = 'flex:1;width:100%;height:100%;min-height:0;display:block';
-            const name = h('b', 'sc-name', stockName(q));
-            name.style.cssText = 'overflow:hidden;text-overflow:ellipsis';
-            const pct = h('span', 'sc-pct', quotePercent(q.changePct));
-            pct.style.color = quoteColor(q.changePct);
-            head.append(name, pct);
-            cell.append(head, canvas);
-            tiles.push({ canvas, pct, q });
-            return cell;
-          }));
-          updateStatus();
-          loadMinutes();
-        } catch (_) {
-          quoteError = Boolean(lastKey);
-          updateStatus();
-          if (!lastKey) grid.replaceChildren(h('div', 'empty', t('w.offline')));
-          return false;
-        }
-      });
-      const loadMinutes = () => {
-        for (const tile of tiles) {
-          api('/stocks/minutes?code=' + encodeURIComponent(tile.q.code), 'GET', 8000)
-            .then(m => {
-              if (!Array.isArray(m.points)) { tile.q.err = true; return; }
-              tile.q = { ...tile.q, points: m.points, prevClose: Number(m.prevClose) || 0, err: Boolean(m.error) };
-            })
-            .catch(() => { tile.q.err = true; })
-            .finally(() => {
-              if (tiles.includes(tile)) {
-                updateStatus();
-                requestAnimationFrame(() => drawTile(tile, tile.q));
-              }
-            });
-        }
-      };
-      const ro = new ResizeObserver(() => {
-        for (const tile of tiles) drawTile(tile, tile.q);
-      });
-      ro.observe(grid);
-      return { update: load, destroy() { ro.disconnect(); tiles.length = 0; } };
-    }
-    // ---- list mode ----
-    const list = h('div', 'fx-list', h('div', 'empty', t('w.loading')));
-    const status = h('span', 'w-sub');
-    status.setAttribute('aria-live', 'polite');
-    box.append(h('div', 'w-title', stockText('Stocks'), status), list);
-    const price = new Intl.NumberFormat(LOCALE, { maximumFractionDigits: 8 });
-    let last = '';
-    // The shared .fx-i grid fixes the name track at 3.6em, room for about two CJK characters plus
-    // an ellipsis, so A-share names (上证指数, 深证成指) show truncated. --fx-name widens that one
-    // track to the longest name in the list; the numeric columns follow the grid, and a name that
-    // still does not fit keeps the ellipsis. Only this list sets the variable: exchange and crypto
-    // rows keep the CSS default (3.6em, 3.4em in a ≤260px widget).
-    const measurer = h('span', null, '');
-    measurer.style.cssText = 'position:absolute;left:-9999px;top:0;white-space:nowrap;visibility:hidden;pointer-events:none';
-    let trackDefault = 0; // the CSS default name track (px), read before the first fit touches it
-    const fitNameColumn = () => {
-      const rows = [...list.children].filter((el) => el.classList.contains('fx-i'));
-      if (!rows.length) return;
-      const first = rows[0];
-      const cs = getComputedStyle(first);
-      const cols = cs.gridTemplateColumns.trim().split(/\s+/);
-      const narrow = cols.length < 4; // ≤260px widget: the container query drops the change column
-      if (!trackDefault) trackDefault = parseFloat(cols[0]) || 0;
-      measurer.style.fontSize = cs.fontSize;
-      measurer.style.fontFamily = cs.fontFamily;
-      list.append(measurer);
-      let namePx = 0, pricePx = 0;
-      for (const row of rows) {
-        measurer.style.fontWeight = 700; // .fx-i b
-        measurer.textContent = row.firstChild.textContent;
-        namePx = Math.max(namePx, measurer.offsetWidth);
-        measurer.style.fontWeight = 500; // .fx-v
-        measurer.textContent = row.children[1].textContent;
-        pricePx = Math.max(pricePx, measurer.offsetWidth);
-      }
-      measurer.remove();
-      const font = parseFloat(cs.fontSize) || 13;
-      const gap = parseFloat(cs.columnGap) || 8;
-      const fixed = (narrow ? gap * 2 : gap * 3) + first.children[2].offsetWidth
-        + (narrow ? 0 : first.children[3].offsetWidth) + pricePx; // pct, change and price keep their room
-      const cap = Math.max(list.clientWidth - fixed - 4, font * 2); // never below today's ~2-character fallback
-      const nameCol = Math.min(Math.max(namePx + 2, Math.min(trackDefault || font * 3.6, cap)), cap);
-      list.style.setProperty('--fx-name', `${Math.max(0, Math.round(nameCol))}px`);
+    const format = new Intl.NumberFormat(LOCALE, { maximumFractionDigits: 6 });
+    const status = h('span', chartMode ? 'w-sub sc-status' : 'w-sub sc-list-status');
+    status.setAttribute('role', 'status');
+    const grid = h('div', chartMode ? 'sc-grid' : 'fx-list', h('div', 'empty', t('w.loading')));
+    grid.tabIndex = 0;
+    grid.setAttribute('aria-label', stockText('Stocks'));
+    grid.setAttribute('role', 'region');
+    box.append(chartMode ? status : h('div', 'w-title', stockText('Stocks'), status), grid);
+    const dims = /^(\d+)\s*[*x×]\s*(\d+)$/.exec(String(o.chartGrid || '').trim());
+    const cols = Math.min(5, Math.max(1, Number(dims?.[2] || o.chartCount) || 2));
+    const rows = Math.min(5, Math.max(1, Number(dims?.[1]) || 1));
+    let tiles = [], failed = false, loading = false, destroyed = false;
+    const updateStatus = () => {
+      const stale = failed || tiles.some(tile => tile.q.err);
+      status.textContent = stale ? staleText : chartMode ? '' : t('s.stocks.delayed');
+      status.hidden = !status.textContent;
     };
-    const load = every(30_000, async () => {
+    const priceText = q => (q.market === 'US' ? '$' : q.market === 'KR' ? '₩' : '') + format.format(q.price);
+    const detail = q => {
+      // Keep the exchange wall clock from the supplied offset. The Mac and the panel may be in another zone.
+      const stamp = /^(\d{4})-?(\d{2})-?(\d{2})[T ]?(\d{2}):?(\d{2})/.exec(q.time || '');
+      const time = stamp ? `${stamp[2]}/${stamp[3]} ${stamp[4]}:${stamp[5]}` : '';
+      const session = q.session ? t('s.stocks.' + q.session) + (q.trading ? '' : ' ' + t('s.stocks.closed')) : '';
+      const zone = time ? ({ US: 'ET', KR: 'KST', HK: 'HKT', A: 'CST' })[q.market] : '';
+      const delay = q.delayMinutes ? t('s.stocks.delay', { n: q.delayMinutes }) : '';
+      return [session, time && [time, zone].filter(Boolean).join(' '), delay].filter(Boolean).join(' · ');
+    };
+    const drawTile = (tile, q) => {
+      const [ctx, w, hh, dpr] = sizeCanvas(tile.canvas);
+      const W2 = w, H2 = hh;
+      ctx.clearRect(0, 0, W2, H2);
+      // frame: the day's open as baseline; prices scale to the data with padding
+      const pts = q.points || [];
+      if (pts.length < 2) {
+        // visible reason instead of a blank tile
+        ctx.fillStyle = '#888';
+        ctx.font = `${11 * dpr}px system-ui`;
+        ctx.textAlign = 'center';
+        ctx.fillText(q.err ? t('w.offline') : pts.length ? t('w.ratesUnavailable') : t('w.loading'), W2 / 2, H2 / 2);
+        return;
+      }
+      const prices = pts.map((p) => p[1]);
+      const open = prices[0];
+      // prevClose is the 0% baseline; the scale must include it and the last price
+      const prev = q.prevClose > 0 ? q.prevClose : open;
+      const last = prices[prices.length - 1];
+      const lo = Math.min(...prices, prev), hi = Math.max(...prices, prev);
+      const span = (hi - lo) || Math.abs(hi) * 0.001 || 1;
+      const pad = H2 * 0.10;
+      const up = last >= prev;
+      const col = up ? upColor : downColor;
+      // grid lines (3 horizontal)
+      ctx.strokeStyle = 'rgba(128,128,128,0.18)';
+      ctx.lineWidth = 1;
+      for (let i = 1; i < 3; i++) {
+        const y = pad + ((H2 - pad * 2) * i) / 3;
+        ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(W2, y); ctx.stroke();
+      }
+      // 0% baseline (yesterday's close) dashed
+      const oy = pad + (H2 - pad * 2) * (1 - (prev - lo) / span);
+      ctx.setLineDash([3, 3]);
+      ctx.strokeStyle = 'rgba(128,128,128,0.45)';
+      ctx.beginPath(); ctx.moveTo(0, oy); ctx.lineTo(W2, oy); ctx.stroke();
+      ctx.setLineDash([]);
+      // x mapping: by clock time on the market's full-day axis, so a
+      // half-day chart only fills the left part (like 同花顺). Codes:
+      // sh/sz = A-shares (09:15 auction .. 15:30), hk = 09:30..16:00,
+      // anything else falls back to index-based spread.
+      const t0 = String(pts[0][0] || '');
+      let total = 0, elapsed = (i) => i;
+      if (t0.length === 4 && /^\d{4}$/.test(t0)) {
+        const mins = (s) => ((+s.slice(0, 2)) * 60 + (+s.slice(2)));
+        if (/^(sh|sz)/.test(String(q.code || ''))) {
+          const start = mins('0915');               // auction included
+          total = mins('1530') - start;             // to 15:30 after-hours
+          elapsed = (i) => mins(pts[i][0]) - start;
+        } else if (/^hk/.test(String(q.code || ''))) {
+          const start = mins('0930');
+          total = mins('1600') - start;
+          elapsed = (i) => mins(pts[i][0]) - start;
+        }
+      }
+      const n = pts.length;
+      const x = (i) => (total > 0
+        ? (elapsed(i) / total) * W2
+        : (i / (n - 1)) * W2);
+      const y = (p) => pad + (H2 - pad * 2) * (1 - (p - lo) / span);
+      ctx.strokeStyle = col;
+      ctx.lineWidth = 1.8 * dpr;
+      ctx.lineJoin = "round";
+      ctx.beginPath();
+      pts.forEach(([t, p], i) => {
+        const px = x(i), py = y(p);
+        if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+      });
+      ctx.stroke();
+      // fill between the line and the 0% baseline (prevClose), gradient fading down
+      ctx.lineTo(x(n - 1), y(prev));
+      ctx.lineTo(x(0), y(prev));
+      ctx.closePath();
+      const g = ctx.createLinearGradient(0, pad, 0, H2);
+      const c = (up !== greenUp) ? '239,68,68' : '34,197,94';
+      g.addColorStop(0, `rgba(${c},0.22)`);
+      g.addColorStop(1, `rgba(${c},0.03)`);
+      ctx.fillStyle = g;
+      ctx.fill();
+      ctx.beginPath();
+      ctx.arc(x(n - 1) - 2 * dpr, y(last), 2.4 * dpr, 0, 2 * Math.PI);
+      ctx.fillStyle = col;
+      ctx.fill();
+    };
+    function updateTile(tile, q) {
+      tile.q = { ...tile.q, ...q };
+      tile.name.textContent = stockName(q);
+      tile.value.textContent = priceText(q);
+      tile.pct.textContent = quotePercent(q.changePct);
+      tile.pct.style.color = quoteColor(q.changePct);
+      tile.info.textContent = detail(q);
+      tile.close.textContent = q.regularPrice > 0 && (q.session === 'post' || q.session === 'pre')
+        ? t('s.stocks.daily') + ' ' + priceText({ ...q, price: q.regularPrice }) : '';
+      tile.change.textContent = Number.isFinite(q.change) ? (q.change > 0 ? '+' : '') + format.format(q.change) : '';
+      tile.change.style.color = tile.pct.style.color;
+    }
+    function createTile(q, chart) {
+      const symbol = h('b', 'sc-symbol', q.code.slice(2).toUpperCase());
+      const name = h('span', 'sc-name');
+      const value = h('strong', 'fx-v');
+      const pct = h('b', 'sc-pct');
+      const change = h('span', 'fx-c');
+      const info = h('div', 'sc-info');
+      const close = h('div', 'sc-close');
+      const canvas = chart ? h('canvas') : null;
+      const range = h('div', 'sc-range');
+      const cell = h('div', chart ? 'sc-tile' : 'fx-i', h('div', 'sc-h', symbol, name),
+        h('div', 'sc-numbers', value, pct, change), info, close);
+      if (chart) {
+        canvas.setAttribute('aria-hidden', 'true');
+        cell.append(canvas, range);
+      }
+      const tile = { cell, name, value, pct, change, info, close, canvas, range, q, next: 0 };
+      updateTile(tile, q);
+      return tile;
+    }
+    async function loadMinutes(tile) {
+      if (!tile.canvas || tile.next > Date.now()) return;
+      tile.next = Date.now() + 30000;
       try {
-        const d = await api('/stocks', 'GET', 6000);
+        const m = await api('/stocks/minutes?code=' + encodeURIComponent(tile.q.code), 'GET', 14000);
+        if (!Array.isArray(m.points) || !m.points.length) throw new Error();
+        const time = p => String(p[0]).replace(/^(\d\d)(\d\d)$/, '$1:$2');
+        const points = m.points;
+        tile.q = { ...tile.q, points, prevClose: Number(m.prevClose) || tile.q.prevClose, err: Boolean(m.error) };
+        const date = String(m.date || '').replace(/^(\d{4})(\d{2})(\d{2})$/, '$1.$2.$3');
+        tile.range.replaceChildren(h('span', null, time(points[0])), h('span', null, date), h('span', null, time(points[points.length - 1])));
+      } catch (_) { tile.q.err = true; }
+      if (!destroyed && tiles.includes(tile)) {
+        updateStatus();
+        drawTile(tile, tile.q);
+      }
+    }
+    function layout() {
+      if (chartMode) {
+        const across = Math.min(cols, Math.max(tiles.length, 1), Math.max(1, Math.floor((grid.clientWidth + 8) / 162)));
+        const down = Math.min(rows, Math.ceil(tiles.length / across) || 1);
+        grid.style.gridTemplateColumns = `repeat(${across}, minmax(0, 1fr))`;
+        grid.style.gridAutoRows = `minmax(168px, calc((100% - ${(down - 1) * 8}px) / ${down}))`;
+      }
+      for (const tile of tiles) if (tile.canvas) drawTile(tile, tile.q);
+    }
+    const load = every(5000, async () => {
+      if (loading || destroyed) return;
+      loading = true;
+      try {
+        const d = await api('/stocks', 'GET', 14000);
+        if (destroyed) return;
         const quotes = d.quotes || [];
-        const updated = d.updated ? new Date(d.updated).toLocaleTimeString(LOCALE, { hour: '2-digit', minute: '2-digit' }) : '';
-        status.textContent = quotes.length ? (d.error ? staleText : updated) : '';
-        if (!quotes.length) { last = ''; list.replaceChildren(h('div', 'empty', t('w.ratesUnavailable'))); return false; }
-        const key = JSON.stringify(quotes.map((q) => [q.code, q.price, q.changePct]));
-        if (key === last) return;
-        last = key;
-        list.replaceChildren(...quotes.map((q) => {
-          // up = red, down = green, flat = dim (A-share colours); the whole row takes the colour
-          const col = quoteColor(q.changePct);
-          const name = h('b', null, stockName(q));
-          name.style.cssText = 'white-space:nowrap;overflow:hidden;text-overflow:ellipsis';
-          const pct = h('span', null, quotePercent(q.changePct));
-          pct.style.cssText = 'font-weight:600;min-width:56px;text-align:right';
-          const row = h('div', 'fx-i', name, h('span', 'fx-v', price.format(q.price)), pct,
-            h('span', 'fx-c', (q.change > 0 ? '+' : '') + (q.change || 0).toFixed(2)));
-          row.style.color = col;
-          return row;
-        }));
-        fitNameColumn();
+        failed = Boolean(d.error);
+        if (!quotes.length) {
+          if (!failed || !tiles.length) {
+            tiles = [];
+            grid.replaceChildren(h('div', 'empty', t(failed ? 'w.ratesUnavailable' : 's.stocks.empty')));
+          }
+        } else if (tiles.length === quotes.length && tiles.every((tile, i) => tile.q.code === quotes[i].code && Boolean(tile.canvas) === Boolean(chartMode || d.singleChart))) {
+          tiles.forEach((tile, i) => updateTile(tile, quotes[i]));
+        } else {
+          const single = !chartMode && quotes.length === 1 && d.singleChart;
+          grid.classList.toggle('sc-single', Boolean(single));
+          tiles = quotes.map(q => createTile(q, chartMode || single));
+          grid.replaceChildren(...tiles.map(tile => tile.cell));
+          layout();
+        }
+        for (const tile of tiles) loadMinutes(tile);
       } catch (_) {
-        status.textContent = last ? staleText : '';
-        if (!last) list.replaceChildren(h('div', 'empty', t('w.offline')));
-        return false;
+        failed = true;
+        if (!tiles.length) grid.replaceChildren(h('div', 'empty', t('w.offline')));
+      } finally {
+        loading = false;
+        if (!destroyed) updateStatus();
       }
     });
-    const ro = new ResizeObserver(fitNameColumn);
-    ro.observe(list);
-    return { update: load, destroy() { ro.disconnect(); measurer.remove(); } };
+    const ro = new ResizeObserver(layout);
+    ro.observe(grid);
+    return { update: load, destroy() { destroyed = true; ro.disconnect(); tiles = []; } };
   },
 };
 

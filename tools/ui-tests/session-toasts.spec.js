@@ -554,3 +554,48 @@ test('Settings allows uploading, previewing, and clearing a custom notification 
   await expect(page.locator('#finishToneClear')).toBeHidden();
   await expect(page.locator('#finishToneCustom')).toBeHidden();
 });
+
+test('edge lights replace session vibration, prioritize input, and clear without repeats', async ({ page }) => {
+  await page.addInitScript(() => {
+    window.__vibrations = [];
+    window.Android = { buzz: (_, pattern) => window.__vibrations.push(pattern) };
+  });
+  await page.clock.install();
+  await load(page, { vibrate: true, sessionFlash: true });
+  const edge = page.locator('.session-flash');
+  await run(page, 'busy');
+  await expect(edge).toHaveCount(0);
+  await run(page, 'idle');
+  await expect(edge).toHaveAttribute('data-kind', 'done');
+  await run(page, 'waiting', 'busy', 'idle');
+  await expect(edge).toHaveAttribute('data-kind', 'input');
+  await expect(edge).toHaveCSS('pointer-events', 'none');
+  await page.clock.fastForward(2000);
+  await run(page, 'idle');
+  await expect(edge).toHaveCount(0);
+  expect(await page.evaluate(() => window.__vibrations)).toEqual([]);
+});
+
+test('Orca alerts work off-page, ignore existing states and stay still with reduced motion', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.clock.install();
+  await load(page, { sessionFlash: true });
+  const push = (state, offset) => page.evaluate(async ([state, offset]) => {
+    const m = await import('/panel/main.js');
+    m.D.push['orca-sessions'] = { data: { ok: true, updatedAt: m.agentClock() + offset, sessions: [{ id: 'a', state }] } };
+    m.emit('push');
+  }, [state, offset]);
+  const edge = page.locator('.session-flash');
+  await push('waiting', 0);
+  await push('working', 10);
+  await expect(edge).toHaveCount(0);
+  await push('done', 20);
+  await expect(edge).toHaveAttribute('data-kind', 'done');
+  await expect(edge).toHaveCSS('animation-name', 'none');
+  await page.clock.fastForward(2000);
+  await push('blocked', 30);
+  await expect(edge).toHaveAttribute('data-kind', 'input');
+  await page.clock.fastForward(2000);
+  await push('waiting', 40);
+  await expect(edge).toHaveCount(0);
+});
