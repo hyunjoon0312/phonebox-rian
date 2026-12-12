@@ -1,0 +1,98 @@
+# Rian PhoneBox — Orca 세션 (Mac)
+
+PhoneBox의 휴대폰·태블릿 화면에서 Orca 터미널 세션을 골라 Mac에서 열고, 새로 완료된 작업을 확인할 때까지 따로 보관한다. 이 모듈을 설치하면 기존 PhoneBox에 **Orca 세션** 페이지가 추가된다. 데스크톱 Agent와 Android APK는 현재 원본 PhoneBox를 사용한다.
+
+## 새 Mac에 설치
+
+준비: **macOS**, **Python 3.10 이상**, **Xcode Command Line Tools**, **PhoneBox Agent**, **Orca**. PhoneBox와 Orca를 같은 Mac 사용자로 실행한다. PhoneBox의 기본 로컬 포트는 `8765`다. PhoneBox Agent와 Orca 설치 자체는 이 스크립트가 수행하지 않는다.
+
+Command Line Tools가 없다면 먼저 실행하고 설치를 마친다.
+
+```sh
+xcode-select --install
+```
+
+터미널에서 저장소를 받고 점검한 뒤 설치한다. 저장소는 설치 후에도 유지할 위치에 둔다.
+
+```sh
+git clone https://github.com/hyunjoon0312/phonebox-rian.git
+cd phonebox-rian
+python3 extras/orca-sessions/install.py --check
+python3 extras/orca-sessions/install.py
+```
+
+`--check`와 `--dry-run`은 의존성, PhoneBox 설정 API, Orca 메타데이터 조회 연결을 검사하고 변경 여부·추가 항목 수만 출력한다. 설정 파일이나 서비스를 바꾸지 않는다. Orca가 실행 중이어야 이 점검을 통과한다.
+
+일반 설치는 네이티브 클라이언트를 빌드하고, 기존 다른 페이지·단축키·페어링·비밀 값을 보존해 소유 항목만 병합한다. 같은 페이지가 있으면 중복 생성하지 않는다. 설정 버전 충돌 시 최신 설정에 다시 병합한다. 기존에 비활성화한 페이지를 다시 켜지는 않는다. 기기별 허용 페이지 목록이 지정되어 있으면 이 페이지를 추가한다.
+
+휴대폰·태블릿의 PhoneBox를 이 Mac과 USB 또는 Wi-Fi로 연결하면 페이지를 사용할 수 있다. 다른 Mac은 이 과정을 별도로 실행하고 기기에서 해당 Mac으로 연결한다. **세션 목록과 완료 확인 기록은 각 Mac에서 따로 관리한다.** 다른 Mac의 설정·인증 정보·완료 기록을 복사할 필요가 없다.
+
+## 경로와 포트가 다른 경우
+
+`/Applications/Orca.app` 또는 `~/Applications/Orca.app`을 감지한다. 다른 위치는 직접 지정한다.
+
+```sh
+python3 extras/orca-sessions/install.py --check --orca-app "$HOME/Apps/Orca.app"
+python3 extras/orca-sessions/install.py --orca-app "$HOME/Apps/Orca.app"
+```
+
+추가 옵션은 `--orca-cli /absolute/path/to/orca`, `--port 8765`, `--config /absolute/path/to/config.json`, `--state-dir /absolute/path/to/state`다. `--config`는 `--port`로 연결한 PhoneBox 인스턴스의 실제 설정 파일이어야 한다. `--state-dir`은 Unix socket 경로 길이가 104바이트 미만이어야 한다. 에이전트 주소는 `127.0.0.1`로 고정된다. 사용자 경로를 휴대폰에서 입력받지 않는다.
+
+설치 후 저장소를 이동했다면 새 위치에서 설치기를 다시 실행한다. 코드를 업데이트할 때도 `git pull --ff-only` 후 점검·설치를 다시 실행한다. 설치된 원본 앱이나 Orca 앱 파일은 수정하지 않는다.
+
+## 화면과 완료 확인
+
+| 탭 | 내용 |
+|---|---|
+| 진행 중 | 작업 중·응답 대기·확인 필요 상태인 열린 터미널 세션 |
+| 확인할 완료 | 진행 중인 상태를 관찰한 뒤 새로 완료된 세션. 직접 **확인**할 때까지 유지 |
+| 지난 세션 | 처음부터 완료되어 있던 열린 세션, 확인한 완료, 상태 미확인 세션 |
+
+카드를 누르면 Mac의 해당 터미널로 이동하고 Orca를 전면으로 가져온다. 카드 선택만으로 완료를 확인 처리하지 않는다. 미확인 완료는 창을 닫아도 남고, 닫힌 세션은 열기 대신 확인만 할 수 있다. 작업을 재개하면 진행 중으로 돌아가고 다음 완료에는 새로운 확인 번호를 사용한다. 오래된 화면의 확인 요청으로 새 완료를 지울 수 없다.
+
+목록은 약 1초 간격으로 갱신한다. 연결 끊김이나 목록에서 사라짐을 완료로 추정하지 않는다. 관찰 사이에 시작·종료된 짧은 작업과 연결이 끊긴 동안의 전환은 놓칠 수 있다. Orca 내장 채팅은 터미널 포커스 대상으로 제공되지 않아 제외한다. 일반 과거 세션 전체를 가져오는 기능은 아니다.
+
+## 동작과 보관 정보
+
+설치기는 Custom HTML 위젯 `orca-session-list`, 페이지 `orca-sessions`, 단축키 `orca-session-select`, `orca-session-review`, `orca-sessions-refresh`를 등록한다. 이 페이지를 숨기거나 위젯을 제거하면 다음 검사부터 수집·제어를 멈춘다. 제어는 각 요청에서도 다시 검사한다. 단순히 다른 페이지로 이동하는 것은 비활성화가 아니다.
+
+선택 때마다 Python·Orca CLI·`open` 프로세스를 시작하는 비용을 줄이기 위해 네이티브 socket 클라이언트, 상주 Orca 클라이언트, Mac 앱 활성화 라이브러리를 사용한다. 최근 8초 이내 캐시를 이용하고 오래되면 다시 조회한다. `focus.navigated`와 실제 전면 프로세스를 확인한 뒤 성공으로 표시하며, 결과가 불명확한 이동은 자동 재실행하지 않는다.
+
+Orca에 설치된 `RuntimeClient` 모듈을 읽어 인증·런타임 검증을 재사용한다. 이 모듈의 구현을 복사하거나 인증 정보를 별도로 추출하지 않는다. 설치 경로와 API는 Orca 업데이트로 바뀔 수 있으므로 설치 전 연결을 검사한다. Mac 활성화에는 일부 deprecated SDK API가 포함되어 있다. Windows·Linux는 이 커스텀 모듈의 지원 대상에 포함하지 않는다.
+
+휴대폰에는 제목·프로젝트·작업 공간·에이전트·상태·완료 시각·숫자 선택 ID만 보낸다. 제목에 사용자가 적은 민감한 정보가 있을 수 있다. 대화 본문·터미널 출력·인증키·터미널 handle은 보내지 않는다. 휴대폰 입력으로 명령·경로·일반 RPC를 실행할 수 없다. 추가 인터넷 연결이나 TCP 수신 포트도 만들지 않는다.
+
+기본 상태 폴더는 `~/Library/Application Support/PhoneBox/OrcaSessions/`이며 권한은 `0700`이다. `adapter.json`은 이 Mac의 설치 경로·포트, `completions.json`은 완료 확인 기록이다. socket과 JSON 파일은 사용자 전용 `0600`, 실행 파일은 `0700`으로 둔다. `config-before-*.json` 백업에는 기존 PhoneBox 비밀 값이 포함될 수 있으므로 공유하거나 저장소에 넣지 않는다. 기존 launchd 설정이 있으면 `service-before-*.plist`로 함께 보관한다.
+
+## 점검·중지·제거
+
+```sh
+python3 extras/orca-sessions/install.py --dry-run
+python3 extras/orca-sessions/bridge.py inspect
+launchctl print gui/$(id -u)/local.phonebox.orca-sessions
+```
+
+`inspect`는 제목을 포함한 로컬 메타데이터를 출력한다. 오류 로그는 상태 폴더의 `bridge-error.log`에 있다. 일반 설치 이후 수동 점검에도 별도 상태 폴더를 쓰려면 `PHONEBOX_ORCA_STATE` 환경 변수로 지정한다.
+
+중지하려면:
+
+```sh
+launchctl bootout gui/$(id -u)/local.phonebox.orca-sessions
+```
+
+다음 로그인에도 실행하지 않게 하려면 `~/Library/LaunchAgents/local.phonebox.orca-sessions.plist`를 제거한다. PhoneBox 설정에서 소유 페이지와 단축키 3개도 제거하면 된다. 전체 설정을 과거 백업으로 덮어쓰면 그 이후의 다른 변경을 잃을 수 있으므로 필요한 항목만 복구한다.
+
+## 개발 검증
+
+```sh
+python3 -m unittest discover -s extras/orca-sessions -v
+python3 tools/check-release.py
+cd tools/ui-tests
+npm ci
+npx playwright install chromium
+npx playwright test --config playwright.orca.config.js
+```
+
+단위 검사는 임시 상태와 가짜 Orca 메타데이터를 사용한다. 화면 검사는 세로·가로 크기에서 상태 분류, 선택·확인 요청, 연결 오류, 제목의 HTML 비실행을 검사한다. 실제 다른 세션의 작업 상태를 바꾸거나 완료로 만들지 않는다. 원본 Agent·Android 코드를 변경하면 원본 `CONTRIBUTING.md`의 검사도 실행한다. 과거 버전의 지연 측정은 새 Mac이나 새 빌드의 최대 지연을 보장하지 않는다.
+
+원본 PhoneBox의 MIT 라이선스와 저작권은 [LICENSE](../../LICENSE)에 있다. 이 디렉터리의 커스텀 코드도 같은 MIT 라이선스를 따른다.

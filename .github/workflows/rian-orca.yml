@@ -1,0 +1,43 @@
+name: Rian Orca module
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'extras/orca-sessions/**'
+      - 'tools/ui-tests/rian-orca.spec.js'
+      - 'tools/ui-tests/playwright.orca.config.js'
+      - 'tools/ui-tests/package*.json'
+      - '.github/workflows/rian-orca.yml'
+  pull_request:
+    paths:
+      - 'extras/orca-sessions/**'
+      - 'tools/ui-tests/rian-orca.spec.js'
+      - 'tools/ui-tests/playwright.orca.config.js'
+      - 'tools/ui-tests/package*.json'
+      - '.github/workflows/rian-orca.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  mac-module:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+      - name: Adapter and protocol tests (isolated state)
+        run: python3 -m unittest discover -s extras/orca-sessions -v
+      - name: Build the Mac activation library
+        run: clang -O2 -Wall -Wextra -Werror -dynamiclib -fobjc-arc -framework AppKit -framework CoreServices -framework ApplicationServices -Wno-deprecated-declarations extras/orca-sessions/activate.m -o "$RUNNER_TEMP/libactivate.dylib"
+      - name: Upstream metadata
+        run: python3 tools/check-release.py
+      - name: Widget browser tests
+        working-directory: tools/ui-tests
+        run: |
+          npm ci
+          npx playwright install chromium
+          npx playwright test --config playwright.orca.config.js

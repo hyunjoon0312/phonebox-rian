@@ -59,3 +59,10 @@ tools/ui-tests/test-results/
 # Python bytecode
 __pycache__/
 *.pyc
+
+# Orca adapter runtime data belongs in Application Support, never in source control.
+extras/**/adapter.json
+extras/**/completions.json
+extras/**/config-before-*.json
+extras/**/service-before-*.plist
+extras/**/*.sock

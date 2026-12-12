@@ -6,6 +6,20 @@ phone) connect to, so you can see exactly what leaves your machine and turn it o
 
 Last updated: 2026-11-26 (PhoneBox 0.9.30).
 
+## Rian fork: optional Orca module
+
+The [Mac Orca module](extras/orca-sessions/README.md) is installed explicitly. It reads local Orca session metadata
+through the installed Orca CLI client and sends session titles, project/workspace names, agent names, states,
+completion times and numeric selection IDs to PhoneBox on `127.0.0.1`, for the paired phone/tablet. It does not send
+conversation text, terminal output, authentication keys or terminal handles to the phone. Titles can themselves
+contain private information. There are no new outbound internet connections or TCP listeners.
+
+Selection and review accept only numeric IDs over a user-private Unix socket; the phone cannot supply commands,
+paths or general Orca RPC methods. Hiding/removing its page or widget stops collection and controls on the next check.
+Unreviewed completions and settings backups stay in the Mac user's private Application Support folder. Backups can
+contain pairing keys and other existing PhoneBox secrets; they must not be shared. Stop the adapter's launchd service
+to stop all polling; the module guide explains removal. This module does not read or modify Orca authentication files.
+
 ## What stays on your devices
 
 - **Settings and layouts**: `config.json` in `%APPDATA%\PhoneBox` (Windows), `~/.config/PhoneBox` (Linux) or
