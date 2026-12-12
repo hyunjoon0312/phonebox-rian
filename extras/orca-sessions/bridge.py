@@ -276,13 +276,14 @@ def open_completed(token, cache):
         else:
             receipt.update(id=row['id'], title=row['title'])
             closed = row.get('canOpen') is False
-            if not closed:
+            if closed:
+                receipt.update(closed=True, message='창이 닫혀 있어 세션을 열 수 없습니다. 완료 표시는 유지합니다.')
+            else:
                 receipt.update(select(row['id'], cache, publish_result=False))
-            if closed or receipt['ok']:
+            if receipt['ok']:
                 reviewed = bool(cache.completions and cache.completions.acknowledge(token))
-                receipt.update(ok=reviewed if closed else receipt['ok'], reviewed=reviewed, closed=closed)
-                receipt['message'] = ('닫힌 세션의 완료를 확인했습니다.' if closed else
-                    'Mac에서 열고 확인했습니다 · 지난 세션으로 이동했습니다.') if reviewed else \
+                receipt.update(reviewed=reviewed, closed=False)
+                receipt['message'] = 'Mac에서 열고 완료를 확인했습니다.' if reviewed else \
                     '작업 상태가 바뀌었습니다. 새 완료를 확인 처리하지 않았습니다.'
                 # Polling can republish a locally saved confirmation if this push fails.
                 try:
@@ -333,9 +334,19 @@ class CommandHandler(socketserver.StreamRequestHandler):
                 if type(token) is not int or not 1 <= token <= 4294967295:
                     raise ValueError("Invalid completion number")
                 tracker = self.server.cache.completions
-                ok = bool(tracker and tracker.acknowledge(token))
-                publish(payload(self.server.cache.snapshot()))
+                error = None
+                try:
+                    ok = bool(tracker and tracker.acknowledge(token))
+                except OSError:
+                    ok = False
+                    error = '완료 확인을 저장하지 못했습니다. 완료 표시는 유지합니다.'
+                try:
+                    publish(payload(self.server.cache.snapshot()))
+                except OSError:
+                    pass
                 result = {"ok":ok,"id":token,"at":int(time.time()*1000)}
+                if error:
+                    result['message'] = error
                 request("/api/push/orca-review-result?ttl=30", result, "POST")
             else:
                 raise ValueError("Invalid command")

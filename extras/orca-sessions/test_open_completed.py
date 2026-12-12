@@ -69,13 +69,13 @@ class OpenCompletedTests(unittest.TestCase):
         self.assertEqual(self.tracker.pending['123']['reviewId'], new_token)
         self.orca.assert_not_called()
 
-    def test_closed_completion_is_acknowledged_without_focusing_any_terminal(self):
+    def test_closed_completion_cannot_be_silently_acknowledged_without_navigation(self):
         self.cache.update([])
         result = bridge.open_completed(self.token, self.cache)
-        self.assertTrue(result['ok'])
+        self.assertFalse(result['ok'])
         self.assertTrue(result['closed'])
-        self.assertTrue(result['reviewed'])
-        self.assertEqual(self.cache.snapshot(), [])
+        self.assertFalse(result['reviewed'])
+        self.assertTrue(self.cache.snapshot()[0]['reviewPending'])
         self.orca.assert_not_called()
 
     def test_task_resuming_and_completing_during_focus_keeps_new_completion(self):
@@ -103,6 +103,24 @@ class OpenCompletedTests(unittest.TestCase):
         self.assertFalse(bridge.open_completed(self.token, self.cache)['ok'])
         self.assertIn('123', self.tracker.pending)
         self.orca.assert_not_called()
+
+    def test_review_save_failure_publishes_a_retryable_result_and_retains_completion(self):
+        path = str(Path(self.directory.name) / 'bridge.sock')
+        with bridge.CommandServer(path, self.cache) as server:
+            thread = threading.Thread(target=server.serve_forever, daemon=True)
+            thread.start()
+            try:
+                with patch.object(client, 'SOCKET_PATH', path), \
+                        patch.object(self.tracker, '_save', side_effect=OSError('Disk unavailable')):
+                    result = client.call('review', self.token)
+                self.assertFalse(result['ok'])
+                self.assertIn('저장하지 못했습니다', result['message'])
+                self.assertIn('123', self.tracker.pending)
+                self.assertEqual(self.request.call_args.args[0], '/api/push/orca-review-result?ttl=30')
+                self.orca.assert_not_called()
+            finally:
+                server.shutdown()
+                thread.join(timeout=2)
 
     def test_private_socket_combined_command_and_duplicate_request(self):
         path = str(Path(self.directory.name) / 'bridge.sock')
