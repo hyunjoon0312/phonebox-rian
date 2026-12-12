@@ -19,7 +19,7 @@ int main(int argc, char **argv) {
     if (argc < 2 || argc > 3) return 2;
     const char *command = argv[1];
     unsigned long long number = 0;
-    if (!strcmp(command,"select") || !strcmp(command,"review")) {
+    if (!strcmp(command,"select") || !strcmp(command,"review") || !strcmp(command,"open-completed")) {
         if (argc != 3 || !argv[2][0] || strspn(argv[2],"0123456789") != strlen(argv[2])) return 2;
         char *end = NULL;
         errno = 0;

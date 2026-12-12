@@ -18,7 +18,7 @@ from configuration import DEFAULT_STATE, defaults, runtime_paths
 
 HERE = Path(__file__).resolve().parent
 LABEL = 'local.phonebox.orca-sessions'
-OWN_SHORTCUTS = {'orca-session-select', 'orca-sessions-refresh', 'orca-session-review'}
+OWN_SHORTCUTS = {'orca-session-select', 'orca-sessions-refresh', 'orca-session-review', 'orca-session-open-completed'}
 
 
 def merge(settings, python, html, native=None):
@@ -34,6 +34,7 @@ def merge(settings, python, html, native=None):
         page.setdefault('widgets', []).append(widget)
     widget.setdefault('options', {}).update(html=html, transparent=True, url='', orcaControl=True)
     for id_, command, label in [('orca-session-select', 'select {value}', 'Orca 세션 열기'),
+                                ('orca-session-open-completed', 'open-completed {value}', 'Orca 완료 세션 열고 확인'),
                                 ('orca-session-review', 'review {value}', 'Orca 완료 확인'),
                                 ('orca-sessions-refresh', 'refresh', 'Orca 목록 새로고침')]:
         shortcut = next((s for s in settings['shortcuts'] if s['id'] == id_), None)

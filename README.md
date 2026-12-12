@@ -5,7 +5,8 @@ The upstream desktop agent and Android app remain the base; this fork's first cu
 [Orca module](extras/orca-sessions/README.md). There is no separate Rian APK or desktop release yet.
 
 - Open an Orca terminal session on the Mac by tapping its card on the phone/tablet.
-- Separate active work, newly completed work awaiting review, and older sessions.
+- Show newly completed work at the top of the active list, with older sessions in their own tab.
+- Tap a completed card to open it and automatically mark that completion reviewed after a successful focus.
 - Keep unreviewed completions across reconnects and adapter restarts.
 - Install on another Mac from this repository, with dependency checks and preservation of existing PhoneBox settings.
 

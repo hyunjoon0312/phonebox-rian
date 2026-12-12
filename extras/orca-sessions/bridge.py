@@ -207,7 +207,7 @@ def refresh(cache=None):
     return data
 
 
-def select(number, cache=None):
+def select(number, cache=None, publish_result=True):
     started = time.monotonic()
     receipt = {"id": number, "at": int(time.time() * 1000), "ok": False}
     try:
@@ -252,7 +252,49 @@ def select(number, cache=None):
             cache.invalidate()
         receipt["message"] = "Mac의 Orca에 연결할 수 없습니다. 다시 눌러주세요."
     receipt["elapsedMs"] = round((time.monotonic() - started) * 1000)
-    request("/api/push/orca-session-result?ttl=30", receipt, "POST")
+    if publish_result:
+        request("/api/push/orca-session-result?ttl=30", receipt, "POST")
+    return receipt
+
+
+def open_completed(token, cache):
+    """Acknowledge only the completion the user saw, after a successful focus."""
+    started = time.monotonic()
+    receipt = {'reviewId': token, 'at': int(time.time()*1000), 'ok': False, 'reviewed': False}
+    try:
+        if not controls_enabled():
+            raise PermissionError('Orca controls are disabled')
+        rows = cache.read()
+        if rows is None:
+            observed_at = time.monotonic()
+            rows, _ = collect()
+            cache.update(rows, observed_at)
+            rows = cache.read() or []
+        row = next((r for r in rows if r.get('reviewPending') and r.get('reviewId') == token), None)
+        if row is None:
+            receipt['message'] = '이미 확인했거나 다시 시작한 작업입니다.'
+        else:
+            receipt.update(id=row['id'], title=row['title'])
+            closed = row.get('canOpen') is False
+            if not closed:
+                receipt.update(select(row['id'], cache, publish_result=False))
+            if closed or receipt['ok']:
+                reviewed = bool(cache.completions and cache.completions.acknowledge(token))
+                receipt.update(ok=reviewed if closed else receipt['ok'], reviewed=reviewed, closed=closed)
+                receipt['message'] = ('닫힌 세션의 완료를 확인했습니다.' if closed else
+                    'Mac에서 열고 확인했습니다 · 지난 세션으로 이동했습니다.') if reviewed else \
+                    '작업 상태가 바뀌었습니다. 새 완료를 확인 처리하지 않았습니다.'
+                # Polling can republish a locally saved confirmation if this push fails.
+                try:
+                    publish(payload(cache.snapshot()))
+                except OSError:
+                    pass
+    except PermissionError:
+        receipt['message'] = 'PhoneBox 설정에서 Orca 제어가 꺼져 있습니다.'
+    except Exception:
+        receipt.update(ok=False, message='완료 확인을 저장하지 못했습니다. 다시 눌러주세요.')
+    receipt['elapsedMs'] = round((time.monotonic() - started)*1000)
+    request('/api/push/orca-session-result?ttl=30', receipt, 'POST')
     return receipt
 
 
@@ -273,13 +315,14 @@ class CommandHandler(socketserver.StreamRequestHandler):
                 raise ValueError("Invalid request")
             message = json.loads(line)
             command = message.get("command")
-            if command == "select":
+            if command in {"select", "open-completed"}:
                 number = message.get("id")
                 if type(number) is not int or not 1 <= number <= 4294967295:
                     raise ValueError("Invalid session number")
                 # Serialize selections across devices without blocking background collection.
                 with self.server.cache.selection_lock:
-                    result = select(number, self.server.cache)
+                    result = (open_completed(number, self.server.cache) if command == 'open-completed'
+                              else select(number, self.server.cache))
             elif command == "refresh":
                 data = refresh(self.server.cache)
                 result = {"ok": data["ok"]}

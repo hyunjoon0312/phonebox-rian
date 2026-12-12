@@ -106,7 +106,7 @@ class NativeClientTests(unittest.TestCase):
 
     def test_arbitrary_commands_malformed_and_out_of_range_ids_are_rejected(self):
         for args in [[], ['send', 'text'], ['select', '0'], ['select', '-1'], ['select', '4294967296'],
-                     ['select', '1;echo'], ['review', 'nan'], ['refresh', '1'],
+                     ['select', '1;echo'], ['review', 'nan'], ['open-completed', '0'], ['refresh', '1'],
                      ['--socket', 'relative', 'refresh'], ['--socket', '/' + 'x' * 104, 'refresh']]:
             result = subprocess.run([str(self.binary), *args], capture_output=True)
             self.assertEqual(result.returncode, 2, args)
@@ -118,19 +118,22 @@ class NativeClientTests(unittest.TestCase):
         received = []
         with socket.socket(socket.AF_UNIX) as server:
             server.bind(path)
-            server.listen(1)
+            server.listen(2)
             def reply():
-                connection, _ = server.accept()
-                with connection:
-                    received.append(json.loads(connection.recv(256)))
-                    connection.sendall(b'{"ok": true}\n')
+                for _ in range(2):
+                    connection, _ = server.accept()
+                    with connection:
+                        received.append(json.loads(connection.recv(256)))
+                        connection.sendall(b'{"ok": true}\n')
             thread = threading.Thread(target=reply, daemon=True)
             thread.start()
-            result = subprocess.run([str(self.binary), '--socket', path, 'select', '4294967295'],
-                                    capture_output=True, timeout=3)
+            for command in ['select', 'open-completed']:
+                result = subprocess.run([str(self.binary), '--socket', path, command, '4294967295'],
+                                        capture_output=True, timeout=3)
+                self.assertEqual(result.returncode, 0)
             thread.join(timeout=3)
         self.assertEqual(result.returncode, 0)
-        self.assertEqual(received, [{'command': 'select', 'id': 4294967295}])
+        self.assertEqual(received, [{'command': c, 'id': 4294967295} for c in ['select', 'open-completed']])
 
 
 if __name__ == '__main__':

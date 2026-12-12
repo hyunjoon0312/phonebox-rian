@@ -85,6 +85,10 @@ class Completions:
             key = next((k for k,v in self.pending.items() if v['reviewId'] == token), None)
             if key is None:
                 return False
-            del self.pending[key]
-            self._save()
+            item = self.pending.pop(key)
+            try:
+                self._save()
+            except OSError:
+                self.pending[key] = item
+                raise
             return True

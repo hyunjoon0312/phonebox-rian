@@ -8,58 +8,140 @@ button{font:inherit;color:inherit;cursor:pointer;touch-action:manipulation;-webk
 nav{display:flex;align-items:center;gap:6px;padding:13px 0 10px;flex:none}.tab{border:1px solid transparent;background:transparent;color:var(--dim);font-size:12px;border-radius:8px;padding:7px 11px}.tab.active{color:#e9f2ff;background:#304968;border-color:#436389}.tab strong{font-weight:600;margin-left:4px}.live{margin-left:auto;display:flex;align-items:center;gap:6px;font-size:11px;color:var(--dim)}.dot{height:6px;width:6px;border-radius:50%;background:#76d7bb}.live.off .dot{background:#e8ad69}
 #list{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));align-content:start;gap:8px;padding:2px 2px 4px;scrollbar-width:thin}
 .session{display:flex;align-items:center;text-align:left;gap:12px;border:1px solid var(--line);border-radius:12px;background:#1c293c;min-height:80px;padding:12px 14px;width:100%}.session:active{background:#304969;transform:scale(.99)}.session.selected{border-color:#81aef1;background:#263d5c}.session:disabled{opacity:.5;cursor:default}.badge{flex:none;width:34px;height:34px;border-radius:10px;display:grid;place-items:center;background:#2e445e;color:#b9d5ff;font-weight:700;font-size:14px}.content{min-width:0;flex:1}.title{font-size:14px;font-weight:600;line-height:1.4;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.meta{display:flex;align-items:center;gap:6px;color:var(--dim);font-size:11px;margin-top:6px;overflow:hidden;white-space:nowrap}.project{overflow:hidden;text-overflow:ellipsis}.status{margin-left:auto;flex:none;font-size:10px;border-radius:5px;padding:3px 6px;background:#2b3b50;color:#acbad0}.working .status{background:#1e4947;color:#9ce4ca}.blocked .status,.waiting .status{background:#5a4027;color:#ffd39d}.arrow{color:#9eb9dc;font-size:20px;flex:none}
-.entry{display:flex;align-items:stretch;gap:6px;min-width:0}.entry .session{flex:1;min-width:0}.entry.unread .session{border-color:#647e54;background:#23352f}.review{flex:none;border:1px solid #5b795f;background:#314e3d;color:#c8f0d3;border-radius:10px;padding:0 12px;font-size:12px}.review:disabled{opacity:.5}.completed-time{font-size:10px;color:#aad6b7;margin-top:5px}.tab.attention:not(.active){color:#bce9b8}.tab.attention strong{color:#c6f5bc}.live{white-space:nowrap}
+.entry{display:flex;align-items:stretch;gap:6px;min-width:0}.entry .session{flex:1;min-width:0}.entry.unread .session{border-color:#647e54;background:#23352f}.entry.unread .status{background:#315c43;color:#c8f0d3}.completed-time{font-size:10px;color:#aad6b7;margin-top:5px}.live{white-space:nowrap}
 .empty{grid-column:1/-1;padding:28px 12px;text-align:center;color:var(--dim);font-size:14px;line-height:1.8}.empty strong{display:block;color:#e6effb;font-size:16px;font-weight:600}footer{flex:none;min-height:24px;display:flex;align-items:center;gap:8px;color:var(--dim);font-size:11px;padding-top:7px}#message{overflow:hidden;white-space:nowrap;text-overflow:ellipsis}footer.error{color:#ffc6a1}footer.success{color:#9ce4ca}.scroll-note{margin-left:auto;white-space:nowrap;opacity:.65}
 @media(min-width:1100px){.app{padding:25px 28px 16px}h1{font-size:27px}.hint{font-size:14px}.session{min-height:100px;padding:18px}.title{font-size:17px}.meta{font-size:13px}.status{font-size:12px}#list{gap:12px;grid-template-columns:repeat(auto-fit,minmax(340px,1fr))}nav{padding:20px 0 14px}.tab,.refresh{font-size:14px;padding:10px 14px}footer,.live{font-size:12px}}
 @media(max-height:300px){.app{padding:10px 14px 5px}nav{padding:7px 0}.session{min-height:65px;padding:9px 12px}h1{font-size:18px}.hint{display:none}}
 </style>
 <main class="app">
- <header><div><h1>Orca <span>세션 바로가기</span></h1><div class="hint">세션을 누르면 Mac의 해당 작업 화면으로 이동합니다</div></div><button class="refresh" id="refresh" aria-label="세션 목록 새로고침">↻ 새로고침</button></header>
- <nav aria-label="세션 필터"><button class="tab active" id="active" aria-pressed="true">진행 중 <strong>0</strong></button><button class="tab" id="completed" aria-pressed="false">확인할 완료 <strong>0</strong></button><button class="tab" id="history" aria-pressed="false">지난 세션 <strong>0</strong></button><span class="live" id="live"><i class="dot"></i><span>연결 중</span></span></nav>
+ <header><div><h1>Orca <span>세션 바로가기</span></h1><div class="hint">새로 완료된 세션을 누르면 Mac에서 열고 자동으로 확인합니다</div></div><button class="refresh" id="refresh" aria-label="세션 목록 새로고침">↻ 새로고침</button></header>
+ <nav aria-label="세션 필터"><button class="tab active" id="active" aria-pressed="true">진행 중 <strong>0</strong></button><button class="tab" id="history" aria-pressed="false">지난 세션 <strong>0</strong></button><span class="live" id="live"><i class="dot"></i><span>연결 중</span></span></nav>
  <section id="list" aria-label="Orca 세션 목록"><div class="empty"><strong>세션을 불러오고 있습니다</strong>Mac의 PhoneBox와 연결되면 표시됩니다</div></section>
- <footer id="footer"><span id="message" role="status" aria-live="polite">완료된 작업은 확인할 때까지 따로 보관됩니다</span><span class="scroll-note">Mac에서 열기 ↗</span></footer>
+ <footer id="footer"><span id="message" role="status" aria-live="polite">새 완료는 맨 위에 표시됩니다 · 누르면 자동으로 확인합니다</span><span class="scroll-note">Mac에서 열기 ↗</span></footer>
 </main>
 <script>
-(()=>{'use strict';
-const $=id=>document.getElementById(id),activeStates=new Set(['working','waiting','blocked']);
-const panel=window.phonebox||{on(){},run(){say('PhoneBox에 연결한 기기에서 사용해 주세요.','error')}};
-const states={working:'작업 중',waiting:'응답 대기',blocked:'확인 필요',done:'완료',unknown:'상태 미확인'};
-const modes=['active','completed','history'];
-let data=null,filter='active',renderKey='',pending=null,lastReceipt=0,lastReviewReceipt=0,reviewing=null,receiptTimer=null,reviewTimer=null,receivedAt=-Infinity,connectionError=false;
-function say(message,kind=''){ $('message').textContent=message;$('footer').className=kind; }
-function stale(){return !data||!data.ok||performance.now()-receivedAt>25000}
-function belongs(s,mode){return mode==='active'?activeStates.has(s.state):mode==='completed'?s.reviewPending:!activeStates.has(s.state)&&!s.reviewPending}
-function completionTime(at){return new Date(at).toLocaleString('ko-KR',{month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit'})+' 완료 · 확인 대기'}
-function paint(){
- const rows=data?.sessions||[],live=!stale();
- for(const mode of modes)$(mode).querySelector('strong').textContent=rows.filter(s=>belongs(s,mode)).length;
- $('completed').classList.toggle('attention',rows.some(s=>s.reviewPending));
- $('live').className='live'+(live?'':' off');$('live').lastElementChild.textContent=live?'실시간 연결':'연결 확인';
- const shown=rows.filter(s=>belongs(s,filter)).sort((a,b)=>filter==='completed'?b.completedAt-a.completedAt:0);
- const key=JSON.stringify([shown.map(({updatedAt,...s})=>s),filter,live,pending?.id,reviewing]);if(key===renderKey)return;renderKey=key;
- $('list').replaceChildren();
- if(!shown.length){const el=document.createElement('div');el.className='empty';
-  const title=document.createElement('strong');title.textContent=!data?'세션을 불러오고 있습니다':!live?'Mac 연결을 확인해 주세요':filter==='active'?'진행 중인 세션이 없습니다':filter==='completed'?'확인할 새 완료가 없습니다':'지난 세션이 없습니다';
-  el.append(title,document.createTextNode(!live?(data?.error||'Mac의 Orca와 PhoneBox가 켜져 있어야 합니다'):filter==='completed'?'진행 중이던 작업이 끝나면 여기에 표시됩니다':filter==='active'?'새로 끝난 작업은 확인할 완료 탭에서 볼 수 있습니다':'이전에 완료된 세션과 확인한 작업이 표시됩니다'));$('list').append(el);return;}
- for(const s of shown){const entry=document.createElement('div');entry.className='entry'+(s.reviewPending?' unread':'');const b=document.createElement('button');b.className='session '+s.state+(pending?.id===s.id?' selected':'');b.disabled=!live||!!pending||s.canOpen===false;b.dataset.sessionId=s.id;b.setAttribute('aria-label',s.project+' · '+s.title+' · '+(s.canOpen===false?'닫힌 세션':'Mac에서 열기'));
-  const badge=document.createElement('span');badge.className='badge';badge.textContent=s.agent.toLowerCase().includes('claude')?'C':'✦';
-  const content=document.createElement('div');content.className='content';const title=document.createElement('div');title.className='title';title.textContent=s.title;
-  const meta=document.createElement('div');meta.className='meta';const project=document.createElement('span');project.className='project';project.textContent=s.project+(s.workspace&&s.workspace!=='master'&&s.workspace!==s.project?' / '+s.workspace:'');const provider=document.createElement('span');provider.textContent='· '+s.agent;const state=document.createElement('span');state.className='status';state.textContent=states[s.state]||states.unknown;
-  meta.append(project,provider,state);content.append(title,meta);if(s.reviewPending){const time=document.createElement('div');time.className='completed-time';time.textContent=completionTime(s.completedAt)+(s.canOpen===false?' · 창 닫힘':'');content.append(time)}const arrow=document.createElement('span');arrow.className='arrow';arrow.textContent=pending?.id===s.id?'…':s.canOpen===false?'—':'↗';b.append(badge,content,arrow);
-  b.onclick=()=>{pending={id:s.id,afterReceipt:lastReceipt};paint();say('Mac에서 세션을 여는 중…');panel.run('orca-session-select',s.id);
-   clearTimeout(receiptTimer);receiptTimer=setTimeout(()=>{pending=null;paint();say('이동 응답을 받지 못했습니다. Mac 연결을 확인해 주세요.','error')},16000)};
-  entry.append(b);
-  if(s.reviewPending){const review=document.createElement('button');review.className='review';review.textContent=reviewing===s.reviewId?'…':'확인';review.disabled=!live||!!reviewing;review.setAttribute('aria-label',s.title+' 완료 확인');review.onclick=()=>{reviewing=s.reviewId;paint();say('완료 확인을 저장하는 중…');panel.run('orca-session-review',s.reviewId);clearTimeout(reviewTimer);reviewTimer=setTimeout(()=>{reviewing=null;paint();say('확인 응답을 받지 못했습니다. 다시 눌러주세요.','error')},16000)};entry.append(review)}
-  $('list').append(entry);
- }
+(() => {
+'use strict';
+const $ = id => document.getElementById(id);
+const activeStates = new Set(['working', 'waiting', 'blocked']);
+const panel = window.phonebox || {on(){}, run(){say('PhoneBox에 연결한 기기에서 사용해 주세요.', 'error')}};
+const states = {working:'작업 중', waiting:'응답 대기', blocked:'확인 필요', done:'완료', unknown:'상태 미확인'};
+const modes = ['active', 'history'];
+let data = null, filter = 'active', renderKey = '', pending = null, lastReceipt = 0;
+let receiptTimer = null, receivedAt = -Infinity, connectionError = false;
+function say(message, kind = '') {
+  $('message').textContent = message;
+  $('footer').className = kind;
 }
-for(const mode of modes)$(mode).onclick=()=>{filter=mode;for(const m of modes){$(m).classList.toggle('active',m===mode);$(m).setAttribute('aria-pressed',m===mode)}paint();$('list').scrollTop=0};
-$('refresh').onclick=()=>{say('목록을 새로고침하는 중…');panel.run('orca-sessions-refresh')};
-panel.on('push',push=>{
- const next=push?.['orca-sessions']?.data;if(next){if(next.updatedAt!==data?.updatedAt)receivedAt=performance.now();data=next;paint();if(!pending&&connectionError&&!stale()){connectionError=false;say('연결되었습니다 · 완료된 작업은 따로 보관됩니다')}if(!pending&&$('message').textContent==='목록을 새로고침하는 중…')say(next.ok?'목록을 갱신했습니다':next.error,next.ok?'':'error')}
- const r=push?.['orca-session-result']?.data;if(r&&r.at>lastReceipt){lastReceipt=r.at;if(pending&&r.id===pending.id&&r.at>pending.afterReceipt){clearTimeout(receiptTimer);pending=null;paint();say(r.ok?'Mac에서 열었습니다 · '+(r.title||'세션'):r.message,r.ok?'success':'error')}}
- const review=push?.['orca-review-result']?.data;if(review&&review.at>lastReviewReceipt){lastReviewReceipt=review.at;if(reviewing===review.id){clearTimeout(reviewTimer);reviewing=null;paint();say(review.ok?'확인했습니다 · 열린 세션은 지난 세션에서 볼 수 있습니다':'이미 확인했거나 다시 시작한 작업입니다',review.ok?'success':'')}}
+function stale() {
+  return !data || !data.ok || data.disabled || performance.now() - receivedAt > 25000;
+}
+function belongs(session, mode) {
+  const active = activeStates.has(session.state) || session.reviewPending;
+  return mode === 'active' ? active : !active;
+}
+function completionTime(at) {
+  return new Date(at).toLocaleString('ko-KR', {month:'numeric', day:'numeric', hour:'2-digit', minute:'2-digit'}) + ' 완료 · 눌러서 확인';
+}
+function paint() {
+  const rows = data && data.sessions || [], live = !stale();
+  for (const mode of modes) $(mode).querySelector('strong').textContent = rows.filter(s => belongs(s, mode)).length;
+  $('live').className = 'live' + (live ? '' : ' off');
+  $('live').lastElementChild.textContent = live ? '실시간 연결' : '연결 확인';
+  const shown = rows.filter(s => belongs(s, filter)).sort((a, b) => {
+    if (filter !== 'active') return 0;
+    if (!!a.reviewPending !== !!b.reviewPending) return a.reviewPending ? -1 : 1;
+    return a.reviewPending ? b.completedAt - a.completedAt : 0;
+  });
+  const key = JSON.stringify([shown.map(({updatedAt, ...s}) => s), filter, live, pending]);
+  if (key === renderKey) return;
+  renderKey = key;
+  $('list').replaceChildren();
+  if (!shown.length) {
+    const el = document.createElement('div'); el.className = 'empty';
+    const title = document.createElement('strong');
+    title.textContent = !data ? '세션을 불러오고 있습니다' : !live ? 'Mac 연결을 확인해 주세요' :
+      filter === 'active' ? '진행 중인 세션과 새 완료가 없습니다' : '지난 세션이 없습니다';
+    el.append(title, document.createTextNode(!live ? (data && data.error || 'Mac의 Orca와 PhoneBox가 켜져 있어야 합니다') :
+      filter === 'active' ? '작업이 끝나면 이 목록 맨 위에 완료됨으로 표시됩니다' : '확인한 작업과 이전에 완료된 열린 세션이 표시됩니다'));
+    $('list').append(el);
+    return;
+  }
+  for (const s of shown) {
+    const entry = document.createElement('div'); entry.className = 'entry' + (s.reviewPending ? ' unread' : '');
+    const button = document.createElement('button');
+    button.className = 'session ' + s.state + (pending && pending.id === s.id ? ' selected' : '');
+    button.disabled = !live || !!pending || (!s.reviewPending && s.canOpen === false);
+    button.dataset.sessionId = s.id;
+    const action = s.reviewPending ? (s.canOpen === false ? '완료 확인' : 'Mac에서 열고 완료 확인') : 'Mac에서 열기';
+    button.setAttribute('aria-label', s.project + ' · ' + s.title + ' · ' + action);
+    const badge = document.createElement('span'); badge.className = 'badge';
+    badge.textContent = s.agent.toLowerCase().includes('claude') ? 'C' : '✦';
+    const content = document.createElement('div'); content.className = 'content';
+    const title = document.createElement('div'); title.className = 'title'; title.textContent = s.title;
+    const meta = document.createElement('div'); meta.className = 'meta';
+    const project = document.createElement('span'); project.className = 'project';
+    project.textContent = s.project + (s.workspace && s.workspace !== 'master' && s.workspace !== s.project ? ' / ' + s.workspace : '');
+    const provider = document.createElement('span'); provider.textContent = '· ' + s.agent;
+    const state = document.createElement('span'); state.className = 'status';
+    state.textContent = s.reviewPending ? '완료됨' : states[s.state] || states.unknown;
+    meta.append(project, provider, state); content.append(title, meta);
+    if (s.reviewPending) {
+      const time = document.createElement('div'); time.className = 'completed-time';
+      time.textContent = completionTime(s.completedAt) + (s.canOpen === false ? ' · 창 닫힘' : '');
+      content.append(time);
+    }
+    const arrow = document.createElement('span'); arrow.className = 'arrow';
+    arrow.textContent = pending && pending.id === s.id ? '…' : s.canOpen === false ? '✓' : '↗';
+    button.append(badge, content, arrow);
+    button.onclick = () => {
+      pending = {id:s.id, reviewId:s.reviewPending ? s.reviewId : null, afterReceipt:lastReceipt};
+      paint();
+      say(s.reviewPending ? '완료된 세션을 확인하는 중…' : 'Mac에서 세션을 여는 중…');
+      clearTimeout(receiptTimer);
+      receiptTimer = setTimeout(() => {
+        pending = null; paint(); say('응답을 받지 못했습니다. Mac 연결을 확인해 주세요.', 'error');
+      }, 16000);
+      panel.run(s.reviewPending ? 'orca-session-open-completed' : 'orca-session-select', s.reviewPending ? s.reviewId : s.id);
+    };
+    entry.append(button); $('list').append(entry);
+  }
+}
+for (const mode of modes) $(mode).onclick = () => {
+  filter = mode;
+  for (const m of modes) {
+    $(m).classList.toggle('active', m === mode);
+    $(m).setAttribute('aria-pressed', m === mode);
+  }
+  paint(); $('list').scrollTop = 0;
+};
+$('refresh').onclick = () => {say('목록을 새로고침하는 중…'); panel.run('orca-sessions-refresh')};
+panel.on('push', push => {
+  const next = push && push['orca-sessions'] && push['orca-sessions'].data;
+  if (next) {
+    if (!data || next.updatedAt !== data.updatedAt) receivedAt = performance.now();
+    data = next; paint();
+    if (!pending && connectionError && !stale()) {
+      connectionError = false; say('연결되었습니다 · 새 완료는 맨 위에 표시됩니다');
+    }
+    if (!pending && $('message').textContent === '목록을 새로고침하는 중…') say(next.ok ? '목록을 갱신했습니다' : next.error, next.ok ? '' : 'error');
+  }
+  const receipt = push && push['orca-session-result'] && push['orca-session-result'].data;
+  if (receipt && receipt.at > lastReceipt) {
+    lastReceipt = receipt.at;
+    const matches = pending && (pending.reviewId ? receipt.reviewId === pending.reviewId : receipt.id === pending.id);
+    if (matches && receipt.at > pending.afterReceipt) {
+      clearTimeout(receiptTimer); pending = null; paint();
+      say(receipt.message || (receipt.ok ? 'Mac에서 열었습니다' : '세션을 열지 못했습니다'), receipt.ok ? 'success' : 'error');
+    }
+  }
 });
-setInterval(()=>{paint();if(data&&stale()&&!pending){connectionError=true;say(data.error||'연결이 잠시 끊겼습니다. 다시 연결되면 자동으로 갱신됩니다.','error')}},2000);
+setInterval(() => {
+  paint();
+  if (data && stale() && !pending) {
+    connectionError = true;
+    say(data.error || '연결이 잠시 끊겼습니다. 다시 연결되면 자동으로 갱신됩니다.', 'error');
+  }
+}, 2000);
 })();
 </script>

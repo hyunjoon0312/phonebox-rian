@@ -10,9 +10,9 @@ MAX_REPLY = 8192
 
 
 def call(command, number=None):
-    if command not in {"select", "refresh", "review"}:
+    if command not in {"select", "refresh", "review", "open-completed"}:
         raise ValueError("Unknown command")
-    if command in {"select", "review"} and (type(number) is not int or not 1 <= number <= 4294967295):
+    if command in {"select", "review", "open-completed"} and (type(number) is not int or not 1 <= number <= 4294967295):
         raise ValueError("Invalid session number")
     with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as connection:
         connection.settimeout(15)
