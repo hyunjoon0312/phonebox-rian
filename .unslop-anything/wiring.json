@@ -1,0 +1,98 @@
+{
+  "version": 1,
+  "targets": [
+    "extras/orca-sessions/widget.html"
+  ],
+  "items": [
+    {
+      "kind": "file",
+      "value": "extras/orca-sessions/widget.html",
+      "file": "extras/orca-sessions/widget.html",
+      "line": 1
+    },
+    {
+      "kind": "id",
+      "value": "hint",
+      "line": 17,
+      "file": "extras/orca-sessions/widget.html"
+    },
+    {
+      "kind": "id",
+      "value": "refresh",
+      "line": 17,
+      "file": "extras/orca-sessions/widget.html"
+    },
+    {
+      "kind": "id",
+      "value": "active",
+      "line": 18,
+      "file": "extras/orca-sessions/widget.html"
+    },
+    {
+      "kind": "id",
+      "value": "history",
+      "line": 18,
+      "file": "extras/orca-sessions/widget.html"
+    },
+    {
+      "kind": "id",
+      "value": "search",
+      "line": 18,
+      "file": "extras/orca-sessions/widget.html"
+    },
+    {
+      "kind": "id",
+      "value": "clear",
+      "line": 18,
+      "file": "extras/orca-sessions/widget.html"
+    },
+    {
+      "kind": "id",
+      "value": "live",
+      "line": 18,
+      "file": "extras/orca-sessions/widget.html"
+    },
+    {
+      "kind": "id",
+      "value": "recent",
+      "line": 19,
+      "file": "extras/orca-sessions/widget.html"
+    },
+    {
+      "kind": "id",
+      "value": "reopen",
+      "line": 19,
+      "file": "extras/orca-sessions/widget.html"
+    },
+    {
+      "kind": "id",
+      "value": "recent-title",
+      "line": 19,
+      "file": "extras/orca-sessions/widget.html"
+    },
+    {
+      "kind": "id",
+      "value": "list",
+      "line": 20,
+      "file": "extras/orca-sessions/widget.html"
+    },
+    {
+      "kind": "id",
+      "value": "footer",
+      "line": 21,
+      "file": "extras/orca-sessions/widget.html"
+    },
+    {
+      "kind": "id",
+      "value": "message",
+      "line": 21,
+      "file": "extras/orca-sessions/widget.html"
+    },
+    {
+      "kind": "id",
+      "value": "view-history",
+      "line": 21,
+      "file": "extras/orca-sessions/widget.html"
+    }
+  ]
+}

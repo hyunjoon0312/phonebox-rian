@@ -19,6 +19,7 @@ import urllib.request
 
 from client import SOCKET_PATH
 from completions import Completions
+from activity import Activity
 from runtime import Runtime
 from configuration import load, state_dir
 
@@ -35,13 +36,14 @@ _activator = None
 
 class SessionCache:
     """A recent immutable snapshot; selection never waits for an in-flight poll."""
-    def __init__(self, completions=None):
+    def __init__(self, completions=None, activity=None):
         self.lock = threading.Lock()
-        self.selection_lock = threading.Lock()
+        self.selection_lock = threading.RLock()
         self.rows = None
         self.updated = 0
         self.sample_started = 0
         self.completions = completions
+        self.activity = activity
 
     def update(self, rows, observed_at=None):
         observed_at = time.monotonic() if observed_at is None else observed_at
@@ -53,17 +55,31 @@ class SessionCache:
             self.sample_started = observed_at
             if self.completions:
                 self.completions.observe(rows)
+            if self.activity:
+                self.activity.observe(self.completions.decorate(rows) if self.completions else rows)
+
+    def _decorate(self, rows):
+        rows = self.completions.decorate(rows) if self.completions else rows
+        return self.activity.decorate(rows) if self.activity else rows
 
     def read(self):
         with self.lock:
             if self.rows is None or time.monotonic() - self.updated > CACHE_MAX_AGE:
                 return None
-            return self.completions.decorate(self.rows) if self.completions else self.rows
+            return self._decorate(self.rows)
 
     def snapshot(self):
         with self.lock:
             rows = self.rows or []
-            return self.completions.decorate(rows) if self.completions else rows
+            return self._decorate(rows)
+
+    def payload(self, unsupported=0):
+        # Keep navigation and activity from the same successful selection snapshot.
+        with self.selection_lock:
+            data = payload(self.snapshot(), unsupported)
+            if self.activity:
+                data['navigation'] = self.activity.navigation()
+            return data
 
     def invalidate(self):
         with self.lock:
@@ -193,7 +209,7 @@ def refresh(cache=None):
         if cache is not None:
             cache.update(rows, observed_at)
             rows = cache.snapshot()
-        data = payload(rows, unsupported)
+        data = cache.payload(unsupported) if cache is not None else payload(rows, unsupported)
         _last_error = None
     except Exception as error:
         if cache is not None:
@@ -241,6 +257,10 @@ def select(number, cache=None, publish_result=True):
                     subprocess.run(["/usr/bin/open", "-a", "Orca"], capture_output=True, timeout=5, check=True)
                 receipt["activateMs"] = round((time.monotonic()-activate_started)*1000)
                 receipt.update(ok=True, message="Mac에서 열었습니다", title=row["title"])
+                if cache is not None and cache.activity:
+                    receipt.update(cache.activity.opened(number))
+                    if not receipt['historySaved']:
+                        receipt['message'] += ' · 최근 세션 기록은 저장 재시도 중입니다'
             else:
                 if cache is not None:
                     cache.invalidate()
@@ -287,7 +307,7 @@ def open_completed(token, cache):
                     '작업 상태가 바뀌었습니다. 새 완료를 확인 처리하지 않았습니다.'
                 # Polling can republish a locally saved confirmation if this push fails.
                 try:
-                    publish(payload(cache.snapshot()))
+                    publish(cache.payload())
                 except OSError:
                     pass
     except PermissionError:
@@ -341,7 +361,7 @@ class CommandHandler(socketserver.StreamRequestHandler):
                     ok = False
                     error = '완료 확인을 저장하지 못했습니다. 완료 표시는 유지합니다.'
                 try:
-                    publish(payload(self.server.cache.snapshot()))
+                    publish(self.server.cache.payload())
                 except OSError:
                     pass
                 result = {"ok":ok,"id":token,"at":int(time.time()*1000)}
@@ -366,7 +386,7 @@ def daemon():
             fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
         except BlockingIOError:
             return
-        cache = SessionCache(Completions(STATE / "completions.json"))
+        cache = SessionCache(Completions(STATE / "completions.json"), Activity(STATE / "activity.json"))
         _runtime = Runtime(CONFIG)
         _activator = ctypes.CDLL(str(STATE / "libactivate.dylib"))
         _activator.phonebox_activate_orca.restype = ctypes.c_int

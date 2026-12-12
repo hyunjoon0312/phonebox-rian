@@ -63,6 +63,7 @@ __pycache__/
 # Orca adapter runtime data belongs in Application Support, never in source control.
 extras/**/adapter.json
 extras/**/completions.json
+extras/**/activity.json
 extras/**/config-before-*.json
 extras/**/service-before-*.plist
 extras/**/*.sock

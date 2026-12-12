@@ -23,10 +23,10 @@ async function load(page, rows = sessions) {
     </script>${html}`);
   await push(page, rows, 1);
 }
-async function push(page, rows, at, extra = {}) {
-  await page.evaluate(({rows,at,extra}) => window.receive({
-    'orca-sessions':{data:{schema:1,updatedAt:at,ok:true,sessions:rows}},...extra,
-  }), {rows,at,extra});
+async function push(page, rows, at, extra = {}, navigation = {currentId:1,previousId:null,revision:1}) {
+  await page.evaluate(({rows,at,extra,navigation}) => window.receive({
+    'orca-sessions':{data:{schema:1,updatedAt:at,ok:true,sessions:rows,navigation}},...extra,
+  }), {rows,at,extra,navigation});
 }
 async function opened(page, id, at = 2) {
   await page.evaluate(({id,at}) => window.receive({
@@ -59,20 +59,23 @@ for (const viewport of [{width:420,height:880},{width:780,height:360},{width:128
       {id:'orca-session-select',value:2},{id:'orca-session-review',value:42},
     ]);
     await expect(page.locator('#recent')).toBeVisible();
-    await expect(page.locator('#recent-title')).toContainText('New completion');
+    await expect(page.locator('#recent-title')).toContainText('Active <img');
+    await expect(page.locator('#recent')).toContainText('직전 세션 열기');
     await page.evaluate(() => window.receive({'orca-review-result':{data:{id:42,at:3,ok:true}}}));
-    await expect(page.locator('[data-session-id="2"]')).toHaveCount(0);
-    await expect(page.locator('#active strong')).toHaveText('2');
+    await expect(page.locator('[data-session-id="2"] .status')).toHaveText('완료 · 최근 작업');
+    await expect(page.locator('#active strong')).toHaveText('3');
     await expect(page.locator('#message')).toContainText('완료 확인됨');
     await page.locator('#view-history').click();
-    await expect(page.locator('#list .title')).toHaveText([sessions[1].title,sessions[2].title,sessions[4].title]);
+    await expect(page.locator('#list .title')).toHaveText([sessions[3].title,sessions[0].title,sessions[1].title]);
     await expect(page.locator('[data-session-id="2"]')).toHaveClass(/opened/);
     await page.locator('[data-session-id="2"]').click();
     expect(await page.evaluate(() => window.calls.at(-1))).toEqual({id:'orca-session-select',value:2});
     await opened(page, 2, 4);
     await expect(page.locator('#message')).toHaveText('Mac에서 열었습니다');
     await page.locator('#reopen').click();
-    expect(await page.evaluate(() => window.calls.at(-1))).toEqual({id:'orca-session-select',value:2});
+    expect(await page.evaluate(() => window.calls.at(-1))).toEqual({id:'orca-session-select',value:1});
+    await opened(page,1,5);
+    await expect(page.locator('#recent-title')).toContainText('New completion');
     expect(errors).toEqual([]);
   });
 }
@@ -103,13 +106,13 @@ test('a changed completion never prevents navigation or confirms the new complet
   await expect(page.locator('#message')).toContainText('새 완료는 유지');
 });
 
-test('an in-flight stale list cannot make a reviewed completion flash back into the active list', async ({page}) => {
+test('an in-flight stale list cannot restore an unread badge or hide a recent reviewed session', async ({page}) => {
   await load(page);
   await page.locator('[data-session-id="2"]').click();
   await opened(page,2);
   await page.evaluate(() => window.receive({'orca-review-result':{data:{id:42,at:3,ok:true}}}));
   await push(page,sessions,4);
-  await expect(page.locator('[data-session-id="2"]')).toHaveCount(0);
+  await expect(page.locator('[data-session-id="2"] .status')).toHaveText('완료 · 최근 작업');
   await push(page,sessions.map(s => s.id === 2 ? {...s,reviewId:99,completedAt:5000} : s),5);
   await expect(page.locator('[data-session-id="2"] .status')).toHaveText('완료됨');
 });
@@ -195,6 +198,96 @@ test('updates do not move cards under a finger before the click is dispatched', 
   await expect(page.locator('[data-session-id="6"]')).toHaveCount(0);
   await button.dispatchEvent('pointerup');
   await expect(page.locator('#list .title').first()).toHaveText('Latest');
+});
+
+test('previous navigation survives widget recreation and toggles between different sessions', async ({page}) => {
+  await load(page);
+  await push(page,sessions,2,{}, {currentId:3,previousId:1,revision:8});
+  await expect(page.locator('#recent-title')).toContainText('Active <img');
+  await page.locator('#reopen').click();
+  expect(await page.evaluate(() => window.calls.at(-1))).toEqual({id:'orca-session-select',value:1});
+  await page.evaluate(() => window.receive({'orca-session-result':{data:{id:1,at:3,ok:true,
+    navigation:{currentId:1,previousId:3,revision:9},
+    activity:{id:1,lastActivityAt:3,recentUntil:14400003,recentlyUsed:true},
+  }}}));
+  await expect(page.locator('#recent-title')).toContainText('Historical completion');
+  // An older in-flight poll must not rewind the server's navigation revision.
+  await push(page,sessions,4,{}, {currentId:3,previousId:1,revision:8});
+  await expect(page.locator('#recent-title')).toContainText('Historical completion');
+  await page.locator('#reopen').click();
+  expect(await page.evaluate(() => window.calls.at(-1))).toEqual({id:'orca-session-select',value:3});
+  await opened(page,3,5);
+  await expect(page.locator('[data-session-id="3"] .status')).toHaveText('완료 · 최근 작업');
+  await expect(page.locator('#recent-title')).toContainText('Active <img');
+});
+
+test('same-session opens and failed opens keep the previous different session', async ({page}) => {
+  await load(page);
+  await push(page,sessions,2,{}, {currentId:1,previousId:3,revision:2});
+  await page.locator('[data-session-id="1"]').click();
+  await opened(page,1,3);
+  await expect(page.locator('#recent-title')).toContainText('Historical completion');
+  await page.locator('[data-session-id="2"]').click();
+  await page.evaluate(() => window.receive({'orca-session-result':{data:{id:2,at:4,ok:false}}}));
+  await expect(page.locator('#recent-title')).toContainText('Historical completion');
+  await page.locator('#reopen').click();
+  expect(await page.evaluate(() => window.calls.at(-1))).toEqual({id:'orca-session-select',value:3});
+});
+
+test('recent four-hour working set stays in active with new completions first, then expires', async ({page}) => {
+  await load(page);
+  const recent = sessions.map(s => s.id === 3 || s.id === 5 ? {...s,recentlyUsed:true,lastActivityAt:100} : s);
+  await push(page,recent,2);
+  await expect(page.locator('#active strong')).toHaveText('5');
+  await expect(page.locator('#history strong')).toHaveText('0');
+  await expect(page.locator('#list .title')).toHaveText([
+    sessions[3].title,sessions[1].title,sessions[0].title,sessions[4].title,sessions[2].title,
+  ]);
+  await expect(page.locator('[data-session-id="3"] .status')).toHaveText('완료 · 최근 작업');
+  await expect(page.locator('[data-session-id="5"] .status')).toHaveText('최근 열었음');
+  // The Mac computes the exact expiry, independent of the phone's wall clock.
+  await push(page,sessions,3);
+  await expect(page.locator('[data-session-id="3"]')).toHaveCount(0);
+  await expect(page.locator('#active strong')).toHaveText('3');
+  await page.locator('#history').click();
+  await expect(page.locator('[data-session-id="3"]')).toBeEnabled();
+  await expect(page.locator('[data-session-id="3"] .status')).toHaveText('완료');
+});
+
+test('closed previous session is hidden without substituting the current session', async ({page}) => {
+  await load(page);
+  await push(page,sessions,2,{}, {currentId:1,previousId:4,revision:3});
+  await expect(page.locator('#recent')).toBeHidden();
+  await push(page,sessions,3,{}, {currentId:1,previousId:1,revision:4});
+  await expect(page.locator('#recent')).toBeHidden();
+});
+
+test('keyboard focus remains visible and Enter opens the previous session', async ({page}) => {
+  await page.setViewportSize({width:375,height:880});
+  await load(page);
+  await push(page,sessions,2,{}, {currentId:1,previousId:3,revision:2});
+  await page.locator('#search').focus();
+  expect(await page.locator('#search').evaluate(e => getComputedStyle(e).outlineStyle)).toBe('solid');
+  await page.locator('#reopen').focus();
+  expect(await page.locator('#reopen').evaluate(e => getComputedStyle(e).outlineStyle)).toBe('solid');
+  await page.keyboard.press('Enter');
+  expect(await page.evaluate(() => window.calls.at(-1))).toEqual({id:'orca-session-select',value:3});
+  await opened(page,3,3);
+  await expect(page.locator('[data-session-id="3"]')).toBeVisible();
+});
+
+test('the previous-session label is clickable and its target stays stable under a finger', async ({page}) => {
+  await load(page);
+  await push(page,sessions,2,{}, {currentId:1,previousId:3,revision:2});
+  await page.locator('#reopen .recent-label').click();
+  expect(await page.evaluate(() => window.calls.at(-1))).toEqual({id:'orca-session-select',value:3});
+  await opened(page,3,3);
+  await page.locator('#reopen').dispatchEvent('pointerdown');
+  await push(page,sessions,4,{}, {currentId:3,previousId:5,revision:4});
+  await expect(page.locator('#recent-title')).toContainText('Active <img');
+  await page.locator('#reopen').dispatchEvent('click');
+  expect(await page.evaluate(() => window.calls.at(-1))).toEqual({id:'orca-session-select',value:1});
+  await page.locator('#reopen').dispatchEvent('pointerup');
 });
 
 test('outside PhoneBox the widget has an empty state and no script error', async ({page}) => {
