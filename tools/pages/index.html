@@ -18,7 +18,7 @@ body {
 }
 a { color: var(--accent); }
 .wrap { max-width: 1060px; margin: 0 auto; padding: 32px 16px 56px; }
-header { display: flex; align-items: center; gap: 12px; margin-bottom: 8px; }
+header { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin-bottom: 8px; }
 header img { width: 36px; height: 36px; }
 header h1 { font-size: 22px; font-weight: 700; }
 header .gh { margin-left: auto; color: var(--text); text-decoration: none; border: 1px solid var(--line); padding: 7px 14px; border-radius: 10px; font-size: 14px; }
@@ -35,13 +35,13 @@ header .gh:hover { border-color: var(--accent); }
 .controls { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin: 22px 0 8px; }
 .controls button, .controls a {
   font: inherit; font-size: 14px; color: var(--text); background: var(--panel); border: 1px solid var(--line); border-radius: 11px;
-  padding: 9px 14px; cursor: pointer; text-decoration: none; display: inline-flex; align-items: center; gap: 7px;
+  padding: 9px 14px; min-height: 44px; cursor: pointer; text-decoration: none; display: inline-flex; align-items: center; gap: 7px;
 }
 .controls button:hover, .controls a:hover { border-color: var(--accent); }
 .controls .primary { background: var(--accent); color: #062b26; border-color: transparent; font-weight: 600; }
 .hint { text-align: center; color: var(--muted); font-size: 13px; }
 
-.grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 14px; margin-top: 40px; }
+.grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(230px, 100%), 1fr)); gap: 14px; margin-top: 40px; }
 .card { background: rgba(16, 20, 27, .8); border: 1px solid var(--line); border-radius: 16px; padding: 16px 18px; }
 .card h3 { font-size: 15px; margin-bottom: 4px; }
 .card p { color: var(--muted); font-size: 14px; }
@@ -51,9 +51,10 @@ header .gh:hover { border-color: var(--accent); }
 .policy h2 { font-size: 15px; color: var(--text); margin-bottom: 6px; }
 .policy ul { margin-top: 6px; padding-left: 18px; }
 .policy li { margin-top: 4px; }
-.policy code { font-size: 13px; }
+.policy code { overflow-wrap: anywhere; font-size: 13px; }
 footer { margin-top: 40px; text-align: center; color: var(--muted); font-size: 13px; }
 @media (max-width: 600px) { header .gh span { display: none; } .lead { font-size: 15px; } }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
 </style>
 </head>
 <body>

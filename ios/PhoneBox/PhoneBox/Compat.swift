@@ -5,6 +5,7 @@ import SwiftUI
 
 /// `LabeledContent` replacement: a title on the left, its value on the right.
 struct InfoRow: View {
+    @Environment(\.sizeCategory) private var sizeCategory
     let title: String
     let value: String
 
@@ -14,12 +15,22 @@ struct InfoRow: View {
     }
 
     var body: some View {
-        HStack(alignment: .firstTextBaseline) {
-            Text(title)
-            Spacer(minLength: 12)
-            Text(value)
-                .foregroundStyle(.secondary)
-                .multilineTextAlignment(.trailing)
+        Group {
+            if sizeCategory.isAccessibilityCategory {
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(title)
+                    Text(value).foregroundStyle(.secondary)
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+            } else {
+                HStack(alignment: .firstTextBaseline) {
+                    Text(title)
+                    Spacer(minLength: 12)
+                    Text(value)
+                        .foregroundStyle(.secondary)
+                        .multilineTextAlignment(.trailing)
+                }
+            }
         }
         .accessibilityElement(children: .combine)
     }

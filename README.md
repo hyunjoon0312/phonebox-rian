@@ -1,8 +1,9 @@
 # Rian PhoneBox
 
 A personal fork of [ersinkoc/phonebox](https://github.com/ersinkoc/phonebox), starting with a **Mac Orca session panel**.
-The upstream desktop agent and Android app remain the base; this fork's first customization is the installable
-[Orca module](extras/orca-sessions/README.md). There is no separate Rian APK or desktop release yet.
+This fork includes the installable [Orca module](extras/orca-sessions/README.md) and UI changes to the panel,
+desktop settings, and Android and iOS apps. The module works with upstream PhoneBox. The other UI changes
+require builds from this fork. There are no official signed Rian binaries.
 
 - Open an Orca terminal session on the Mac by tapping its card on the phone/tablet.
 - Show newly completed work at the top of the active list, with older sessions in their own tab.

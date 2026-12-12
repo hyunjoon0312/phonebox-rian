@@ -108,7 +108,7 @@ test('Advanced JSON has LTR editing, scroll and unchanged Arabic string values',
   await editor.fill(json);
   const scroll = await editor.evaluate(el => ({ width: el.clientWidth, content: el.scrollWidth }));
   expect(scroll.content).toBeGreaterThan(scroll.width);
-  await editor.press('Control+Home');
+  await editor.press(process.platform === 'darwin' ? 'Meta+ArrowUp' : 'Control+Home');
   await editor.press('Shift+ArrowRight');
   expect(await editor.evaluate(el => el.value.slice(el.selectionStart, el.selectionEnd))).toBe('{');
   await page.locator('#applyJson').click();

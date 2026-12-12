@@ -51,7 +51,11 @@ final class ScannerViewController: UIViewController, AVCaptureMetadataOutputObje
 
         hint.text = "Point the camera at the pairing QR code on the computer."
         hint.textColor = .white
-        hint.font = .systemFont(ofSize: 15, weight: .medium)
+        hint.font = .preferredFont(forTextStyle: .subheadline)
+        hint.adjustsFontForContentSizeCategory = true
+        hint.backgroundColor = UIColor.black.withAlphaComponent(0.75)
+        hint.layer.cornerRadius = 6
+        hint.clipsToBounds = true
         hint.numberOfLines = 0
         hint.textAlignment = .center
         hint.translatesAutoresizingMaskIntoConstraints = false

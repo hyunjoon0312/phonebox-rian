@@ -4,7 +4,7 @@ This is a personal MIT-licensed fork of `ersinkoc/phonebox`. Keep the upstream c
 Read `CONTRIBUTING.md` for the base project's architecture, privacy, platform and testing conventions.
 
 The first fork feature lives in `extras/orca-sessions/`. Its canonical installation and operational guide is
-`extras/orca-sessions/README.md`; the widget uses Korean UI text. The base desktop agent and Android app are unchanged.
+`extras/orca-sessions/README.md`; the widget uses Korean UI text. The fork also customizes the shared panel, desktop settings and native apps.
 Keep fork-specific work in this module where practical so upstream changes remain easy to merge.
 
 For changes to the Orca module, run:

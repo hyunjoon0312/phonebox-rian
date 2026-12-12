@@ -5,6 +5,7 @@ import PhoneBoxKit
 /// next to the QR code, so a link that came from someone else is easy to spot.
 struct PairConfirmationView: View {
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
+    @Environment(\.sizeCategory) private var sizeCategory
     let link: PairLink
     let busy: Bool
     let errorMessage: String?
@@ -18,6 +19,7 @@ struct PairConfirmationView: View {
                 VStack(alignment: .leading, spacing: 20) {
                     Text("Pair with this computer?")
                         .font(.largeTitle.bold())
+                        .accessibilityAddTraits(.isHeader)
                     Text(link.computerName)
                         .font(.title2.weight(.semibold))
 
@@ -39,7 +41,9 @@ struct PairConfirmationView: View {
                             .font(.caption)
                             .foregroundStyle(.secondary)
                         Text(link.checkCode)
-                            .font(.system(size: 34, weight: .bold, design: .monospaced))
+                            .font(.system(.largeTitle, design: .monospaced).bold())
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.5)
                         Text("This must match the code shown next to the QR code on the computer. If it does not, cancel: the link did not come from your computer.")
                             .font(.footnote)
                             .foregroundStyle(.secondary)
@@ -58,18 +62,10 @@ struct PairConfirmationView: View {
                             .textSelection(.enabled)
                     }
 
-                    HStack(spacing: 12) {
-                        Button("Cancel", role: .cancel, action: onCancel)
-                            .buttonStyle(.bordered)
-                            .controlSize(.large)
-                            .disabled(busy)
-                        Button(action: onConfirm) {
-                            Text(busy ? "Pairing…" : "Pair")
-                                .frame(maxWidth: .infinity)
-                        }
-                        .buttonStyle(.borderedProminent)
-                        .controlSize(.large)
-                        .disabled(busy)
+                    if sizeCategory.isAccessibilityCategory {
+                        VStack(spacing: 12) { actions }
+                    } else {
+                        HStack(spacing: 12) { actions }
                     }
                 }
                 .padding(.horizontal, horizontalSizeClass == .compact ? 16 : 24)
@@ -78,6 +74,7 @@ struct PairConfirmationView: View {
                 .frame(maxWidth: .infinity)
             }
 
+            .accessibilityHidden(busy)
             if busy {
                 Color.black.opacity(0.55).ignoresSafeArea()
                 VStack(spacing: 12) {
@@ -89,5 +86,19 @@ struct PairConfirmationView: View {
                 .background(RoundedRectangle(cornerRadius: 14).fill(Color.white.opacity(0.1)))
             }
         }
+    }
+
+    @ViewBuilder private var actions: some View {
+        Button("Cancel", role: .cancel, action: onCancel)
+            .buttonStyle(.bordered)
+            .controlSize(.large)
+            .disabled(busy)
+        Button(action: onConfirm) {
+            Text(busy ? "Pairing…" : "Pair")
+                .frame(maxWidth: .infinity)
+        }
+        .buttonStyle(.borderedProminent)
+        .controlSize(.large)
+        .disabled(busy)
     }
 }

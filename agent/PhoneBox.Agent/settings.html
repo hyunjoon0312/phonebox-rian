@@ -7,14 +7,14 @@
 <link rel="icon" href="/favicon.ico">
 <style>
 :root {
-  --bg: #f4f5f7; --panel: #ffffff; --panel-2: #f8f9fb; --line: #e3e6eb; --text: #14171c; --muted: #6b7280;
-  --accent: #0f9d8a; --accent-ink: #ffffff; --danger: #dc2626; --ok: #16a34a; --warn: #d97706;
+  --bg: #f4f5f7; --panel: #ffffff; --panel-2: #f8f9fb; --line: #e3e6eb; --text: #14171c; --muted: #596475;
+  --accent: #087565; --accent-ink: #ffffff; --danger: #bc2525; --ok: #16723d; --warn: #925510;
   --shadow: 0 1px 2px rgba(0,0,0,.05), 0 4px 16px rgba(0,0,0,.04);
   color-scheme: light;
 }
 @media (prefers-color-scheme: dark) {
   :root { --bg: #0c0e12; --panel: #14171d; --panel-2: #1a1e25; --line: #262b34; --text: #e8ecf1; --muted: #8a94a3;
-    --accent: #2dd4bf; --accent-ink: #062b26; --shadow: none; color-scheme: dark; }
+    --accent: #2dd4bf; --accent-ink: #062b26; --danger: #ff948f; --ok: #6adf99; --warn: #ffc066; --shadow: none; color-scheme: dark; }
 }
 * { box-sizing: border-box; }
 body { margin: 0; background: var(--bg); color: var(--text); font: 14px/1.45 "Segoe UI", system-ui, sans-serif; }
@@ -65,7 +65,8 @@ input[type=text], input[type=number], input[type=time], select, textarea {
   background: var(--panel-2); border: 1px solid var(--line); border-radius: 8px; padding: 7px 10px; outline: none; min-width: 0;
 }
 input:focus, select:focus, textarea:focus { border-color: var(--accent); }
-.grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 0 16px; }
+.grid2 > *, .pages-layout > *, .ed-cols > *, .rule .line > * { min-width: 0; }
+.grid2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 16px; }
 .check { display: inline-flex; align-items: center; gap: 7px; cursor: pointer; user-select: none; margin-inline-end: 14px; }
 .check input { accent-color: var(--accent); width: 16px; height: 16px; }
 .check:has(input:disabled) { opacity: .55; cursor: default; }
@@ -87,8 +88,12 @@ input:focus, select:focus, textarea:focus { border-color: var(--accent); }
 
 /* pages: layout editor */
 .pages-layout { display: grid; grid-template-columns: 190px minmax(0, 1fr); gap: 16px; align-items: start; }
-#pageTabs { position: sticky; top: 76px; display: flex; flex-direction: column; gap: 4px; }
-.ptab { display: flex; align-items: center; gap: 8px; padding: 7px 10px; border-radius: 9px; cursor: pointer; border: 1px solid transparent; user-select: none; }
+#pageTabs {
+  position: sticky; top: calc(var(--hdr-h, 61px) + 12px);
+  max-height: max(144px, calc(100vh - var(--hdr-h, 61px) - 24px)); overflow-y: auto;
+  padding: 4px; margin: -4px; scroll-padding: 4px; display: flex; flex-direction: column; gap: 4px; }
+#pageTabs > * { flex: none; }
+.ptab { font: inherit; color: inherit; background: transparent; text-align: start; display: flex; align-items: center; gap: 8px; padding: 7px 10px; border-radius: 9px; cursor: pointer; border: 1px solid transparent; user-select: none; }
 .ptab:hover { background: var(--panel-2); }
 .ptab.on { background: var(--panel); border-color: var(--line); box-shadow: var(--shadow); font-weight: 600; }
 .ptab.off .pt-name, .ptab.off .pt-ico { opacity: .4; text-decoration: line-through; }
@@ -192,10 +197,10 @@ table.items { width: 100%; border-collapse: collapse; font-size: 13px; }
 .tbl-scroll { max-width: 100%; overflow-x: auto; }
 table.items td { border-top: 1px solid var(--line); padding: 6px 8px; vertical-align: middle; }
 table.items td.val { font-family: Consolas, monospace; font-size: 12px; max-width: 420px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-@media (max-width: 1100px) { .pages-layout, .ed-cols { grid-template-columns: 1fr; } #pageTabs { position: static; } }
+@media (max-width: 1100px) { .pages-layout, .ed-cols { grid-template-columns: 1fr; } #pageTabs { position: static; max-height: max(144px, 25vh); } }
 
 /* rules */
-.rule { display: grid; gap: 10px; }
+.rule { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; }
 .rule .line { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .rule .line > b { font-size: 13px; color: var(--muted); font-weight: 600; min-width: 44px; }
 .rule select, .rule input[type=text], .rule input[type=number] { width: auto; min-width: 0; }
@@ -205,7 +210,7 @@ table.items td.val { font-family: Consolas, monospace; font-size: 12px; max-widt
 .rule .ropts { border-top: 1px solid var(--line); padding-top: 8px; display: grid; gap: 8px; }
 .rule .ropts summary { cursor: pointer; font-size: 13px; color: var(--muted); font-weight: 600; }
 .rule .ropts[open] summary { margin-bottom: 4px; }
-.rule .days { display: inline-flex; gap: 3px; }
+.rule .days { display: inline-flex; flex-wrap: wrap; gap: 3px; }
 .rule .day { border: 1px solid var(--line); background: none; color: var(--muted); border-radius: 7px; padding: 3px 7px; font-size: 12px; cursor: pointer; }
 .rule .day.on { background: color-mix(in srgb, var(--accent) 22%, transparent); color: var(--text); border-color: color-mix(in srgb, var(--accent) 55%, transparent); }
 .presets { display: flex; flex-wrap: wrap; gap: 8px; }
@@ -227,6 +232,7 @@ table.items td.val { font-family: Consolas, monospace; font-size: 12px; max-widt
 /* shortcuts */
 .deck { display: grid; grid-template-columns: repeat(var(--cols, 4), minmax(0, 1fr)); gap: 10px; margin-bottom: 14px; }
 .key {
+  width: 100%; min-width: 0; min-height: 62px; font: inherit; padding: 0;
   position: relative; aspect-ratio: 1.75; border-radius: 14px; cursor: pointer; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px;
   background: linear-gradient(160deg, color-mix(in srgb, var(--k) 28%, #11151b), #11151b); color: #eef2f6;
   border: 2px solid color-mix(in srgb, var(--k) 45%, transparent); user-select: none;
@@ -241,7 +247,7 @@ table.items td.val { font-family: Consolas, monospace; font-size: 12px; max-widt
 .key.over { outline: 2px dashed var(--accent); outline-offset: 2px; }
 .editor .grid2 { align-items: start; }
 .swatches { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 4px; }
-.swatches button { width: 22px; height: 22px; border-radius: 6px; border: 2px solid transparent; cursor: pointer; }
+.swatches button { width: 26px; height: 26px; border-radius: 6px; border: 2px solid transparent; cursor: pointer; }
 .swatches button.on { border-color: var(--text); }
 .emojis { display: flex; gap: 2px; flex-wrap: wrap; margin-top: 4px; }
 .emojis button { border: 0; background: none; font-size: 18px; width: 30px; height: 30px; border-radius: 6px; cursor: pointer; color: inherit; display: inline-grid; place-items: center; }
@@ -380,7 +386,7 @@ dd { margin: 0; word-break: break-all; }
 .toast { position: fixed; bottom: 22px; left: 50%; transform: translate(-50%, 20px); opacity: 0; transition: .25s; padding: 10px 18px; border-radius: 10px;
   background: var(--text); color: var(--bg); font-weight: 500; pointer-events: none; z-index: 50; }
 .toast.on { opacity: 1; transform: translate(-50%, 0); }
-.toast.err { background: var(--danger); color: #fff; }
+.toast.err { background: #bc2525; color: #fff; }
 .dirty-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--warn); }
 .dirty { display: none; align-items: center; gap: 7px; font-size: 12px; color: var(--muted); white-space: nowrap; }
 .is-dirty .dirty { display: inline-flex; animation: pb-in .18s var(--ease) backwards; }
@@ -470,7 +476,7 @@ summary { padding: 8px 0; cursor: pointer; }
 summary:focus-visible { outline-offset: 0; border-radius: 6px; }
 .toast::before { content: "✓"; display: inline-grid; place-items: center; flex: none; width: 18px; height: 18px; border-radius: 50%; font-size: 11px; font-weight: 700;
   background: var(--accent); color: var(--accent-ink); }
-.toast.err::before { content: "!"; background: #fff; color: var(--danger); }
+.toast.err::before { content: "!"; background: #fff; color: #bc2525; }
 
 /* nav icons: Lucide, as masks so they take the text colour */
 nav a[href="#pages"]::before { -webkit-mask-image: url("data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%2024%2024'%20fill='none'%20stroke='black'%20stroke-width='2'%20stroke-linecap='round'%20stroke-linejoin='round'%3E%3Crect%20width='7'%20height='7'%20x='3'%20y='3'%20rx='1'/%3E%3Crect%20width='7'%20height='7'%20x='14'%20y='3'%20rx='1'/%3E%3Crect%20width='7'%20height='7'%20x='14'%20y='14'%20rx='1'/%3E%3Crect%20width='7'%20height='7'%20x='3'%20y='14'%20rx='1'/%3E%3C/svg%3E"); mask-image: url("data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%2024%2024'%20fill='none'%20stroke='black'%20stroke-width='2'%20stroke-linecap='round'%20stroke-linejoin='round'%3E%3Crect%20width='7'%20height='7'%20x='3'%20y='3'%20rx='1'/%3E%3Crect%20width='7'%20height='7'%20x='14'%20y='3'%20rx='1'/%3E%3Crect%20width='7'%20height='7'%20x='14'%20y='14'%20rx='1'/%3E%3Crect%20width='7'%20height='7'%20x='3'%20y='14'%20rx='1'/%3E%3C/svg%3E"); }
@@ -497,8 +503,8 @@ nav a.on::before { color: var(--accent); }
 /* the index is taller than the window: it scrolls inside its column, so opening a setting keeps the list where it was */
 /* the column starts under the sticky header and ends at the window's bottom edge; --hdr-h is the header's measured
    height, so a taller header on a touch screen pushes the list down instead of covering it */
-#nav { position: sticky; top: var(--hdr-h, 61px); align-self: start; max-height: calc(100vh - var(--hdr-h, 61px) - 24px); overflow-y: auto; overscroll-behavior: contain; }
-.idx-filter { position: relative; margin-bottom: 12px; }
+#nav { scroll-padding-top: 48px; position: sticky; top: var(--hdr-h, 61px); align-self: start; max-height: calc(100vh - var(--hdr-h, 61px) - 24px); overflow-y: auto; overscroll-behavior: contain; }
+.idx-filter { position: sticky; top: 0; z-index: 2; background: var(--bg); padding-bottom: 4px; margin-bottom: 12px; }
 .idx-filter input { width: 100%; background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 7px 10px; padding-inline-start: 30px; font-size: 13px; }
 .idx-filter input:focus { border-color: var(--accent); }
 .idx-filter .ico { position: absolute; inset-inline-start: 9px; top: 8px; width: 14px; height: 14px; color: var(--muted); }
@@ -538,6 +544,8 @@ body.solo #general > h2, body.solo #general > .lead { display: none; }
 
 /* long intro text: two lines, one click opens it */
 .lead.clamp:not(.open) { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.lead.long:has(.lead-detail):not(.open) { display: block; }
+.lead:not(.open) .lead-detail { display: none; }
 .lead.long { cursor: pointer; position: relative; padding-inline-end: 28px; border-radius: 6px; }
 .lead.long::after { content: ""; position: absolute; right: 4px; top: 5px; width: 16px; height: 16px; background: var(--muted);
   -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E") center / contain no-repeat;
@@ -559,8 +567,8 @@ body.solo #general > h2, body.solo #general > .lead { display: none; }
 .is-dirty #save::before { content: ""; position: absolute; inset: -2px; border-radius: 11px; border: 2px solid var(--accent); pointer-events: none; animation: pb-ring .9s ease-out 1 both; }
 @keyframes pb-ring { from { transform: scale(1); opacity: .9; } to { transform: scale(1.22, 1.5); opacity: 0; } }
 @media (pointer: coarse) {
-  .btn { min-height: 44px; } .btn.sm { min-height: 40px; } .icon-btn { width: 44px; height: 44px; }
-  .seg button { min-height: 40px; } .ptab { min-height: 44px; } .rule .day { min-height: 36px; padding: 4px 10px; }
+  .btn { min-height: 44px; } .btn.sm { min-height: 44px; } .icon-btn { width: 44px; height: 44px; }
+  .seg button, .ptab, .idx-filter input, #nav a { min-height: 44px; } .rule .day { min-height: 36px; padding: 4px 10px; }
   .emojis button { width: 40px; height: 40px; } .stack-btn-sm { min-width: 36px; min-height: 36px; }
 }
 @media (max-width: 800px) {
@@ -576,16 +584,40 @@ body.solo #general > h2, body.solo #general > .lead { display: none; }
 
 @media (max-width: 800px) {
   .layout { grid-template-columns: minmax(0, 1fr); padding: 16px; }
-  #nav { position: static; top: auto; max-height: 45vh; overflow-y: auto; }
+  #nav { position: static; top: auto; max-height: max(148px, 32vh); overflow-y: auto; }
   nav { position: static; flex-direction: column; overflow-y: auto; max-height: 45vh; }
-  .grid2 { grid-template-columns: 1fr; }
+  .grid2 { grid-template-columns: minmax(0, 1fr); }
   .deck { --cols: 3 !important; }
+}
+.wb:focus-visible, .key:not(.add):focus-visible { outline: 2px solid white; outline-offset: -4px; }
+input[type="range"] { min-height: 24px; }
+@media (min-width: 601px) {
+  html { scroll-padding-top: calc(var(--hdr-h, 61px) + 12px); }
+}
+@media (max-width: 369px) {
+  .deck { --cols: 2 !important; }
+}
+.check { min-height: 24px; }
+.check input[type="checkbox"] { flex: none; }
+input[type="checkbox"]:not(.switch input) { min-width: 24px; min-height: 24px; margin: 0; }
+@media (pointer: coarse) {
+  .idx-filter .ico { top: 15px; }
+  .swatches button { width: 36px; height: 36px; }
+  .check { min-height: 44px; }
+}
+@media (max-width: 800px) {
+  .field input, .field select, .rule select, .rule input { max-width: 100%; }
+  .rule .line, .presets .btn { overflow-wrap: anywhere; }
+  .presets .btn, #peHead .btn { max-width: 100%; white-space: normal; }
+  #peHead .card > .row:first-child { display: grid; grid-template-columns: auto minmax(0, 1fr) auto auto; }
+  #peHead .icon-input + input { grid-column: 2 / -1; width: 100%; }
+  #peHead .check { grid-column: 1 / 3; }
 }
 </style>
 </head>
 <body>
 <header id="hdr">
-  <img src="/favicon.ico" alt="" width="28" height="28">
+  <img src="/favicon.ico" alt="" width="28" height="28" onerror="this.hidden = true">
   <h1>PhoneBox</h1><span class="ver" id="ver"></span>
   <span class="pill" id="phone"><i></i><span data-i18n="s.phoneStatus">Phone…</span></span>
   <button class="btn sm upd-top" id="updTop" hidden></button>
@@ -1645,6 +1677,17 @@ const t = (k, v) => (window.PhoneBoxI18n ? window.PhoneBoxI18n.t(k, v) : k);
 const tc = (s) => (window.PhoneBoxI18n?.tc ? window.PhoneBoxI18n.tc(s) : s);
 let appearancePreviewFrame = null, appearancePreviewReady = false, appearancePreviewObserver = null;
 const $ = (id) => document.getElementById(id);
+// Keep the visible localized label as the accessible name, including after a re-render.
+let fieldId = 0;
+function linkField(field) {
+  const label = field.querySelector(':scope > label:not([for])');
+  if (!label || label.querySelector('input, select, textarea')) return;
+  const controls = field.querySelectorAll('input:not([type="hidden"]):not([type="file"]), select, textarea');
+  if (controls.length !== 1 || controls[0].closest('label, .field') !== field) return;
+  const control = controls[0];
+  if (!control.id) control.id = 'field-' + ++fieldId;
+  label.htmlFor = control.id;
+}
 const h = (tag, attrs = {}, ...kids) => {
   const e = document.createElement(tag);
   for (const [k, v] of Object.entries(attrs)) {
@@ -1655,6 +1698,7 @@ const h = (tag, attrs = {}, ...kids) => {
     else if (v !== false && v != null) e.setAttribute(k, v);
   }
   for (const k of kids.flat()) if (k != null) e.append(k.nodeType ? k : document.createTextNode(k));
+  if (e.classList.contains('field')) linkField(e);
   return e;
 };
 
@@ -2263,8 +2307,11 @@ function renderPages() {
   if (selPage >= cfg.pages.length) selPage = Math.max(0, cfg.pages.length - 1);
   const list = $('pageTabs');
   list.replaceChildren(...cfg.pages.map((p, i) => {
-    const row = h('div', { class: 'ptab' + (i === selPage ? ' on' : '') + (p.enabled === false ? ' off' : ''), draggable: 'true', 'data-i': i,
-      onclick: () => { selPage = i; selWidget = -1; renderPages(); } },
+    const row = h('button', { type: 'button', 'aria-pressed': String(i === selPage), class: 'ptab' + (i === selPage ? ' on' : '') + (p.enabled === false ? ' off' : ''), draggable: 'true', 'data-i': i,
+      onclick: (e) => {
+        selPage = i; selWidget = -1; renderPages();
+        if (!e.detail) list.querySelector('.ptab.on')?.focus({ preventScroll: true });
+      } },
       h('span', { class: 'pt-num' }, String(i + 1)), h('span', { class: 'pt-ico' }, rich(p.icon || '◻')), h('span', { class: 'pt-name' }, p.title || '(untitled)'),
       h('span', { class: 'pt-n' }, String((p.widgets || []).length)));
     dragSort(row, cfg.pages, (from, to) => { selPage = to; renderPages(); changed(); });
@@ -2273,6 +2320,11 @@ function renderPages() {
     h('div', { class: 'row', style: { gap: '6px', marginTop: '8px' } },
       h('button', { class: 'btn sm', style: { flex: '1' }, title: t('s.js.saveAllPages'), onclick: () => exportPages(cfg.pages, 'phonebox-pages') }, icon('download', 'm'), t('s.js.export')),
       h('button', { class: 'btn sm', style: { flex: '1' }, title: t('s.js.loadPages'), onclick: importPages }, icon('upload', 'm'), t('s.js.import'))));
+  const selected = list.querySelector('.ptab.on');
+  if (selected) {
+    const top = selected.getBoundingClientRect().top - list.getBoundingClientRect().top;
+    if (top < 0 || top + selected.offsetHeight > list.clientHeight) list.scrollTop += top - (list.clientHeight - selected.offsetHeight) / 2;
+  }
   renderPageEditor();
 }
 
@@ -2355,7 +2407,10 @@ function renderPageEditor() {
         h('button', { class: 'btn sm', onclick: () => openTemplates(selPage) }, t('s.js.replaceTpl')),
         h('button', { class: 'btn sm', onclick: () => { const c = JSON.parse(JSON.stringify(p)); c.id = ''; c.title += t('s.js.dupPageSuffix'); cfg.pages.splice(selPage + 1, 0, c); selPage++; renderPages(); changed(); } }, t('s.js.dupPage')),
         h('button', { class: 'btn sm', title: t('s.js.exportPageHint'), onclick: () => exportPages([p], 'phonebox-page-' + (p.id || 'page')) }, t('s.js.exportPage')),
-        h('button', { class: 'btn sm', onclick: () => { p.widgets = []; dropUpright(p); selWidget = -1; renderPageEditor(); changed(); } }, t('s.js.clear')),
+        h('button', { class: 'btn sm', onclick: () => {
+          if (!p.widgets.length || !confirm(t('s.js.clear') + ' – ' + p.title + ' (' + p.widgets.length + ')?')) return;
+          p.widgets = []; dropUpright(p); selWidget = -1; renderPageEditor(); changed();
+        } }, t('s.js.clear')),
         h('span', { class: 'spacer' }),
         h('button', { class: 'btn sm' + (isHome(p) ? ' on' : ''), title: t('s.js.homePageHint'),
           onclick: () => { if (!p.id) { toast(t('s.js.saveFirstForId'), true); return; } cfg.display.homePage = p.id; renderPageEditor(); changed(); } },
@@ -2390,7 +2445,7 @@ function renderPageEditor() {
     h('div', { class: 'ed-cols' },
       h('div', { class: 'card', id: 'inspector' }),
       h('div', { class: 'card' }, h('div', { class: 'row', style: { justifyContent: 'space-between', marginBottom: '8px' } }, h('h3', { style: { margin: 0 } }, t('s.js.addWidget')),
-        h('input', { type: 'search', id: 'palSearch', placeholder: t('s.js.searchWidgets', { n: catalog.widgets.length }), value: palQuery, style: { width: '210px' },
+        h('input', { type: 'search', id: 'palSearch', 'aria-label': t('s.js.searchWidgets', { n: catalog.widgets.length }), placeholder: t('s.js.searchWidgets', { n: catalog.widgets.length }), value: palQuery, style: { width: '210px' },
           oninput: (e) => { palQuery = e.target.value; renderPalette(); } })), h('div', { class: 'palette', id: 'palette' }))))
   renderCanvas();
   renderPalette();
@@ -2564,7 +2619,13 @@ function renderCanvas(plan = null) {
     if (at.x >= cols || at.y >= rows) { hidden++; return; }
     const ww = Math.min(at.w, cols - at.x), hh = Math.min(at.h, rows - at.y);
     const d = widgetDef(w.type);
-    const el = h('div', { class: 'wb' + (i === selWidget ? ' sel' : ''), title: d.name, 'data-i': String(i) },
+    const el = h('div', { role: 'button', tabindex: '0', 'aria-pressed': String(i === selWidget),
+      onkeydown: (e) => {
+        if (e.key !== 'Enter' && e.key !== ' ') return;
+        e.preventDefault();
+        selectCanvasWidget(i);
+      },
+      class: 'wb' + (i === selWidget ? ' sel' : ''), title: d.name, 'data-i': String(i) },
       h('div', { class: 'wb-in' }, h('span', { class: 'wb-ico' }, rich(d.icon)), h('b', {}, d.name), h('small', {}, widgetSummary(w))),
       h('span', { class: 'rz', title: 'Resize' }));
     el.style.gridArea = `${at.y + 1} / ${at.x + 1} / span ${hh} / span ${ww}`;
@@ -2624,12 +2685,19 @@ function renderCanvas(plan = null) {
 }
 
 let layoutDragPointer = null;
+function selectCanvasWidget(i) {
+  if (selWidget !== i) { selWidget = i; renderInspector(); }
+  $('canvas').querySelectorAll('.wb').forEach((b) => {
+    const selected = b.dataset.i === String(i);
+    b.classList.toggle('sel', selected);
+    b.setAttribute('aria-pressed', String(selected));
+  });
+}
 function startDrag(e, w, i, mode) {
   if (e.button || !e.isPrimary || layoutDragPointer !== null) return;
   e.preventDefault();
   const canvas = $('canvas'), p = curPage(), d = widgetDef(w.type), screen = editorScreen();
-  if (selWidget !== i) { selWidget = i; renderInspector(); }
-  canvas.querySelectorAll('.wb').forEach((b) => b.classList.toggle('sel', b.dataset.i === String(i)));
+  selectCanvasWidget(i);
   // A drag can preview the planned upright layout without saving it until the drop.
   const plan = screen.upright && !ownUpright(p) ? uprightPlan(p) : null;
   const position = (widget) => plan ? plan.get(widget) : place(widget);
@@ -3691,7 +3759,7 @@ function renderPhones() {
     const fid = (name) => `phone-${idx}-${String(ph.id).replace(/[^a-zA-Z0-9_-]/g, '_')}-${name}`;
     return h('div', { class: 'phone-row' },
       h('div', { class: 'row' },
-        h('input', { type: 'text', value: conf?.name || '', placeholder: ph.model || 'Phone', style: { maxWidth: '220px' }, oninput: (e) => { entry(ph.id).name = e.target.value; changed(); } }),
+        h('input', { type: 'text', value: conf?.name || '', placeholder: ph.model || 'Phone', 'aria-label': ph.model || tc('Android device'), style: { maxWidth: '220px' }, oninput: (e) => { entry(ph.id).name = e.target.value; changed(); } }),
         h('span', { class: 'hint' }, `${ph.model || tc('Android device')} · ${ago(ph.lastSeen)}${ph.via ? tc(' over ') + ph.via : ''}${wvMajor ? ' · WebView ' + wvMajor : ''}`),
         h('button', { type: 'button', class: 'btn sm', style: { marginLeft: 'auto' }, onclick: (e) => setPhoneBlocked(ph.id, true, e.currentTarget) }, t('s.phones.disconnect'))),
       ph.webviewProblem ? h('p', { class: 'hint', style: { margin: '6px 0 0', color: 'var(--warn)' } }, icon('warn', 'm'), ph.webviewProblem) : null,
@@ -5170,10 +5238,10 @@ function ruleCard(r, i) {
   const trig = TRIGGERS[r.when] || TRIGGERS['session-waiting'];
   const sel = (value, options, onchange) => h('select', { onchange: (e) => onchange(e.target.value) },
     ...Object.entries(options).map(([k, v]) => h('option', { value: k, selected: k === value }, tl(typeof v === 'string' ? v : v.label))));
-  const text = (key, placeholder, cls = '') => h('input', { type: 'text', class: ['match', 'key', 'during'].includes(key) ? cls + ' technical-input' : cls, value: r[key] ?? '', placeholder, oninput: (e) => set(key, e.target.value || null) });
+  const text = (key, placeholder, cls = '') => h('input', { type: 'text', class: ['match', 'key', 'during'].includes(key) ? cls + ' technical-input' : cls, value: r[key] ?? '', 'aria-label': placeholder, placeholder, oninput: (e) => set(key, e.target.value || null) });
 
   const cond = [];
-  const valueBox = () => trig.value ? [h('input', { type: 'number', min: 0, style: 'width:90px', value: r.value ?? trig.def, oninput: (e) => set('value', e.target.value === '' ? null : +e.target.value) }), h('span', { class: 'hint' }, tl(trig.value))] : [];
+  const valueBox = () => trig.value ? [h('input', { type: 'number', min: 0, style: 'width:90px', value: r.value ?? trig.def, 'aria-label': tl(trig.label) + ' ' + tl(trig.value), oninput: (e) => set('value', e.target.value === '' ? null : +e.target.value) }), h('span', { class: 'hint' }, tl(trig.value))] : [];
   // "starts in [10] minutes [title]": the number reads as part of the sentence, so it comes before the filter
   if (trig.valueFirst) cond.push(...valueBox());
   // the trigger table keeps English as its key, so the example value inside the box is translated too
@@ -5205,7 +5273,8 @@ function ruleCard(r, i) {
   if (r.then === 'shortcut') act.push(h('select', { onchange: (e) => set('shortcut', e.target.value || null) }, h('option', { value: '' }, t('s.r.pickShortcut')),
     ...(cfg.shortcuts || []).map((s) => h('option', { value: s.id, selected: s.id === r.shortcut }, plain(`${s.icon || ''} ${s.label}`) || s.id))));
 
-  const num = (key, min, max, width = 64) => h('input', { type: 'number', min, max, style: `width:${width}px`, value: r[key] ?? '', placeholder: '0',
+  const timeLabels = { countdownSec: 's.r.countdown', forSec: 's.r.actWhenLasts', cooldownMin: 's.r.thenRest' };
+  const num = (key, min, max, width = 64) => h('input', { type: 'number', min, max, 'aria-label': t(timeLabels[key]), style: `width:${width}px`, value: r[key] ?? '', placeholder: '0',
     oninput: (e) => set(key, e.target.value === '' ? (key === 'countdownSec' ? null : 0) : +e.target.value) });
   const days = (r.days || '').split(',').filter(Boolean);
   const dayBtns = h('span', { class: 'days' }, ...DAYS.map(([d, l]) => h('button', { class: 'day' + (!days.length || days.includes(d) ? ' on' : ''), title: t('s.r.onlyTheseDays'),
@@ -5227,7 +5296,7 @@ function ruleCard(r, i) {
   return h('div', { class: 'card rule' + (r.enabled === false ? ' off' : '') },
     h('div', { class: 'line' },
       h('label', { class: 'switch', title: t('s.r.enabled') }, h('input', { type: 'checkbox', checked: r.enabled !== false, onchange: (e) => set('enabled', e.target.checked, true) }), h('span')),
-      h('input', { type: 'text', class: 'grow', value: r.name || '', placeholder: t('s.r.namePlaceholder'), oninput: (e) => set('name', e.target.value) }),
+      h('input', { type: 'text', class: 'grow', value: r.name || '', placeholder: t('s.r.namePlaceholder'), 'aria-label': t('s.r.namePlaceholder'), oninput: (e) => set('name', e.target.value) }),
       live ? h('span', { class: 'live' }, '● ' + t('s.r.activeNow')) : null,
       r.then !== 'night' ? h('button', { class: 'btn sm', title: t('s.r.runOnce'), onclick: async () => {
         const res = await fetch('/api/rules/test', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(r) });
@@ -5604,14 +5673,17 @@ function renderDeck() {
   cfg.shortcuts.forEach((s, i) => {
     const ki = h('span', { class: 'ki' }, rich(s.icon || '•'));
     paintDeckIcon(ki, s);
-    const k = h('div', { class: 'key' + (i === selKey ? ' sel' : ''), draggable: 'true', 'data-i': i, style: { '--k': s.color || '#6b7280' },
-      onclick: () => { selKey = i; renderDeck(); } },
+    const k = h('button', { type: 'button', 'aria-pressed': String(i === selKey), class: 'key' + (i === selKey ? ' sel' : ''), draggable: 'true', 'data-i': i, style: { '--k': s.color || '#6b7280' },
+      onclick: (e) => {
+        selKey = i; renderDeck();
+        if (!e.detail) deck.querySelector('.key.sel')?.focus({ preventScroll: true });
+      } },
       ki, h('span', { class: 'kl' }, s.label || '(untitled)'));
     k.style.setProperty('--k', s.color || '#6b7280');
     dragSort(k, cfg.shortcuts, (from, to) => { selKey = to; renderDeck(); changed(); });
     deck.append(k);
   });
-  deck.append(h('div', { class: 'key add', onclick: addShortcut }, h('span', { class: 'ki' }, icon('plus')), h('span', { class: 'kl' }, t('s.k.newShortcut'))));
+  deck.append(h('button', { type: 'button', class: 'key add', onclick: addShortcut }, h('span', { class: 'ki' }, icon('plus')), h('span', { class: 'kl' }, t('s.k.newShortcut'))));
   renderEditor();
 }
 
@@ -5989,7 +6061,7 @@ function renderControlSettings() {
   const hintsRaw={shortcut:'Target: existing shortcut ID.',app:'Target: application shortcut ID.',macro:'Target: macro shortcut ID.',snippet:'Target: text shortcut ID.',meeting:'Target: meeting shortcut ID.',discord:'Target: Discord shortcut ID.',focus:'Target: work/focus macro shortcut ID.',project:'Target: folder/project shortcut ID.',keys:'Target: chord, e.g. Ctrl+Shift+M.',text:'Target: text to type.',task:'Target: executable shortcut ID. Output remains on the computer.',server:'Target: executable shortcut ID. Stop affects only the process started by this control.',sound:'Target: full sound file path. Device: output ID. Value: volume 0–100.',radio:'Target: direct HTTP(S) stream or Windows-only HLS (.m3u8) URL. Device: output ID. Value: volume 0–100.',playlist:'Target: spotify:playlist:… (also album, track or episode).',midi:'Target: hex MIDI bytes, e.g. B0 07 {value}. Device: numeric output port. Value: 0–127.',osc:'Target: OSC address, e.g. /volume. Device: host:port. Value: whole number (sent as an OSC float).',service:'Target: Windows service name. Argument: start, stop, restart.',workflow:'Target: owner/repo. Argument: workflow filename. Device: optional branch/ref.','window-layout':'Target: process name. Argument: left, right, center, max.','display-profile':'Target: monitor ID. Argument: JSON with width, height, hz, optional x/y.','audio-route':"Target: process.exe (Windows) or the application's name (Linux). Device: output ID. Requires SoundVolumeView on Windows or pactl on Linux.",mixer:'Target: Strip[0].Gain or Bus[0].Gain. Value: −60 to 12 dB.','mixer-mute':'Target: Strip[0].Mute (or supported toggle). Value: 0 or 1.',presentation:'Target: POWERPNT or soffice. Argument: start, next, prev, end, blank.'};
   const hints = Object.fromEntries(Object.entries(hintsRaw).map(([k, v]) => [k, tl(v)]));
   hints['plex-playlist'] = t('s.cd.plexPlaylistHint');
-  const stationFilter = h('input', { type: 'search', placeholder: t('s.cd.filterStations'), style: { marginBottom: '6px' } });
+  const stationFilter = h('input', { type: 'search', placeholder: t('s.cd.filterStations'), 'aria-label': t('s.cd.filterStations'), style: { marginBottom: '6px' } });
   const stationList = h('div', { class: 'stack-list' });
   const radioDetails = h('details', {}, h('summary', {}, t('s.cd.stations')),
     h('p', { class: 'hint' }, t('s.cd.stationsHint')),
@@ -7632,7 +7704,13 @@ window.addEventListener('beforeunload', (e) => { if (!$('save').disabled) { e.pr
 function fitLeads() {
   document.querySelectorAll('section > .lead').forEach((p) => {
     p.classList.add('clamp');
-    const long = p.classList.contains('open') || p.scrollHeight > p.clientHeight + 1;
+    // In the editors, collapse at a sentence boundary so the instruction stays intact.
+    if (p.matches('#pages > .lead, #rules > .lead, #shortcuts > .lead') && !p.children.length) {
+      const text = p.textContent;
+      const end = text.search(/[.!?。] +/);
+      if (end > 0) p.replaceChildren(text.slice(0, end + 1), h('span', { class: 'lead-detail' }, text.slice(end + 1)));
+    }
+    const long = !!p.querySelector('.lead-detail') || p.classList.contains('open') || p.scrollHeight > p.clientHeight + 1;
     p.classList.toggle('long', long);
     if (long) { p.tabIndex = 0; p.setAttribute('role', 'button'); p.setAttribute('aria-expanded', String(p.classList.contains('open'))); }
     else { p.removeAttribute('tabindex'); p.removeAttribute('role'); p.removeAttribute('aria-expanded'); }
@@ -7833,7 +7911,8 @@ function revealIndexRow(row) {
   // the column is not positioned when it is stacked
   const navBox = nav.getBoundingClientRect();
   const pad = 8, top = row.getBoundingClientRect().top - navBox.top + nav.scrollTop, bottom = top + row.offsetHeight;
-  if (top - pad < nav.scrollTop) nav.scrollTop = Math.max(0, top - pad);
+  const inset = pad + (nav.querySelector('.idx-filter')?.offsetHeight || 0);
+  if (top - inset < nav.scrollTop) nav.scrollTop = Math.max(0, top - inset);
   else if (bottom + pad > nav.scrollTop + nav.clientHeight) nav.scrollTop = bottom + pad - nav.clientHeight;
 }
 
@@ -7896,6 +7975,7 @@ function measureHeader() {
 window.addEventListener('resize', measureHeader);
 // the header grows on its own too: its buttons appear and its words change with the language
 if (window.ResizeObserver && $('hdr')) new ResizeObserver(measureHeader).observe($('hdr'));
+document.querySelectorAll('.field').forEach(linkField);
 bindIndex();
 applyLanguageUi(window.PhoneBoxI18n?.getPref() || 'auto');
 buildIndex();

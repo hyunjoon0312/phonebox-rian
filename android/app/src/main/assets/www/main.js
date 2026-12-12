@@ -2886,6 +2886,8 @@ export function buildDots() {
   };
   pageAllBtn = h('button', 'page-all', makeSvg('i-all', 'M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z'));
   pageAllBtn.type = 'button';
+  pageAllBtn.setAttribute('aria-haspopup', 'dialog');
+  pageAllBtn.setAttribute('aria-controls', 'overview');
   pageAllBtn.title = t('panel.allPages');
   pageAllBtn.setAttribute('aria-label', t('panel.allPages'));
   pageAllBtn.addEventListener('click', (e) => {
@@ -3328,6 +3330,7 @@ export function onScroll() {
 }
 pager.addEventListener('scroll', onScroll, { passive: true });
 
+let overviewOpener;
 export function openOverview() {
   haptic();
   const ov = $('overview');
@@ -3341,9 +3344,12 @@ export function openOverview() {
       return [b];
     }));
     // Tracks follow the same grid as the icons, even when the page layout was not rebuilt after a resize.
+    map.setAttribute('aria-hidden', 'true');
     map.style.gridTemplateColumns = `repeat(${g.cols}, 1fr)`;
     map.style.gridTemplateRows = `repeat(${g.rows}, 1fr)`;
     const t = h('button', 'ov-tile' + (i === curPage ? ' on' : ''), map, h('div', 'ov-name', h('b', null, `${i + 1}`), rich(` ${p.icon || ''} ${p.title}`)));
+    if (i === curPage) t.setAttribute('aria-current', 'page');
+    t.title = p.title || '';
     t.addEventListener('click', (e) => { e.stopPropagation(); haptic(); closeOverview(); goPage(i, true); });
     return t;
   };
@@ -3367,7 +3373,13 @@ export function openOverview() {
   oc.replaceChildren(icon('wifi', 'm'), t('status.wiFi'));
   renderOverviewPcs();
   $('ovGrid').style.setProperty('--n', Math.min(4, Math.ceil(Math.sqrt(pages.length * 1.6))));
+  if (ov.hidden) overviewOpener = document.activeElement;
   ov.hidden = false;
+  if ($('approval').hidden) {
+    const current = ov.querySelector('.ov-tile.on') || $('ovClose');
+    current.focus({ preventScroll: true });
+    current.scrollIntoView({ block: 'nearest' });
+  }
 }
 window.openOverview = openOverview;
 
@@ -3465,7 +3477,26 @@ export function switchPc(pc) {
   haptic(); toast(t('panel.switchingPc', { name: pc.name || t('panel.otherComputer') }));
   setTimeout(() => bridge.selectPc(pc.id), 300);
 }
-export function closeOverview() { pcLookClose?.(); $('overview').hidden = true; }
+export function closeOverview() {
+  pcLookClose?.();
+  const ov = $('overview');
+  const restore = ov.contains(document.activeElement) && $('approval').hidden;
+  ov.hidden = true;
+  if (restore) {
+    const target = overviewOpener?.isConnected && overviewOpener !== document.body ? overviewOpener : pageAllBtn;
+    target?.focus({ preventScroll: true });
+  }
+  overviewOpener = null;
+}
+$('overview').addEventListener('keydown', (e) => {
+  if (e.key !== 'Tab') return;
+  const buttons = [...e.currentTarget.querySelectorAll('button:enabled')].filter(b => b.getClientRects().length);
+  const first = buttons[0], last = buttons[buttons.length - 1];
+  if (e.target === (e.shiftKey ? first : last)) {
+    e.preventDefault();
+    (e.shiftKey ? last : first).focus();
+  }
+});
 $('overview').addEventListener('click', closeOverview);
 $('ovRules').addEventListener('click', (e) => { e.stopPropagation(); toggleRulesPause(); });
 $('ovAod').addEventListener('click', (e) => { e.stopPropagation(); haptic(); setAod(!aodOn); });

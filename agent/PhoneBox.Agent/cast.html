@@ -16,13 +16,13 @@
 -->
 <style>
 :root {
-  --bg: #f4f5f7; --panel: #ffffff; --line: #e3e6eb; --text: #14171c; --muted: #6b7280;
-  --accent: #0f9d8a; --accent-ink: #ffffff; --danger: #dc2626; --ok: #16a34a;
+  --bg: #f4f5f7; --panel: #ffffff; --line: #e3e6eb; --text: #14171c; --muted: #596475;
+  --accent: #087565; --accent-ink: #ffffff; --danger: #bc2525; --ok: #16723d;
   color-scheme: light;
 }
 @media (prefers-color-scheme: dark) {
   :root { --bg: #0c0e12; --panel: #14171d; --line: #262b34; --text: #e8ecf1; --muted: #8a94a3;
-    --accent: #2dd4bf; --accent-ink: #062b26; color-scheme: dark; }
+    --accent: #2dd4bf; --accent-ink: #062b26; --danger: #ff948f; --ok: #6adf99; --warn: #ffc066; color-scheme: dark; }
 }
 * { box-sizing: border-box; }
 body { margin: 0; background: var(--bg); color: var(--text); font: 14px/1.45 "Segoe UI", system-ui, sans-serif; }
@@ -31,11 +31,12 @@ h1 { font-size: 20px; margin: 0 0 8px; font-weight: 650; }
 p { margin: 0 0 16px; color: var(--muted); }
 .card { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 16px; }
 .row { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 12px; }
-button { font: inherit; border-radius: 8px; padding: 8px 14px; border: 1px solid var(--line); background: var(--panel); color: var(--text); cursor: pointer; }
+button:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+button { min-height: 44px; font: inherit; border-radius: 8px; padding: 8px 14px; border: 1px solid var(--line); background: var(--panel); color: var(--text); cursor: pointer; }
 button.primary { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
 button:disabled { opacity: .5; cursor: default; }
-#status { margin: 0 0 12px; color: var(--text); }
-#status.live::before { content: ""; display: inline-block; width: 8px; height: 8px; margin-right: 8px; border-radius: 50%; background: var(--danger); vertical-align: middle; }
+#status { overflow-wrap: anywhere; margin: 0 0 12px; color: var(--text); }
+#status.live::before { content: ""; display: inline-block; width: 8px; height: 8px; margin-inline-end: 8px; border-radius: 50%; background: var(--danger); vertical-align: middle; }
 #status.problem { color: var(--danger); }
 #stage { position: relative; overflow: hidden; border-radius: 8px; cursor: crosshair; user-select: none; touch-action: none; }
 #stage[hidden], #crop[hidden], #cropRow[hidden] { display: none; }

@@ -76,10 +76,12 @@ struct UnpairedView: View {
         VStack(alignment: .leading, spacing: 10) {
             HStack(spacing: 12) {
                 Image(systemName: "square.grid.2x2.fill")
-                    .font(.system(size: 28, weight: .semibold))
+                    .font(.title.weight(.semibold))
+                    .accessibilityHidden(true)
                     .foregroundStyle(Color(red: 1.0, green: 0.62, blue: 0.24))
                 Text("PhoneBox")
-                    .font(.system(size: 34, weight: .bold, design: .rounded))
+                    .font(.system(.largeTitle, design: .rounded).bold())
+                    .accessibilityAddTraits(.isHeader)
             }
             Text(addingAnother ? "Pair another computer." : "This iPhone is not paired with a computer yet.")
                 .font(.title3.weight(.medium))
@@ -105,7 +107,7 @@ struct UnpairedView: View {
         HStack(alignment: .firstTextBaseline, spacing: 12) {
             Text("\(number)")
                 .font(.caption.bold())
-                .frame(width: 22, height: 22)
+                .frame(minWidth: 22, minHeight: 22)
                 .background(Circle().fill(Color.white.opacity(0.12)))
             Text(text)
                 .font(.subheadline)

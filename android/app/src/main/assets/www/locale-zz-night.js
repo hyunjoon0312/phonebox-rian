@@ -148,11 +148,11 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
   },
   "ko": {
     "strings": {
-      "s.r.onlyWhileNight": "지속되는 동안만 (그 다음 나이트 화면이 꺼짐)"
+      "s.r.onlyWhileNight": "조건이 끝나면 야간 화면 끄기"
     },
     "catalog": {
-      "show the night screen": "나이트 화면 보기",
-      "🌑 Away → night screen": "🌑 자리를 비움 → 나이트 화면"
+      "show the night screen": "야간 화면 표시",
+      "🌑 Away → night screen": "🌙 자리 비움 → 야간 화면"
     }
   },
   "id": {

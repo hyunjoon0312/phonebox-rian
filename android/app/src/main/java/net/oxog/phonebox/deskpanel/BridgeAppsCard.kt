@@ -116,9 +116,18 @@ class BridgeAppsCard(private val activity: Activity, private val theme: BridgeTh
             importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO // the name beside it says which app it is
         }, LinearLayout.LayoutParams(theme.dp(36), theme.dp(36)))
         // start and end, not left and right: the gap stays between the icon and the name in Arabic
-        addView(TextView(activity).apply { id = R.id.bridge_app_label; text = label; textSize = 16f; setTextColor(theme.text); setPaddingRelative(theme.dp(14), 0, theme.dp(8), 0) }, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+        addView(TextView(activity).apply {
+            id = R.id.bridge_app_label
+            text = label
+            textSize = 16f
+            setTextColor(theme.text)
+            setPaddingRelative(theme.dp(14), 0, theme.dp(8), 0)
+            importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO // the switch announces the app and its state
+        }, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
         addView(Switch(activity).apply {
             id = R.id.bridge_app_switch
+            minimumHeight = theme.dp(48)
+            minimumWidth = theme.dp(48)
             contentDescription = label // a screen reader would otherwise read hundreds of switches with no app name
             // every row's switch has the same id: a saved state would be restored into all of them (and saved as the owner's list)
             isSaveEnabled = false

@@ -298,3 +298,102 @@ test('outside PhoneBox the widget has an empty state and no script error', async
   await expect(page.locator('#message')).toContainText('PhoneBox에 연결한 기기');
   expect(errors).toEqual([]);
 });
+
+test('search counts match each tab and switching to the only matches preserves the query', async ({page}) => {
+  await load(page);
+  await page.locator('#search').fill('archive');
+  await expect(page.locator('#active strong')).toHaveText('0');
+  await expect(page.locator('#history strong')).toHaveText('1');
+  const jump = page.getByRole('button',{name:'지난 세션에서 1개 보기'});
+  await jump.press('Enter');
+  await expect(page.locator('#history')).toBeFocused();
+  await expect(page.locator('#search')).toHaveValue('archive');
+  await expect(page.locator('#list .title')).toHaveText(['Historical completion']);
+  await page.locator('#search').fill('claude');
+  await page.getByRole('button',{name:'진행 중에서 1개 보기'}).click();
+  await expect(page.locator('#list .title')).toHaveText(['New completion']);
+  await page.locator('#clear').click();
+  await expect(page.locator('#search')).toBeFocused();
+  await expect(page.locator('#active strong')).toHaveText('3');
+  await expect(page.locator('#history strong')).toHaveText('2');
+  expect(await page.evaluate(() => window.calls)).toEqual([]);
+});
+
+test('keyboard selection restores focus after review and keeps new focus during a slow open', async ({page}) => {
+  await load(page);
+  const button = page.locator('[data-session-id="2"]');
+  await expect(button).toHaveAccessibleName(/Example \/ main · claude.*완료됨.*New completion.*열면 자동 확인.*Mac에서 열기/);
+  await expect(page.locator('.closed')).toHaveAccessibleName(/창 닫힘.*다시 열어주세요/);
+  await button.press('Space');
+  await opened(page,2);
+  await page.evaluate(() => window.receive({'orca-review-result':{data:{id:42,at:3,ok:true}}}));
+  await expect(button).toBeFocused();
+  await expect(button).toHaveAccessibleName(/마지막 선택.*완료 · 최근 작업/);
+  await page.locator('#reopen').press('Enter');
+  await opened(page,1,4);
+  await expect(page.locator('#reopen')).toBeFocused();
+  await button.press('Enter');
+  await page.locator('#search').focus();
+  await opened(page,2,5);
+  await expect(page.locator('#search')).toBeFocused();
+});
+
+test('loading, missing first push, cached disconnect and recovery stay distinct', async ({page}) => {
+  await page.clock.install();
+  await page.setContent(`<script>window.phonebox={on(e,fn){window.receive=fn},run(){}}</script>${html}`);
+  await expect(page.locator('#live')).toHaveText('연결 중');
+  await expect(page.locator('#active strong')).toBeEmpty();
+  await page.locator('#search').fill('Example');
+  await expect(page.locator('.empty')).toContainText('불러오고 있습니다');
+  await page.clock.fastForward(8100);
+  await expect(page.locator('.empty')).toContainText('Mac 연결');
+  await page.locator('#refresh').press('Enter');
+  await expect(page.locator('#refresh')).toHaveAttribute('aria-busy','true');
+  await push(page,sessions,2);
+  await expect(page.locator('#refresh')).toBeFocused();
+  await expect(page.locator('#refresh')).toHaveAttribute('aria-busy','false');
+  await expect(page.locator('#live')).toHaveText('연결됨');
+  await page.evaluate(()=>window.receive({'orca-sessions':{data:{updatedAt:3,ok:false,error:'Offline'}}}));
+  await expect(page.locator('#hint')).toContainText('마지막으로 받은 목록');
+  await expect(page.locator('#message')).toHaveText('Offline');
+  await expect(page.locator('#list .session')).toHaveCount(3);
+  await push(page,[],4);
+  await expect(page.locator('.empty')).toContainText('검색 결과가 없습니다');
+  await page.locator('#clear').click();
+  await expect(page.locator('.empty')).toContainText('지금 확인할 세션이 없습니다');
+});
+
+test('long titles, previous target and controls reflow in a constrained PhoneBox frame', async ({page}) => {
+  const long = sessions.map(s => ({...s, title:'한글로 쓴 긴 세션 이름 '.repeat(5),project:'project-name-'.repeat(5)}));
+  await load(page,long);
+  await push(page,long,2,{}, {currentId:1,previousId:2,revision:2});
+  await page.addStyleTag({content:'html,body{height:100%;overflow:hidden}'});
+  for (const [width,height,zoom,font] of [[320,568,2,100],[375,320,1,100],[768,360,1,200],[1280,800,2,100]]) {
+    await page.setViewportSize({width,height});
+    await page.evaluate(({zoom,font})=>{
+      document.documentElement.style.zoom = zoom;
+      document.documentElement.style.fontSize = font + '%';
+    },{zoom,font});
+    expect(await page.locator('.app,#list,#recent-title,.project,.title,.session').evaluateAll(nodes =>
+      nodes.filter(n => n.scrollWidth > n.clientWidth+1 || (n.matches('.title,#recent-title') && n.scrollHeight > n.clientHeight+1))
+        .map(n=>n.className || n.id))).toEqual([]);
+    await page.locator('.session').last().focus();
+    await expect(page.locator('.session').last()).toBeInViewport();
+    await page.locator('#refresh').focus();
+    await expect(page.locator('#refresh')).toBeInViewport();
+  }
+});
+
+test('active summary counts each session once and overflow cue follows the list', async ({page}) => {
+  await page.setViewportSize({width:768,height:360});
+  const rows = sessions.map(s => ({...s,recentlyUsed:true}));
+  await load(page,rows);
+  await expect(page.locator('#hint')).toHaveText('작업·대기 1개 · 새 완료 2개 · 최근 4시간 2개');
+  await expect(page.locator('#more')).toBeVisible();
+  await page.locator('#list').evaluate(el => {el.scrollTop = el.scrollHeight});
+  await expect(page.locator('#more')).toBeHidden();
+  await page.locator('#list').evaluate(el => {el.scrollTop = 0});
+  await expect(page.locator('#more')).toBeVisible();
+  await page.locator('#history').click();
+  await expect(page.locator('#more')).toBeHidden();
+});
