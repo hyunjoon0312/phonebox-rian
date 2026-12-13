@@ -1,55 +1,24 @@
-// Draws the PhoneBox app icon (the Android launcher icon's monitor, bars and dot on a rounded dark tile, the shape macOS
-// expects: an 824 px tile centred in a 1024 px canvas) and writes packaging/macos/PhoneBox.icns. A Mac is needed for
-// iconutil; the .icns is committed, so builds do not run this. Re-run it only when the artwork changes:
-//
-//   swift tools/make-macos-icon.swift            # from the repository root
-//
-// The geometry is android/app/src/main/res/drawable/ic_launcher_fg.xml (viewport 18..90, its safe zone) and the
-// background colour is ic_bg in android/app/src/main/res/values/themes.xml.
+// From the repository root: swift tools/make-macos-icon.swift [output.icns]
+// Use the same opaque, full-bleed artwork as iOS. macOS needs an inset rounded tile.
 import AppKit
 import ImageIO
 import UniformTypeIdentifiers
 
-func hex(_ value: UInt32) -> CGColor {
-    CGColor(srgbRed: CGFloat((value >> 16) & 255) / 255, green: CGFloat((value >> 8) & 255) / 255, blue: CGFloat(value & 255) / 255, alpha: 1)
-}
+let source = URL(fileURLWithPath: "ios/PhoneBox/PhoneBox/Assets.xcassets/AppIcon.appiconset/AppIcon-1024.png")
+let data = CGImageSourceCreateWithURL(source as CFURL, nil)!
+let master = CGImageSourceCreateImageAtIndex(data, 0, nil)!
+precondition(master.width == 1024 && master.height == 1024)
 
 func render(pixels: Int) -> CGImage {
-    let space = CGColorSpace(name: CGColorSpace.sRGB)!
-    let ctx = CGContext(data: nil, width: pixels, height: pixels, bitsPerComponent: 8, bytesPerRow: 0, space: space,
+    let ctx = CGContext(data: nil, width: pixels, height: pixels, bitsPerComponent: 8, bytesPerRow: 0,
+                        space: CGColorSpace(name: CGColorSpace.sRGB)!,
                         bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!
-    ctx.setAllowsAntialiasing(true)
     ctx.interpolationQuality = .high
-    // work in a 1024 x 1024 canvas with the origin at the top left, like the SVG the artwork came from
     ctx.scaleBy(x: CGFloat(pixels) / 1024, y: CGFloat(pixels) / 1024)
-    ctx.translateBy(x: 0, y: 1024)
-    ctx.scaleBy(x: 1, y: -1)
-
-    ctx.setFillColor(hex(0x0F1318))
-    ctx.addPath(CGPath(roundedRect: CGRect(x: 100, y: 100, width: 824, height: 824), cornerWidth: 185, cornerHeight: 185, transform: nil))
-    ctx.fillPath()
-
-    // the launcher icon's artwork: its 72 x 72 safe zone (18..90) fills the tile
-    ctx.translateBy(x: 100, y: 100)
-    ctx.scaleBy(x: 824.0 / 72, y: 824.0 / 72)
-    ctx.translateBy(x: -18, y: -18)
-
-    ctx.setStrokeColor(hex(0xE8ECF1))
-    ctx.setLineWidth(3)
-    ctx.addPath(CGPath(roundedRect: CGRect(x: 30, y: 36, width: 48, height: 32), cornerWidth: 5, cornerHeight: 5, transform: nil))
-    ctx.strokePath()
-
-    for (color, rect) in [(0x2DD4BF, CGRect(x: 38, y: 55, width: 5, height: 6)),
-                          (0x76B900, CGRect(x: 46, y: 48, width: 5, height: 13)),
-                          (0xA78BFA, CGRect(x: 54, y: 52, width: 5, height: 9))] as [(UInt32, CGRect)] {
-        ctx.setFillColor(hex(color))
-        ctx.fill(rect)
-    }
-    ctx.setFillColor(hex(0xF59E0B))
-    ctx.fillEllipse(in: CGRect(x: 64, y: 43, width: 8, height: 8))
-    ctx.setFillColor(hex(0xE8ECF1))
-    ctx.fill(CGRect(x: 51, y: 68, width: 6, height: 5))
-    ctx.fill(CGRect(x: 43, y: 73, width: 22, height: 3))
+    let tile = CGRect(x: 100, y: 100, width: 824, height: 824)
+    ctx.addPath(CGPath(roundedRect: tile, cornerWidth: 185, cornerHeight: 185, transform: nil))
+    ctx.clip()
+    ctx.draw(master, in: tile)
     return ctx.makeImage()!
 }
 
