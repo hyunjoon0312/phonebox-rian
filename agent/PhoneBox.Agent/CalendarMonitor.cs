@@ -9,6 +9,9 @@ public sealed record CalendarEvent(string Title, long Start, long End, bool AllD
     /// Which feed the event came from, for telling events apart when two feeds share a name (or have none): a hash of
     /// the feed's address, so the address itself never shows. Internal, so it stays out of what the phone receives.
     /// </summary>
+    internal string? Meeting { get; init; }
+    public bool CanJoin => Meeting != null;
+    public string? LinkId => Meeting is null ? null : SourceOf(Meeting + Start);
     internal string Source { get; init; } = "";
 
     internal static string SourceOf(string url) =>
@@ -176,6 +179,8 @@ public static class Ics
             var length = end - start;
             var title = Unescape(e.FirstOrDefault(p => p.Name == "SUMMARY")?.Value ?? "(no title)");
             var location = e.FirstOrDefault(p => p.Name == "LOCATION")?.Value is { Length: > 0 } loc ? Unescape(loc) : null;
+            var meeting = DeskTools.MeetingLink(location) ?? DeskTools.MeetingLink(string.Join(" ", e.Where(p => p.Name is "URL" or "DESCRIPTION" or "CONFERENCE").Select(p => Unescape(p.Value))));
+            if (meeting != null && DeskTools.MeetingLink(location) != null) location = null;
             var uid = e.FirstOrDefault(p => p.Name == "UID")?.Value ?? "";
             var rrule = e.FirstOrDefault(p => p.Name == "RRULE")?.Value;
             var isOverride = e.Any(p => p.Name == "RECURRENCE-ID");
@@ -202,7 +207,7 @@ public static class Ics
                     var f = s + length;
                     if (f <= fromUtc && !(length == TimeSpan.Zero && s >= fromUtc)) continue;
                     if (s >= toUtc) break;
-                    result.Add(new CalendarEvent(title, Ms(s), Ms(f), allDay, location, "", ""));
+                    result.Add(new CalendarEvent(title, Ms(s), Ms(f), allDay, location, "", "") { Meeting = meeting });
                 }
             }
             catch (ArgumentOutOfRangeException)

@@ -199,6 +199,7 @@ public static class Lan
         || path == "/api/controls/state" || path == "/api/controls/levels" || path == "/api/controls/listen" || path.StartsWithSegments("/api/controls/radio-logo") || path.StartsWithSegments("/api/controls/command") || path.StartsWithSegments("/api/controls/obs")
         || path.StartsWithSegments("/api/state") || path.StartsWithSegments("/api/config") || path.StartsWithSegments("/api/art")
         || path.StartsWithSegments("/api/media") || path.StartsWithSegments("/api/volume") || path.StartsWithSegments("/api/quotas")
+        || path == "/api/desk/ping" || path == "/api/desk/git" || path == "/api/desk/market" || path == "/api/desk/recheck" || path == "/api/desk/open"
         || path == "/api/stocks" || path == "/api/stocks/minutes"
         || path == "/api/guba"
         // Home Assistant voice is a paired-phone action. The URL and token stay on this computer; recognized speech

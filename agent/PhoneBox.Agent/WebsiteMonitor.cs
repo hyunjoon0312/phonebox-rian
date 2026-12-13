@@ -15,7 +15,10 @@ namespace PhoneBox.Agent;
 /// A site as the phone gets it: its id, name and the last check's result (up or down, the status code, the time to the
 /// answer's headers, the kind of a failure and when it was checked). Never the address.
 /// </summary>
-public sealed record WebsiteStatus(string Id, string Name, string State, int? Code, int? Ms, string? ErrorKind, long? Checked);
+public sealed record WebsiteStatus(string Id, string Name, string State, int? Code, int? Ms, string? ErrorKind, long? Checked)
+{
+    public long? LastUp { get; init; }
+}
 
 /// <summary>The answer to Settings › Website status › Test. <see cref="Fingerprint"/> is the certificate the site presented, so a self-signed one can be pinned.</summary>
 public sealed record WebsiteTestResult(bool Ok, int? Code, int? Ms, string? ErrorKind, string? Fingerprint);
@@ -44,7 +47,21 @@ public sealed class WebsiteMonitor(ConfigStore config, ILogger<WebsiteMonitor> l
         public void Cancel() { lock (_gate) if (!_ended) Stop.Cancel(); }
         public void End() { lock (_gate) { _ended = true; Stop.Dispose(); } }
         public volatile WebsiteStatus? Last;
+        public readonly SemaphoreSlim Check = new(0, 1);
         public Task? Work; // the running check, so a replacement can wait for the old one to stop
+    }
+
+    private long _lastRequest;
+    public bool RequestCheck()
+    {
+        lock (_links)
+        {
+            long now = Environment.TickCount64;
+            if (_links.IsEmpty || (_lastRequest != 0 && now - _lastRequest < 30000)) return false;
+            _lastRequest = now;
+            foreach (var link in _links.Values) if (link.Check.CurrentCount == 0) link.Check.Release();
+            return true;
+        }
     }
 
     private readonly ConcurrentDictionary<string, Link> _links = new(StringComparer.Ordinal);
@@ -178,8 +195,8 @@ public sealed class WebsiteMonitor(ConfigStore config, ILogger<WebsiteMonitor> l
             catch (OperationCanceledException) when (ct.IsCancellationRequested) { return; }
             if (link.Last?.ErrorKind != status.ErrorKind || link.Last?.State != status.State)
                 log.LogInformation("website {Name}: {State} {Kind}", s.Name, status.State, status.ErrorKind ?? ""); // never the address
-            link.Last = status;
-            try { await Task.Delay(every, ct); } catch (OperationCanceledException) { return; }
+            link.Last = status with { LastUp = status.State == Up ? status.Checked : link.Last?.LastUp };
+            try { await link.Check.WaitAsync(every, ct); } catch (OperationCanceledException) { return; }
         }
     }
 

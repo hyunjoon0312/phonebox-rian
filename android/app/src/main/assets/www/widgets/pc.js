@@ -1,3 +1,4 @@
+import { word, desktop, togglePin, pinnedApps } from './desk.js';
 import { $, API, D, curPage, pages, PANEL_HEADERS, PREVIEW, LOCALE, Q_STYLE, agentClock, ago, api, bridge, cfg, cfgVersion, configMark, configReadSince, localWriteStored, loadConfig, noteFrameTouch, frameSwipe, color, cssVar, rulesPaused, toggleRulesPause, fillIcon, fmtDur, fmtHM, fmtMem, fmtReset, gotoPageRef, gpuMem, gpusOf, h, en, haptic, icon, openSheet, paceInfo, pad, pairedPcs, quotaProviders, r1, shortDur, shortGpu, store, switchPc, t, tick, toast, transport, emo, labelled, rich, tp, tpv, quotaText } from '../main.js';
 import { W } from '../registry.js';
 import { canKillAnywhere, dialEl, every } from './helpers.js';
@@ -65,7 +66,20 @@ function webFrame(box, url) {
   const frame = h('iframe', 'html-frame');
   frame.setAttribute('sandbox', 'allow-scripts allow-same-origin allow-forms allow-modals allow-downloads');
   frame.setAttribute('allow', 'fullscreen; autoplay');
-  frame.src = url;
+  const retry = h('button','frame-retry',word('timeout')+' · '+t('s.work.retry'));
+  retry.hidden = true;
+  let timeout;
+  function load() {
+    retry.hidden = true;
+    clearTimeout(timeout);
+    timeout = setTimeout(()=>{ if (frame.isConnected) retry.hidden=false; },15000);
+    frame.src = url;
+  }
+  retry.onclick = load;
+  frame.onload = ()=>{ clearTimeout(timeout); retry.hidden=true; };
+  frame.onerror = ()=>{ clearTimeout(timeout); retry.hidden=false; };
+  box.append(retry);
+  load();
   // Not clipped by the card's rounded corners: Android WebView then drops the page's own rounded clips (cards
   // of a Home Assistant dashboard draw their graphs and blurred art as plain rectangles).
   box.classList.add('url-html');
@@ -2207,7 +2221,7 @@ W.apps = {
     const confirm = o.confirm !== false; // first tap selects, a second tap within a few seconds opens
     let data = null, q = '', busy = null, armed = null, armTimer = 0, lastKey = '';
     const disarm = () => { clearTimeout(armTimer); if (armed) { armed = null; render(true); } };
-    const head = h('div', 'w-title', o.title || en('Apps'), h('span', 'ap-count'));
+    const head = h('div', 'w-title', o.title || (D.state?.os==='macos'?'Mac · ':'')+en('Apps'), h('span', 'ap-count'));
     const search = h('input', 'ap-search');
     search.type = 'search';
     search.placeholder = tp('Search apps');
@@ -2252,8 +2266,24 @@ W.apps = {
       const isArmed = armed === a.id;
       const t = h('button', 'ap-tile' + (busy === a.id ? ' busy' : '') + (isArmed ? ' armed' : ''), img,
         h('span', 'ap-name', isArmed ? tp('Tap again to open') : a.name));
-      t.title = a.name;
+      let timer, held=false;
+      const hint = () => {
+        const pinned = pinnedApps().some(p=>p.id===a.id);
+        t.classList.toggle('is-pinned', pinned);
+        t.title = a.name+' · '+word(pinned?'unpin':'pin');
+        t.setAttribute('aria-keyshortcuts','Shift+Enter');
+      };
+      const hold = () => { clearTimeout(timer); held=true; clearTimeout(armTimer); armed=null; togglePin(a); hint(); };
+      hint();
+      t.onpointerdown = e => {
+        held=false;
+        if (e.button===0) timer=setTimeout(hold,600);
+      };
+      for (const event of ['pointerup','pointerleave','pointercancel']) t.addEventListener(event,()=>clearTimeout(timer));
+      t.oncontextmenu = e=>{e.preventDefault(); if (!held) hold();};
+      t.onkeydown = e=>{if(e.shiftKey && e.key==='Enter'){e.preventDefault();if(!e.repeat) hold();}};
       t.addEventListener('click', () => {
+        if (held || busy) {held=false;return;}
         if (!confirm || armed === a.id) { clearTimeout(armTimer); armed = null; open(a); return; }
         haptic();
         armed = a.id;
@@ -2310,11 +2340,18 @@ W.agenda = {
       const until = new Date(today.getFullYear(), today.getMonth(), today.getDate() + wholeDays).getTime() + (days - wholeDays) * 864e5;
       const list = (cal?.events || []).filter((e) => e.end > now && e.start < until && (!only.length || only.includes(e.calendar.toLowerCase())));
       const small = box.clientHeight < 110;
-      const key = JSON.stringify([list.map((e) => e.start + e.title), Math.floor(now / 30000), small, box.clientHeight]);
+      const key = JSON.stringify([list, cal?.errors, !!cal?.updated, Math.floor(now / 30000), small, box.clientHeight]);
       if (key === lastKey) return;
       lastKey = key;
       box.classList.toggle('small', small);
       if (!cal) { box.replaceChildren(h('div', 'empty', t('w.loading'))); return; }
+      if (cal.errors?.length && !list.length) { box.replaceChildren(h('div','empty',word('updateError'))); return; }
+      const join = (row,e) => {
+        if (!e.linkId || !e.canJoin || D.state?.os!=='macos') return;
+        const b = h('button','desk-join',word('joined'));
+        b.onclick = () => desktop('meeting',e.linkId);
+        row.append(b);
+      };
       if (!cal.updated && !list.length) { box.replaceChildren(h('div', 'w-title', o.title || en('Agenda')), h('div', 'empty', tp('Add a calendar in Settings › General'))); return; }
       const timed = list.filter((e) => !e.allDay);
       const cur = timed.find((e) => e.start <= now);
@@ -2325,7 +2362,8 @@ W.agenda = {
         box.style.setProperty('--c', e.color);
         box.replaceChildren(
           h('div', 'ag-big-s', e === cur ? tpv('Now · until {time}', { time: hm(e.end) }) : e.allDay ? dayName(e.start) + tp(' · all day') : `${dayName(e.start) === t('time.today') ? inMin(e.start) || t('time.today') : dayName(e.start)} · ${hm(e.start)}`),
-          h('div', 'ag-big-t', e.title));
+          h('div', 'ag-big-t', e.title+(e.location && o.location!==false?' · '+e.location:'')));
+        join(box,e);
         return;
       }
       const rows = [];
@@ -2342,6 +2380,7 @@ W.agenda = {
           h('span', 'ag-title', e.title, o.location !== false && e.location ? h('small', null, ' · ' + e.location) : null),
           h('span', 'ag-when', isNow ? `until ${hm(e.end)}` : e === next ? inMin(e.start) : ''));
         row.style.setProperty('--c', e.color);
+        join(row,e);
         if (isNow) row.style.setProperty('--p', Math.min(1, (now - e.start) / Math.max(1, e.end - e.start)));
         rows.push(row);
       }
@@ -2379,9 +2418,12 @@ W.onair = {
         const on = mic || cam || obsLive || pushed;
         box.classList.toggle('on', on);
         const apps = [...new Set([...(mic ? p.micApps || [] : []), ...(cam ? p.cameraApps || [] : [])])];
-        sub.replaceChildren(rich(on
-          ? [mic ? '🎙️' : '', cam ? '📷' : '', obsLive ? (obs.streaming ? tp('OBS live') : tp('OBS recording')) : '', apps.join(', ') || (pushed && typeof pv === 'string' ? pv : '')].filter(Boolean).join(' ')
-          : (src === 'mic' || src === 'camera') && p && p.mic == null ? tp('Not detectable on this computer') : tp('Off air')));
+        const sources = [['mic',word('mic'),p?.mic],['camera',word('camera'),p?.camera],['obs','OBS',obs?.streaming==null?null:obsLive]]
+          .filter(([key])=>src==='both'||src===key);
+        const unknown = sources.some(([, ,v])=>v==null);
+        sign.textContent = on ? o.text || o.title || tp('ON AIR') : unknown ? '—' : tp('Off air');
+        sub.textContent = [...sources.map(([,label,v])=>label+' '+(v==null?'—':word(v?'on':'inactive'))),
+          apps.join(', ') || (pushed && typeof pv==='string'?pv:'')].filter(Boolean).join(' · ');
       },
     };
   },
@@ -2392,15 +2434,17 @@ W.battery = {
   needs: ['tick'],
   create(box) {
     const dial = dialEl(), sub = h('div', 'g-sub');
-    box.append(dial, h('div', 'g-label', tp('PHONE')), sub);
+    box.append(dial, h('div', 'g-label', /iPad/.test(navigator.userAgent) || (navigator.platform==='MacIntel' && navigator.maxTouchPoints>1) ? 'iPad' :
+      /iPhone/.test(navigator.userAgent) ? 'iPhone' : /Android/.test(navigator.userAgent) ? 'Android' : tp('PHONE')), sub);
     const load = every(20_000, () => {
       if (!bridge) { dial.set(0, '—'); sub.textContent = tp('Only on the phone'); return; }
       try {
         const b = JSON.parse(bridge.battery());
+        if (!Number.isFinite(b.level) || b.level<0) throw Error();
         box.style.setProperty('--q', b.plugged ? '#22c55e' : b.level <= 20 ? '#ef4444' : b.level <= 40 ? '#f59e0b' : '#84cc16');
         dial.set(b.level, b.level, '%');
         sub.replaceChildren(rich((b.plugged ? '⚡ ' + tp('Charging') : tp('On battery')) + (b.temp ? ` · ${b.temp.toFixed(0)}°C` : '')));
-      } catch (_) {}
+      } catch (_) { dial.set(0,'—'); sub.textContent=t('w.unavailable'); }
     });
     return { update: load };
   },
@@ -2416,7 +2460,8 @@ W.pcswitch = {
     let shown = '';
     const render = () => {
       const pcs = pairedPcs(), usb = transport() === 'usb';
-      const key = JSON.stringify([pcs, usb, !!bridge]);
+      const reply = D.state?.ts ? fmtHM(new Date(D.state.ts)) : '—';
+      const key = JSON.stringify([pcs, usb, !!bridge, reply]);
       if (key === shown) return;
       shown = key;
       if (!bridge) { row.replaceChildren(h('div', 'empty', tp('Only on the phone'))); sub.textContent = ''; return; }
@@ -2431,7 +2476,7 @@ W.pcswitch = {
         b.addEventListener('click', (e) => { e.stopPropagation(); switchPc(pc); });
         return b;
       }));
-      sub.textContent = usb ? tp('USB cable connected: the panel uses that computer') : '';
+      sub.textContent = usb ? tp('USB cable connected: the panel uses that computer') : word('lastReply')+' '+reply;
     };
     render();
     return { update: render };
@@ -2561,13 +2606,16 @@ W.rules = {
     const list = h('div', 'ru-list'), btn = h('button', 'ru-pause');
     box.append(h('div', 'w-title', o.title || t('s.nav.rules'), btn), list);
     btn.addEventListener('click', (e) => { e.stopPropagation(); toggleRulesPause(); });
-    let key = '';
+    let key = '', previous, last;
     return {
       update() {
         const rules = (cfg.rules || []).filter((r) => r.enabled !== false);
         const active = D.state?.rules || [];
         const paused = rulesPaused && rulesPaused > Date.now();
-        const k = JSON.stringify([rules, active, paused]);
+        const k = JSON.stringify([rules, active, rulesPaused, paused]);
+        const started = previous && !paused && rules.find(r=>active.includes(r.id)&&!previous.includes(r.id));
+        if (started) last = [word('lastRun'),fmtHM(new Date(agentClock())),started.name,started.when].join(' · ');
+        if (D.state) previous = [...active];
         if (k === key) return;
         key = k;
         btn.replaceChildren(icon(paused ? 'play' : 'pause', 'm'), paused ? tp('Resume') : tp('Pause'));
@@ -2576,6 +2624,7 @@ W.rules = {
         if (!rules.length) { list.replaceChildren(h('div', 'empty', tp('Add rules in Settings › Rules'))); return; }
         const sorted = [...rules].sort((a, b) => active.includes(b.id) - active.includes(a.id));
         list.replaceChildren(...(paused ? [h('div', 'ru-note', tpv('Paused until {time}', { time: fmtHM(new Date(rulesPaused)) }))] : []),
+          ...(last?[h('div','ru-note',last)]:[]),
           ...sorted.map((r) => h('div', 'ru-row' + (active.includes(r.id) && !paused ? ' on' : ''),
             h('span', 'ru-ico', emo(RULE_WHEN[r.when] || '⚡')), h('span', 'ru-name', r.name || r.when), h('i', 'ru-dot'))));
       },

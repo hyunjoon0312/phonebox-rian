@@ -1,3 +1,5 @@
+import { lightEdges, previousPage } from '../main.js';
+import { desktop, word, pinnedApps, pcKey } from './desk.js';
 import { registerWorkCards } from './work-cards.js';
 import { $, API, D, LEVEL_COLOR, alarmWake, isWorkBuddyApproval, approvals, lightOf, phoneMediaArt, phoneMediaControl, phoneAudio, phoneMute, phoneVolume, resolveMedia, setMediaChoice, LOCALE, mediaHtml, METRICS, PANEL_HEADERS, PREVIEW, Q_STYLE, S_ORDER, agentClock, ago, api, bridge, averageColor, buildLayout, buzz, cfg, chime, cfgVersion, chart, whiteChartDash, color, cssVar, currentProcessesSort, emit, fillIcon, fmtClock, clockPeriod, fmtDur, fmtHM, fmtMem, fmtReset, fmtTime, fmtValue, gotoProcesses, gpuMem, gpusOf, h, en, haptic, hasProcessesPage, hist, hour12, icon, keyButton, setKeyFace, labelled, levelOf, mediaPosMs, metricText, online, openSheet, paceInfo, pad, prRow, pushView, quotaProviders, quotaWanted, r1, swapGb, registerProcessesSorter, renderStatus, ringSvg, setArtColor, configMark, configReadSince, localWriteStored, setMediaState, setVolDragging, shortDur, shortGpu, store, t, tick, toast, volDragging, wxBlock, wxDeg, wxIcon, emo, rich, tp, tpv, quotaText, providersFor, pages, curPage, gotoPageRef, tapPlayPause, endPlayHold, seekMedia } from '../main.js';
 import { W } from '../registry.js';
@@ -87,6 +89,7 @@ W.clock = {
     const hh = h('span', 'hh', '--'), colon = h('span', 'colon', ':'), mm = h('span', 'mm', '--'), ss = h('span', 'sec'), ap = h('span', 'ap');
     const date = o.date !== false ? h('div', 'date') : null;
     const wx = o.weather !== false ? wxBlock() : null;
+    box.dataset.face = cfg.display?.lockClockStyle || 'classic';
     box.classList.toggle('clock-centered', o.align === 'center');
     box.append(status || '', h('div', 'clock', hh, colon, mm, ss, ap), date || '', wx || '');
     box.style.setProperty('--tf', (0.84 - (status ? 0.1 : 0) - (date ? 0.11 : 0) - (wx ? 0.2 : 0)).toFixed(2));
@@ -133,8 +136,9 @@ W.forecast = {
     return {
       update() {
         const w = D.weather;
-        if (!w?.hourly || !w?.daily) { row.replaceChildren(h('div', 'empty', D.weather === null ? t('w.loading') : t('w.weatherUnavailable'))); return; }
-        box.querySelector('.w-sub').textContent = cfg.weather?.city || '';
+        if (!w?.hourly || !w?.daily) { row.replaceChildren(h('div', 'empty', !cfg.weather?.city && cfg.weather?.lat == null ? word('location') : D.weather === null ? t('w.loading') : t('w.weatherUnavailable'))); return; }
+        const lo = w.daily.temperature_2m_min?.[0], hi = w.daily.temperature_2m_max?.[0];
+        box.querySelector('.w-sub').textContent = [lo != null && hi != null ? wxDeg(lo)+'°–'+wxDeg(hi)+'°' : '', cfg.weather?.city].filter(Boolean).join(' · ');
         const vertical = box.clientHeight > box.clientWidth * 0.9;
         const room = vertical ? box.clientHeight - 30 : box.clientWidth - 16;
         const n = Math.max(3, Math.min(daily ? 7 : 12, Math.floor(room / (vertical ? 30 : 50))));
@@ -149,7 +153,7 @@ W.forecast = {
             const rain = d.precipitation_probability_max?.[i];
             cells.push(h('div', 'fc-i', h('span', 'fc-t', day), h('span', 'fc-ic', emo(wxIcon(d.weather_code[i]))),
               h('span', 'fc-v', wxDeg(d.temperature_2m_max[i]) + '°', h('small', null, ' ' + wxDeg(d.temperature_2m_min[i]) + '°')),
-              h('span', 'fc-r', rain >= 20 ? rich(`💧${rain}%`) : '')));
+              h('span', 'fc-r', rain != null ? rich(`💧${rain}%`) : '')));
           }
         } else {
           const hr = w.hourly;
@@ -161,7 +165,7 @@ W.forecast = {
             if (i >= hr.time.length || hr.temperature_2m?.[i] == null) break;
             const rain = hr.precipitation_probability?.[i];
             cells.push(h('div', 'fc-i', h('span', 'fc-t', k === 0 ? tp('Now') : hr.time[i].slice(11, 13)), h('span', 'fc-ic', emo(wxIcon(hr.weather_code[i], hr.is_day?.[i]))),
-              h('span', 'fc-v', wxDeg(hr.temperature_2m[i]) + '°'), h('span', 'fc-r', rain >= 20 ? rich(`💧${rain}%`) : '')));
+              h('span', 'fc-v', wxDeg(hr.temperature_2m[i]) + '°'), h('span', 'fc-r', rain != null ? rich(`💧${rain}%`) : '')));
           }
         }
         row.replaceChildren(...cells);
@@ -269,6 +273,10 @@ W.media = {
     // Several players on the computer (Chrome and Spotify, ...): swipe the cover and title sideways, or tap the "1 / 2"
     // next to the app name, to show the next one. The swipe stays on the widget: it does not turn the page.
     const top = q('.m-top'), appRow = q('.m-app');
+    const destination = h('span','media-destination');
+    appRow.prepend(destination);
+    const compactTarget = h('span','compact-target');
+    q('.m-controls')?.prepend(compactTarget);
     const counter = h('button', 'm-players');
     counter.type = 'button';
     counter.setAttribute('aria-label', t('w.upNext'));
@@ -490,6 +498,8 @@ W.media = {
         if (a) {
           if (!volDragging) { vol.value = a.volume; paintVol(a.volume); }
         } else q('.vol-val').textContent = 'n/a';
+        compactTarget.textContent = usePhoneAudio ? word('panelApp') : D.state?.os === 'macos' ? 'Mac':'PC';
+        destination.textContent = (usePhoneAudio ? word('panelApp') : D.state?.os === 'macos' ? 'Mac' : 'PC') + ' · ';
         box.classList.toggle('idle', !m);
         // a player that gives no length (Firefox's own MPRIS player on Linux, #932): an empty bar and no times, not a
         // "0:00 / 0:00" that reads as the start of the video; a radio stream keeps its LIVE
@@ -576,6 +586,7 @@ W.stat = {
     const c = color(m.color);
     box.style.setProperty('--c', c);
     const canvas = h('canvas');
+    canvas.hidden = o.trend === false;
     const lbl = h('div', 't-label', tp(m.label));
     const val = h('b', null, '—'), unit = h('small'), sub = h('div', 't-sub', ' ');
     box.append(canvas, lbl, h('div', 't-val', val, unit), sub);
@@ -591,7 +602,7 @@ W.stat = {
         unit.textContent = u;
         if (o.metric === 'swap') lbl.textContent = load == null ? tp(m.label) : `${tp(m.label)} (${Math.round(load)}%)`;
         sub.replaceChildren(h('bdi', null, m.sub?.(s) || ' '));
-        chart(canvas, [{ data: hist[m.hist || o.metric] || hist.cpu, color: c, max: Math.max(floor, m.max(s)) }]);
+        if (!canvas.hidden) chart(canvas, [{ data: hist[m.hist || o.metric] || hist.cpu, color: c, max: Math.max(floor, m.max(s)) }]);
       },
     };
   },
@@ -646,6 +657,8 @@ W.chart = {
     const label = single ? tp(single.name) : isNet ? tp('Network') : keys.map((k) => tp(METRICS[k].name)).join(' · ');
     box.style.setProperty('--c', color((single || METRICS[keys[0]]).color));
     const head = h('div', 's-head', h('span', 's-label', label), h('span', 's-name', ''));
+    const span = h('small','chart-time');
+    head.firstChild.after(span);
     const main = h('div', 's-main');
     const canvas = h('canvas');
     box.append(head, main, canvas);
@@ -661,6 +674,8 @@ W.chart = {
       update() {
         const s = D.state;
         if (!s) return;
+        const time = hist.timestamp;
+        span.textContent = time.length ? Math.round((time.at(-1)-time[0])/1000)+' s' : '—';
         if (single) {
           const [v, u] = metricText(single, s);
           main.replaceChildren(h('b', null, v), h('small', null, u), h('span', 'chips', single.sub?.(s) ? h('span', 'chip', h('bdi', null, single.sub(s))) : ''));
@@ -756,8 +771,10 @@ W.meters = {
         const selected = gpus[selectedIndex], gpuMemory = gpuMem(selected);
         if (gpuMemory) rows.push(meter(`${gpuMemory.label === 'VRAM' ? 'VRAM' : 'GPU'} · ${shortGpu(selected.name)}`,
           `${r1(gpuMemory.used)} / ${Math.round(gpuMemory.total)} ${tp('GB')}`, (gpuMemory.used / gpuMemory.total) * 100, cssVar('--gpu')));
-        const disks = h('div', 'disks', ...(pc.disks || []).map((dk) => meter(dk.name === '/' ? tp('DISK') : dk.name, Math.round((dk.usedGb / dk.totalGb) * 100) + '%', (dk.usedGb / dk.totalGb) * 100, '#94a3b8')));
-        list.replaceChildren(...rows, disks);
+        const disks = h('div', 'disks', ...(pc.disks || []).filter(d=>d.totalGb>0).sort((a,b)=>b.usedGb/b.totalGb-a.usedGb/a.totalGb).map((dk) => meter(dk.name === '/' ? tp('DISK') : dk.name, Math.round((dk.usedGb / dk.totalGb) * 100) + '%', (dk.usedGb / dk.totalGb) * 100, '#94a3b8')));
+        const urgent = pc.disks?.some(d=>d.totalGb>0 && d.usedGb/d.totalGb>=.9);
+        disks.classList.toggle('storage-tight', !!urgent);
+        list.replaceChildren(...(urgent ? [disks,...rows] : [...rows,disks]));
     };
     return {
       update() {
@@ -892,21 +909,32 @@ W.quotas = {
         card.style.setProperty('--q', document.body.dataset.theme === 'white' ? st.light || 'var(--muted)' : st.color);
         card.style.flex = needsPaging && ps === 2 ? '1 1 0' : String(Math.max(1, p.limits.length) + 0.3);
         card.appendChild(h('div', 'q-head', h('span', 'q-logo', st.logo), h('span', 'q-name', p.name), h('span', 'q-plan', p.id === 'ollama' ? quotaText(p.plan) : p.plan),
-          p.updatedAt ? h('span', 'q-upd', fmtDur(Date.now() - p.updatedAt) + ' ago') : null));
+          p.updatedAt ? h('span', 'q-upd', fmtDur(Date.now() - p.updatedAt) + ' '+word('ago')) : null));
         const compact = p.limits.length >= 4;
         const rings = h('div', 'q-rings' + (compact ? ' q-rings-grid' : ''));
         rings.style.setProperty('--n', String(Math.max(1, p.limits.length)));
         for (const l of p.limits) {
+          if (!Number.isFinite(l.percent)) { rings.append(h('span','q-state', '— '+word(p.error?'updateError':'missing'))); continue; }
           const pace = paceInfo(l);
           const dial = h('div', 'q-dial');
           if (l.percent >= 95 || l.severity === 'critical') dial.style.setProperty('--qc', 'var(--err)');
           else if (l.percent >= 80 || l.severity === 'warning') dial.style.setProperty('--qc', 'var(--warn)');
+          const detail = [p.name, quotaText(l.label), word('used')+' '+Math.round(l.percent)+'%',
+            word('left')+' '+Math.max(0,Math.round(100-l.percent))+'%',
+            l.resetsAt ? word('reset')+' '+new Date(l.resetsAt).toLocaleString(LOCALE) : quotaText(l.resetDescription),
+            p.error && word('updateError')].filter(Boolean).join(' · ');
+          dial.setAttribute('role','button');
+          dial.setAttribute('aria-label',detail);
+          dial.tabIndex=0;
+          dial.onclick=e=>{ e.stopPropagation(); toast(detail); };
+          dial.onkeydown=e=>{ if (e.key==='Enter'||e.key===' ') {e.preventDefault();dial.click();} };
           dial.innerHTML = ringSvg(l.percent, pace?.elapsed); // numbers only
           dial.appendChild(h('div', 'q-pct', String(Math.round(l.percent)), h('small', null, '%')));
-          rings.appendChild(h('div', 'q-ring', dial, h('div', 'q-meta', h('div', 'q-label', quotaText(l.label)), p.id === 'codex' ? h('div', 'q-left', tpv('{n}% left', { n: Math.max(0, Math.round(100 - l.percent)) })) : null, h('div', 'q-reset', fmtReset(l.resetsAt) || quotaText(l.resetDescription) || ''),
+          rings.appendChild(h('div', 'q-ring', dial, h('div', 'q-meta', h('div', 'q-label', quotaText(l.label)), ['codex','claude'].includes(p.id.split('@')[0]) ? h('div', 'q-left', tpv('{n}% left', { n: Math.max(0, Math.round(100 - l.percent)) })) : null, h('div', 'q-reset', l.resetsAt ? word('reset')+' '+fmtHM(new Date(l.resetsAt))+' · '+fmtReset(l.resetsAt) : quotaText(l.resetDescription) || '—'),
             pace ? h('div', 'q-pace ' + pace.cls, pace.text) : null)));
         }
-        if (!p.limits.length) rings.appendChild(h('div', 'q-reset', tp('No data')));
+        if (p.error || !p.limits.length) rings.prepend(h('div','q-state',word(p.error?'updateError':'missing')));
+        card.querySelector('.q-name').append(h('small',null,' · '+(p.id==='codex'?'GPT · ':'')+word('used')));
         card.append(rings);
         if (p.id === 'codex' && p.codex && isSessionDetailsEnabled()) {
           const c = p.codex;
@@ -1291,7 +1319,8 @@ W.sessions = {
           // rows that are all terminal or unknown are still sessions: the headline
           // names them instead of contradicting the list with "no open sessions"
           || (sessions.length ? tpv('{n} sessions', { n: sessions.length }) : t('w.noOpenSessions'));
-        const sorted = [...sessions].sort((a, b) => (S_ORDER[a.status] ?? 9) - (S_ORDER[b.status] ?? 9) || b.since - a.since);
+        const rank = s => s.status === 'completed' && s.since > agentClock()-900000 ? 1.5 : S_ORDER[s.status] ?? 9;
+        const sorted = [...sessions].sort((a, b) => rank(a) - rank(b) || b.since - a.since);
         // How far a session row itself draws a chat's step list: the agent's switch (a "compact"
         // or "full" row needs its per-step data). An older agent sends no field, which reads as
         // off here — the row stays as it was, and the steps keep living in the details panel.
@@ -1351,6 +1380,35 @@ const LLAMA_POLL_GAP_MS = 15_000;
 // The agent measures each request's elapsed time live, so between two polls the local count and the server's value
 // differ only by the request's latency. A larger difference means the id now belongs to another request.
 const LLAMA_DRIFT_MS = 2_000;
+
+// Orca owns its own session IDs. Never guess a match from a project or title.
+const sessionsView = W.sessions;
+W.sessions = {
+  needs: ['work','tick','push','state'],
+  create(box, ctx) {
+    if (!ctx.o.orcaSwitch || !cfg.shortcuts?.some(s=>s.id==='orca-session-select')) return sessionsView.create(box, ctx);
+    const tabs = h('div','desk-tabs'), content = h('div','session-pane');
+    let view, selected;
+    function switchTo(orca) {
+      if (selected === orca) return;
+      selected = orca;
+      view?.destroy?.();
+      const host = h('div',orca?'w-orca-sessions':'w-sessions');
+      content.replaceChildren(host);
+      Array.from(tabs.children).forEach((b,i)=>b.setAttribute('aria-pressed',String(!!i===orca)));
+      view = (orca ? W['orca-sessions'] : sessionsView).create(host,ctx);
+      view.update?.(orca?'push':'work');
+    }
+    for (const title of ['AI','Orca']) {
+      const b = h('button',null,title);
+      b.onclick = () => switchTo(title==='Orca');
+      tabs.append(b);
+    }
+    box.append(tabs,content);
+    switchTo(false);
+    return { update(...args){ view.update?.(...args); },destroy(){ view.destroy?.(); } };
+  }
+};
 
 W['llama-swap'] = {
   needs: ['llamaswap', 'tick'],
@@ -1518,7 +1576,7 @@ W.github = {
         mc.textContent = g.myPrs.length;
         const nRev = Math.min(g.reviewRequests.length || 1, Math.max(1, Math.floor(rows / 2)));
         rev.replaceChildren(...(g.reviewRequests.length ? g.reviewRequests.slice(0, nRev).map((p) => prRow(p, false)) : [h('div', 'gh-pr', t('w.noReviews'))]));
-        mine.replaceChildren(...(g.myPrs.length ? g.myPrs.slice(0, Math.max(1, rows - nRev)).map((p) => prRow(p, true)) : [h('div', 'gh-pr', t('w.noPrs'))]));
+        mine.replaceChildren(...(g.myPrs.length ? [...g.myPrs].sort((a,b)=>Number(['ERROR','FAILURE'].includes(b.ci))-Number(['ERROR','FAILURE'].includes(a.ci))).slice(0, Math.max(1, rows - nRev)).map((p) => prRow(p, true)) : [h('div', 'gh-pr', t('w.noPrs'))]));
         err.textContent = g.error ? 'GitHub: ' + g.error : '';
       },
     };
@@ -1539,7 +1597,8 @@ W.processes = {
     const rowEl = (g) => {
       let e = els.get(g.name);
       if (e) return e;
-      e = h('div', 'proc');
+      e = h('button', 'proc');
+      e.type = 'button';
       e.innerHTML = '<div class="p-ico"></div><div class="p-info"><div class="p-title"><span class="p-t"></span><span class="p-count"></span><span class="p-lock"></span></div>' +
         '<div class="p-bar"><i></i></div></div><div class="p-nums"><b></b><small></small></div>';
       fillIcon(e.querySelector('.p-ico'), g);
@@ -1624,16 +1683,49 @@ W.shortcuts = {
     const all = cfg.shortcuts || [];
     const ids = Array.isArray(o.ids) && o.ids.length ? o.ids : null;
     const list = ids ? ids.map((id) => all.find((s) => s.id === id)).filter(Boolean) : all;
-    if (!list.length) {
-      box.append(h('div', 'empty', all.length ? t('w.shortcutsMissing') : t('w.shortcutsWait')));
-      return {};
-    }
     const cols = Math.min(8, Math.max(1, o.columns || 4));
-    const grid = h('div', 'deck-grid', ...list.map(keyButton));
-    grid.style.gridTemplateColumns = `repeat(${Math.min(cols, list.length)}, 1fr)`;
-    grid.style.gridTemplateRows = `repeat(${Math.ceil(list.length / cols)}, 1fr)`;
+    const grid = h('div','deck-grid'), tabs = h('div','desk-tabs');
+    if (o.grouped) box.append(tabs);
     box.append(grid);
-    return { update: () => applyToggles(box) };
+    let filter='all', last;
+    function pinned(app) {
+      const img = h('img','ap-ico');
+      img.alt = '';
+      img.src = API+'/apps/icon?id='+encodeURIComponent(app.id);
+      const b = h('button','key',img,h('span','k-label',app.name));
+      b.onclick = async () => {
+        if (PREVIEW || !online || b.disabled || D.state?.macSession?.locked || !window.confirm(app.name+' · '+t('s.work.open')+'?')) return;
+        b.disabled=true;
+        try { await api('/apps/open?id='+encodeURIComponent(app.id),'POST'); }
+        catch { toast(word('failed'),'err'); }
+        finally { b.disabled=false; }
+      };
+      return b;
+    }
+    function draw() {
+      last=pcKey();
+      const entries = [...list.map(s=>({category:s.category||'keys',shortcut:s})),
+        ...(ids ? [] : pinnedApps().map(app=>({category:'apps',app})))];
+      if (o.grouped) {
+        const groups = ['all',...new Set(entries.map(e=>e.category))];
+        if (!groups.includes(filter)) filter='all';
+        tabs.replaceChildren(...groups.map(category=>{
+          const b=h('button',null,word(category));
+          b.setAttribute('aria-pressed',String(filter===category));
+          b.onclick=()=>{ filter=category; draw(); tabs.children[groups.indexOf(category)]?.focus(); };
+          return b;
+        }));
+      }
+      const shown = entries.filter(e=>filter==='all'||filter===e.category);
+      grid.style.gridTemplateColumns = 'repeat('+Math.max(1,Math.min(cols,shown.length))+',1fr)';
+      grid.style.gridTemplateRows = 'repeat('+Math.max(1,Math.ceil(shown.length/cols))+',1fr)';
+      grid.replaceChildren(...shown.map(e=>e.app?pinned(e.app):keyButton(e.shortcut)));
+      if (!shown.length) grid.append(h('div','empty',all.length?t('w.shortcutsMissing'):t('w.shortcutsWait')));
+      applyToggles(box);
+    }
+    draw();
+    window.addEventListener('desk-pins',draw);
+    return { update:()=>last!==pcKey()?draw():applyToggles(box), destroy(){window.removeEventListener('desk-pins',draw);} };
   },
 };
 
@@ -1925,7 +2017,7 @@ W.pomodoro = {
         const was = plan[st.step].kind;
         const finished = advance(false);
         alarmWake();
-        buzz(finished ? '0,200,120,200,120,200,120,600' : '0,200,120,200,120,400');
+        if (o.light) lightEdges('done',true); else buzz(finished ? '0,200,120,200,120,200,120,600' : '0,200,120,200,120,400');
         if (o.sound === true) chime(o.soundVolume, finished);
         const next = plan[st.step].kind;
         toast(finished ? tp('Sequence finished, well done')
@@ -2109,10 +2201,15 @@ W.countdown = {
 const NOTE_MAX = 500;
 
 W.note = {
-  bare: true, needs: [],
+  bare: true, needs: ['state'],
   create(box, { o, page, w }) {
+    // A cached page can mount before the first state identifies the USB host.
+    const keyForHost = () => 'draft:'+JSON.stringify([pcKey(),page?.id,w.id]);
+    let renderedKey;
     const paint = () => {
-      const text = String(o.text ?? '');
+      renderedKey = keyForHost();
+      const draft = PREVIEW ? null : store.get(renderedKey,null);
+      const text = draft != null ? word('draft')+' · '+draft : String(o.text ?? '');
       box.style.setProperty('--n', o.color || '#fbbf24');
       box.style.setProperty('--nf', text.length < 25 ? 15 : text.length < 70 ? 10.5 : text.length < 160 ? 8 : 6.5);
       box.replaceChildren(h('div', 'note-t', text));
@@ -2122,6 +2219,7 @@ W.note = {
     box.addEventListener('click', () => {
       if (!$('overview').hidden) return;
       haptic();
+      const draftKey = keyForHost();
       const wrap = h('div', 'note-edit');
       // where the browser makes the visible area shorter for the keyboard, the editor stays inside it
       const vv = window.visualViewport;
@@ -2139,15 +2237,18 @@ W.note = {
       const card = h('div', 'note-card');
       const ta = document.createElement('textarea');
       ta.className = 'note-ta';
-      ta.value = String(o.text ?? '');
+      ta.value = store.get(draftKey,null) ?? String(o.text ?? '');
+      ta.setAttribute('aria-label',word('draft'));
+      ta.oninput = () => { store.set(draftKey,ta.value); paint(); };
       let opened = cfgVersion;
       let unsure = null; // the text of a save that timed out: the agent may have stored it anyway
       ta.maxLength = NOTE_MAX;
-      ta.rows = 6;
+      ta.rows = 3;
       const row = h('div', 'note-actions');
       const cancel = h('button', 'btn sm', t('w.note.cancel'));
       cancel.onclick = () => close();
-      const save = h('button', 'btn primary sm', t('w.note.save'));
+      const save = h('button', 'btn primary sm', word('send'));
+      save.title = t('w.note.save');
       save.onclick = async () => {
         const submitted = ta.value;
         save.disabled = true;
@@ -2157,6 +2258,7 @@ W.note = {
             + '/note?text=' + encodeURIComponent(submitted) + '&version=' + encodeURIComponent(opened ?? '');
           const mark = configMark();
           const result = await api(path, 'POST', 8000);
+          store.set(draftKey,null);
           o.text = submitted;
           // a config read that started after this save already holds it (or something newer): leave it alone.
           // Otherwise the config the panel holds gets the text first, then the version, so an identical refresh keeps
@@ -2186,6 +2288,8 @@ W.note = {
               }
             }
             close();
+            // Keep the conflicting draft for the next edit, without replacing the computer's text.
+            box.replaceChildren(h('div','note-t',String(o.text ?? '')));
             toast(t('w.note.changed'));
             return;
           }
@@ -2202,7 +2306,7 @@ W.note = {
       document.body.append(wrap);
       ta.focus();
     });
-    return {};
+    return { update() { if (renderedKey !== keyForHost()) paint(); } };
   },
 };
 
@@ -2219,6 +2323,8 @@ W.pagebuttons = {
       const ids = Array.isArray(o.ids) ? o.ids : [];
       let items = pages.map((p, i) => ({ p, i })).filter(({ p }) => !ids.length || ids.includes(p.id));
       if (!items.length) items = pages.map((p, i) => ({ p, i })); // the ticked pages are gone: show them all
+      const prev = o.recent && pages.find(p=>p.id===previousPage && p.id!==pages[curPage]?.id);
+      if (prev) items = [{p:{...prev,title:'↩ '+word('previous')+' · '+prev.title},i:pages.indexOf(prev)}, ...items.filter(x=>x.p!==prev)];
       const key = items.map(({ p, i }) => `${i}:${p.id}:${p.icon || ''}:${p.title}`).join('|');
       if (key !== shown) {
         shown = key;
@@ -2530,8 +2636,24 @@ W.inbox = {
         const key = D.notes.length + ':' + (D.notes[0]?.at || 0) + ':' + Math.floor(Date.now() / 60000);
         if (key === shown && kind === 'tick') return;
         shown = key;
-        list.replaceChildren(...(D.notes.length ? D.notes.map((n) => {
+        const groups = new Map();
+        for (const n of D.notes) {
+          const key = JSON.stringify([n.origin,n.title,n.text,n.page,n.level]);
+          if (!groups.has(key)) groups.set(key,[]);
+          groups.get(key).push(n);
+        }
+        list.replaceChildren(...(D.notes.length ? [...groups.values()].map(group => {
+          const n = group[0];
           const e = h('div', 'ib-i', h('div', 'ib-h', h('b', null, n.title || n.text), h('span', null, ago(n.at))), n.title && n.text ? h('div', 'ib-t', n.text) : null);
+          const mark = h('button','mini-btn');
+          const sync = () => { mark.textContent = [n.origin || 'API',group.length>1?'×'+group.length:'',word(n.read?'read':'unread')].filter(Boolean).join(' · '); };
+          sync();
+          mark.onclick = () => {
+            for (const item of group) item.read = true;
+            store.set('notes',D.notes.filter(x=>!x.transient)); sync();
+            if (n.link) desktop('notification',n.link); else if (n.page) gotoPageRef(n.page);
+          };
+          e.append(mark);
           e.style.setProperty('--lc', LEVEL_COLOR[n.level] || 'var(--dim)');
           return e;
         }) : [h('div', 'empty', t('w.notifyEmpty'))]));

@@ -1,4 +1,5 @@
-import { LOCALE, PREVIEW, api, fmtHM, h, t } from '../main.js';
+import { LOCALE, PREVIEW, api, fmtHM, h, t, toast } from '../main.js';
+import { word } from './desk.js';
 import { W } from '../registry.js';
 import { every } from './helpers.js';
 
@@ -48,7 +49,9 @@ function detail(s, o) {
 
 function row(s, o) {
   return h('div', 'ws-row ws-' + (['up', 'down'].includes(s.state) ? s.state : 'unknown'),
-    h('span', 'ws-dot'), h('span', 'ws-name', s.name), h('span', 'ws-detail', detail(s, o)));
+    h('span', 'ws-dot'), h('span', 'ws-name', s.name),
+    h('span','ws-info',h('span', 'ws-detail', detail(s, o)),s.state==='down' && s.lastUp ?
+      h('small',null,word('lastOk')+' '+new Date(s.lastUp).toLocaleString(LOCALE)):null));
 }
 
 W.websites = {
@@ -62,10 +65,26 @@ W.websites = {
     if (canHide) { box.hidden = true; queueMicrotask(() => { if (!destroyed) reflow(); }); }
     const title = h('div', 'w-title', t('w.websites.title'), h('span', 'w-sub', ''));
     const body = h('div', 'ws-body');
+    const check=h('button','desk-recheck',word('check'));
+    check.hidden=PREVIEW;
+    check.onclick=async()=>{
+      if (check.disabled || PREVIEW) return;
+      check.disabled=true;
+      try {
+        const r=await api('/desk/recheck','POST');
+        if (!r?.ok) toast(word('checkWait'));
+        else {
+          await new Promise(resolve=>setTimeout(resolve,1600));
+          if (!destroyed) { await load(); render(); }
+        }
+      } catch { toast(word('failed'),'err'); }
+      finally { check.disabled=false; }
+    };
+    title.append(check);
     box.append(title, body);
     const load = () => api('/websites', 'GET', 8000).then((r) => { data = r; failed = false; }, () => { failed = true; return false; });
     const render = () => {
-      const shown = data ? shownSites(data.sites, listed) : [];
+      const shown = data ? shownSites(data.sites, listed).slice().sort((a,b)=>(b.state==='down')-(a.state==='down')) : [];
       // the agent unreachable or the section off is never "all up": the widget shows why. Before the first answer it stays
       // as it is (hidden from the start)
       if (canHide && (data || failed)) hide(!failed && !!data?.enabled && allUp(shown));

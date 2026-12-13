@@ -1,5 +1,7 @@
 import { W } from '../registry.js';
-import { D, PREVIEW, agentClock, api, bridge, cfg, gotoPageRef, h, haptic, icon, online, pages, t, toast } from '../main.js';
+import { desktop, pcKey } from './desk.js';
+import { deckState } from './controls.js';
+import { store, D, PREVIEW, agentClock, api, bridge, cfg, gotoPageRef, h, haptic, icon, online, pages, t, toast } from '../main.js';
 
 const label = (key, vars) => t('s.work.' + key, vars);
 const hasCommand = id => cfg.shortcuts?.some(s => s.id === id);
@@ -34,12 +36,36 @@ export function registerWorkCards(sessionDetails) {
   W['orca-sessions'] = { needs: ['push', 'state', 'tick'], create: (box, ctx) => create(box, ctx, false) };
   W['work-alert'] = { needs: ['push', 'state', 'work', 'tick'], create: (box, ctx) => create(box, ctx, true) };
 
-  function create(box, { w, at = w }, alerts) {
+  function create(box, { w, at = w, attention }, alerts) {
     const compact = alerts || at.w < 4 || at.h < 3;
     const root = h('div', 'work-cards' + (compact ? ' compact' : ''));
     const list = h('div', 'work-rows');
     const details = alerts ? sessionDetails() : null;
-    const dismissed = new Set();
+    // Keep acknowledgements on this panel. Store identifiers as digests, not session titles or repo names.
+    const digest = text => Array.from(text).reduce((n,c)=>Math.imul(n^c.charCodeAt(0),16777619),2166136261).toString(36);
+    const scope = () => 'desk-seen:'+pcKey();
+    let savedFor, dismissed, tasks = [], loading = false, nextCheck = 0;
+    function readSeen() {
+      if (savedFor===scope()) return;
+      savedFor=scope();
+      dismissed=new Set(PREVIEW ? [] : store.get(savedFor,[]));
+    }
+    function dismiss(item) {
+      readSeen();
+      dismissed.add(digest(item.key));
+      if (dismissed.size>100) dismissed.delete(dismissed.values().next().value);
+      if (!PREVIEW) store.set(savedFor,[...dismissed]);
+      draw();
+    }
+    async function checkTasks() {
+      if (!alerts || loading || PREVIEW || !online || D.state?.macSession?.locked || Date.now()<nextCheck) return;
+      if (!pages.some(p=>p.widgets?.some(w=>w.type==='task-runner'))) return;
+      loading=true;
+      try { tasks=(await deckState()).actions?.filter(a=>a.kind==='task' && /^(Failed|Timed out)/.test(a.state))||[]; }
+      catch { tasks=[]; }
+      finally { loading=false; nextCheck=Date.now()+5000; }
+      if (!gone) draw();
+    }
     let history = false, query = '', pending = null, timer, signature, gone = false;
     let lastData, cachedRows = [];
     const search = h('input');
@@ -80,6 +106,7 @@ export function registerWorkCards(sessionDetails) {
     }
 
     function sync() {
+      checkTasks();
       if (pending) {
         const result = receipt();
         if (pending.value == null) {
@@ -108,7 +135,10 @@ export function registerWorkCards(sessionDetails) {
         const ref = pr.repo + '#' + pr.number;
         items.push({ kind: 'ci', key: ref + '/' + pr.updated, title: pr.title || ref, sub: ref, pr, when: pr.updated || 0 });
       }
-      return items.filter(item => !dismissed.has(item.key)).sort(byPriority);
+      for (const task of tasks) items.push({kind:'failed',key:'task/'+task.id+'/'+task.startedAt,
+        title:task.name,sub:task.state,when:task.startedAt,task});
+      readSeen();
+      return items.filter(item => !dismissed.has(digest(item.key))).sort(byPriority);
     }
 
     function activate(item) {
@@ -120,9 +150,16 @@ export function registerWorkCards(sessionDetails) {
         return item.kind === 'done' && validId(s.reviewId) && hasCommand('orca-session-open-completed')
           ? request('orca-session-open-completed', s.reviewId) : request('orca-session-select', s.id);
       }
+      if (item.task || (item.pr && D.state?.os==='macos')) {
+        desktop(item.task?'log':'pr',item.task?.id||item.sub).then(ok=>{if(ok&&!gone) dismiss(item);});
+        return;
+      }
       if (item.session) {
         const live = D.work?.sessions?.find(s => s.id === item.session.id && s.tool === item.session.tool);
-        if (live) details.openDetails(live);
+        if (live) {
+          details.openDetails(live);
+          if (item.kind==='done') dismiss(item);
+        }
       } else if (item.pr) {
         if (bridge?.openGitHubPullRequest && !PREVIEW) bridge.openGitHubPullRequest(item.pr.repo, item.pr.number);
         else {
@@ -175,20 +212,20 @@ export function registerWorkCards(sessionDetails) {
         const line = h('div', 'work-entry ' + item.kind, key);
         line.dataset.key = item.key;
         if (alerts && !pending) line.append(button(label('dismiss'), icon('x'), () => {
-          dismissed.add(item.key);
-          if (dismissed.size > 100) dismissed.delete(dismissed.values().next().value);
-          draw();
+          dismiss(item);
           list.querySelector('button')?.focus();
         }));
         return line;
       });
       if (!nodes.length) {
-        const message = h('div', 'work-message', label(empty));
+        const last = empty==='expired' && data?.updatedAt ? ' · '+new Date(data.updatedAt).toLocaleTimeString() : '';
+        const message = h('div', 'work-message', label(empty)+last);
         message.setAttribute('role', 'status');
         if (!alerts && canRefresh && !pending && compact) message.append(button(label('retry'), label('retry'), () => request('orca-sessions-refresh')));
         nodes.push(message);
       }
       list.replaceChildren(...nodes);
+      if (alerts) attention?.(shown.length>0);
       list.scrollTop = scroll;
       if (focused) [...list.children].find(el => el.dataset.key === focused)?.firstChild.focus({ preventScroll: true });
     }

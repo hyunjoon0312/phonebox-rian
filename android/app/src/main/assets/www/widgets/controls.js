@@ -1,4 +1,5 @@
 import { API, PANEL_HEADERS, api, applyState, bridge, buzz, curPage, D, dimmed, eInk, evSeq, fmtTime, h, en, haptic, icon, idle, nightOn, pages, toast, store, scrollBehavior, t, tp, tpv } from '../main.js';
+import { desktop, word } from './desk.js';
 import { W } from '../registry.js';
 
 let cached = null, at = 0, epoch = 0, pending = null, cachedLevels = false, pendingLevels = false;
@@ -332,7 +333,13 @@ function chooser(box, options, which) {
   return data => {
     // the system output is listed on every system, but only a full audio backend can switch the default device
     if ((which === 'input' || which === 'output') && onlyOnWindows(data)) {
-      if (signature !== 'windows-only') { signature = 'windows-only'; empty(list, tp('Switching audio devices is only on Windows for now')); }
+      const current = data.audio?.devices?.find(d=>d.direction===which && d.default);
+      const key = 'fixed:'+current?.name;
+      if (signature !== key) {
+        signature=key;
+        empty(list,tp('Switching audio devices is only on Windows for now'));
+        if (current?.name) list.prepend(h('strong',null,current.name));
+      }
       return;
     }
     if ((which === 'input' || which === 'output') && audioUnavailable(data)) {
@@ -348,6 +355,7 @@ function chooser(box, options, which) {
     const roleIndex = {console:0,media:1,communications:2}[role];
     const chosen = which === 'media' ? selectedPlayer(data, options)?.id : roleIndex != null && ['input','output'].includes(which)
       ? data.audio?.defaults?.[which+':'+roleIndex] : items.find(d => d.default || d.state === 'Active')?.id;
+    if (which==='output') items.sort((a,b)=>(b.id===chosen)-(a.id===chosen));
     // filtered after the default is found, so a hidden default device is not replaced by a shown one
     if (want.length) items = items.filter(d => want.includes(d.id));
     const key = JSON.stringify([items.map(i => [i.id, i.name]), chosen, layout, [...labels], want]); if (key === signature) return; signature = key;
@@ -490,6 +498,7 @@ const groups = {
 function actionsView(box, options, type) {
   const grid = h('div', 'deck-actions'); box.append(grid); let signature = '';
   return data => {
+    grid.classList.toggle('meeting-actions',type==='meeting-controls');
     const permitted = groups[type] || [];
     let items = [...(data.actions || []), ...(data.shortcuts || []).map(s => ({ ...s, id: 'shortcut:' + s.id }))]
       .filter(item => permitted.includes(item.kind));
@@ -499,9 +508,19 @@ function actionsView(box, options, type) {
     if (!items.length) { empty(grid, 'Assign controls in the computer’s Control Deck settings'); return; }
     grid.replaceChildren(...items.map(item => {
       const label = h('span', '', item.name), state = h('small', '', tp(item.state || 'Ready'));
-      const b = button('', async () => { await deckCommand(item.kind === 'profile' ? 'profile' : 'action', { id: item.id, op: item.kind === 'radio' ? 'toggle' : (type === 'app-dock' ? 'focus' : '') }); signature = ''; });
-      b.disabled = item.available === false;
+      const task=type==='task-runner', meeting=type==='meeting-controls';
+      if (task && item.elapsedSec!=null) state.append(' · '+item.elapsedSec+'s');
+      if (meeting) state.textContent=item.targetLabel || word('targetUnknown');
+      let started=false;
+      const b = button('', async () => {
+        await deckCommand(item.kind === 'profile' ? 'profile' : 'action', { id: item.id, op: item.kind === 'radio' ? 'toggle' : (type === 'app-dock' ? 'focus' : '') });
+        started=true;
+        if (meeting) toast(word('sent'));
+        signature = '';
+      },item.name,()=>task&&started);
+      b.disabled = item.available === false || (task && ['Running','Starting'].includes(item.state));
       b.append(label, state);
+      if (task && item.elapsedSec!=null && D.state?.os==='macos') return h('div','deck-task',b,button(word('log'),()=>desktop('log',item.id),item.name+' · '+word('log')));
       if (type === 'dev-servers') return h('div', 'deck-task', b, button(tp('Stop'), () => deckCommand('action', { id: item.id, op: 'stop' }), tp('Stop') + ' ' + item.name));
       if (type === 'soundboard') return h('div', 'deck-task', b, button(tp('Stop'), () => deckCommand('sound-stop', { id: item.id }), tp('Stop') + ' ' + item.name));
       return b;
@@ -930,7 +949,10 @@ export function registerDeckWidget(type, title, mode = type) {
         render = data => { unmute.hidden = !(data.micsToUnmute > 0); };
       }
       else if (mode === 'desktops') box.append(button(tp('← Desktop'), () => deckCommand('desktop', { value: -1 })), button(tp('Desktop →'), () => deckCommand('desktop', { value: 1 })));
-      else if (mode === 'system') box.append(button(tp('Lock'), () => deckCommand('lock')), button(tp('Display off'), () => deckCommand('monitor-off')));
+      else if (mode === 'system') {
+        if (!o.displayOnly) box.append(button(tp('Lock'), () => deckCommand('lock')));
+        box.append(button(tp('Display off'), () => deckCommand('monitor-off')));
+      }
       else if (mode === 'power') {
         const group = h('div', 'deck-power-grid'); box.append(group);
         // each button can be hidden in the widget's options (#1308); saved widgets default sleep/restart/shutdown to shown and hibernate to hidden
@@ -1233,7 +1255,7 @@ W['meeting-timer'] = {needs:['tick'],create(box,{o}){
 }};
 
 W.trackpad = {
-  needs: [],
+  needs: ['state'],
   create(box, { o }) {
     box.classList.add('control-deck');
     const controlEnabled = Boolean(o.control);
@@ -1275,6 +1297,14 @@ W.trackpad = {
             : tp('Drag to move · Tap to click · Hold to drag · Two fingers to scroll')))
     );
 
+    const hint = surface.querySelector('.deck-trackpad-hint');
+    const help = hint.textContent+' · '+word('right');
+    const explain = () => {
+      if (!controlEnabled) return;
+      const next=D.state?.mousePermission===false ? word('access') : help;
+      if (next!==hint.textContent) hint.textContent=next;
+    };
+    explain();
     let scrollBarEl = null;
     if (controlEnabled && scrollBar !== 'none') {
       scrollBarEl = h('div', 'deck-trackpad-bar',
@@ -1818,7 +1848,7 @@ W.trackpad = {
     pad.addEventListener('contextmenu', (e) => { e.preventDefault(); e.stopPropagation(); });
 
     return {
-      update() {},
+      update: explain,
       destroy() {
         destroyed = true;
         moveScheduled = false;

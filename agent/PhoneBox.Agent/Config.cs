@@ -56,6 +56,7 @@ public sealed class AgentConfig
     public WifiAdbConfig WifiAdb { get; set; } = new();
     public UpdateConfig Updates { get; set; } = new();
     public ClaudeConfig Claude { get; set; } = new();
+    public string? GitFolder { get; set; }
     /// <summary>Symbols for the Stocks widget watchlist.</summary>
     public List<string> Stocks { get; set; } = [];
     /// <summary>WorkBuddy sessions and phone approvals (off by default).</summary>
@@ -244,7 +245,10 @@ public sealed class AgentConfig
         shortcuts = Shortcuts.Select(s =>
         {
             var pic = shortcutIcon?.Invoke(s);
-            return new { s.Id, s.Label, s.Icon, s.Color, iconSize = s.IconSize, toggle = s.Toggle || s.Cmd is "builtin:mute" or PhoneDevices.MicCmd, hold = s.LongPress is not null, cycle = s.Cmd == "builtin:cycle" && s.Cycle is { Count: > 0 }, iconRev = pic?.Rev, iconUpload = pic?.Upload == true };
+            var category = Uri.TryCreate(s.Cmd, UriKind.Absolute, out var link) && link.Scheme is "https" or "http" ? "web"
+                : s.Cmd is "open" or "/usr/bin/open" ? (s.Args?.StartsWith("-a") == true ? "apps" : "project")
+                : s.Cmd.EndsWith(".app", StringComparison.OrdinalIgnoreCase) ? "apps" : "keys";
+            return new { s.Id, s.Label, s.Icon, s.Color, category, iconSize = s.IconSize, toggle = s.Toggle || s.Cmd is "builtin:mute" or PhoneDevices.MicCmd, hold = s.LongPress is not null, cycle = s.Cmd == "builtin:cycle" && s.Cycle is { Count: > 0 }, iconRev = pic?.Rev, iconUpload = pic?.Upload == true };
         }),
         // names, what a rule reacts to and its action (the phone keeps a rule's page and, for the "night" action,
         // shows the night screen while the rule is active); what a rule matches on stays here

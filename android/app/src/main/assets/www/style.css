@@ -3376,3 +3376,55 @@ body[data-theme="white"] .work-entry.input { --state-color: #805000; }
 body[data-theme="white"] .work-entry:is(.failed, .ci) { --state-color: #a12d21; }
 body[data-theme="white"] .work-entry.done { --state-color: #05654c; }
 body[data-theme="white"] .work-entry.running { --state-color: #1756a1; }
+
+/* Local work and upcoming events share the panel surface and focus colours. */
+.desk-tile { display:flex; flex-direction:column; padding:clamp(5px,2cqmin,14px); gap:3px; font-size:clamp(12px,5cqw,18px); }
+.desk-head { display:flex; align-items:center; justify-content:space-between; font-size:.94em; gap:6px; }
+.desk-head > strong { color:var(--muted); }
+.desk-head .desk-item { flex:none; min-width:40px; min-height:36px; align-items:center; font-size:1.5em; }
+.desk-body { min-height:0; overflow:auto; flex:1; overscroll-behavior:contain; }
+.desk-item { color:inherit; background:none; border:0; border-radius:8px; display:flex; flex-direction:column; justify-content:center; gap:4px; padding:4px; text-align:start; font:inherit; min-height:44px; overflow-wrap:anywhere; }
+.desk-body .desk-item { width:100%; }
+.desk-body .desk-item + .desk-item { border-top:1px solid var(--line); }
+.desk-body strong { line-height:1.26; font-size:1.12em; font-variant-numeric:tabular-nums; }
+.desk-item:focus-visible, .desk-item:active { outline:2px solid currentColor; outline-offset:-2px; }
+.desk-body small { color:var(--muted); font-size:.9em; }
+@container (max-height: 90px) {
+  .desk-head { display:none; }
+  .desk-item { font-size:12px; padding:2px; min-height:32px; }
+}
+
+/* Keep touch actions separate from labels and let content scroll inside small cards. */
+.desk-tabs { display:flex; gap:4px; padding-bottom:4px; overflow:auto; flex:none; }
+.desk-tabs button,.desk-join,.desk-recheck,.frame-retry { color:var(--text); background:rgba(132,150,170,.17); border-radius:8px; padding:5px 10px; min-height:32px; font:inherit; white-space:nowrap; }
+.desk-tabs [aria-pressed=true] { background:#0b7165; color:white; }
+.w-shortcuts:has(.desk-tabs) { display:flex; flex-direction:column; }
+.w-shortcuts .desk-tabs + .deck-grid,.session-pane { min-height:0; flex:1; }
+.session-pane > div { height:100%; padding:0; }
+.ap-tile.is-pinned { box-shadow:inset 0 0 0 2px var(--ok); }
+.frame-retry { position:absolute; z-index:1; inset:8px 8px auto auto; background:var(--panel,#183147); }
+.ag-row:has(.desk-join) { grid-template-columns:8px 48px minmax(0,1fr) auto; }
+.ag-row .desk-join { grid-column:3/-1; justify-self:start; }
+.w-agenda.small { overflow:auto; }
+.desk-join,.desk-recheck { font-size:12px; }
+.desk-recheck { margin-inline-start:auto; }
+.ws-info { text-align:end; min-width:0; }
+.ws-info small,.q-state { display:block; font-size:12px; color:var(--muted); }
+.w-onair .oa-sub { white-space:normal; overflow-wrap:anywhere; }
+.meeting-actions { display:flex; flex-wrap:wrap; overflow:auto; }
+.meeting-actions .deck-button { flex:1; min-width:68px; }
+.w-clock[data-face=flip] .clock { font-variant-numeric:tabular-nums; font-weight:750; letter-spacing:-.04em; }
+.w-clock[data-face=mono] .clock { font-family:ui-monospace,monospace; }
+.w-stocks .sc-info.old { color:var(--warn,#f9bc55); font-weight:650; }
+body[data-theme=white] .w-stocks .sc-info.old { color:#854909; }
+.compact-target { display:none; }
+@container (max-height:110px) {
+  .w-media .compact-target { display:block; color:var(--muted); font-size:11px; }
+  .w-media :is(.vol,[data-media=prev]) { display:none; }
+}
+@container (max-width:220px) {
+  .w-media [data-media=prev] { display:none; }
+}
+.q-dial[role=button] { cursor:pointer; }
+.q-dial[role=button]:focus-visible { outline:2px solid var(--text); outline-offset:-2px; }
+.desk-head > strong,.desk-body small { color:color-mix(in srgb,var(--text) 76%,transparent); }

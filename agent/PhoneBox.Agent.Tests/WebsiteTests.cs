@@ -210,12 +210,13 @@ public sealed class WebsiteTests : IDisposable
             await Until(() => monitor.Snapshot()[0].State == "up");
             Assert.Equal("off", monitor.Snapshot()[1].State);
             Assert.DoesNotContain("/503", web.Paths);
+            Assert.NotNull(monitor.Snapshot()[0].LastUp);
 
             var phone = JsonSerializer.Serialize(new { enabled = true, sites = monitor.Snapshot() });
             Assert.DoesNotContain("127.0.0.1", phone);
             Assert.DoesNotContain("s3cret", phone);
             var fields = JsonNode.Parse(phone)!["sites"]!.AsArray().SelectMany(x => x!.AsObject().Select(kv => kv.Key)).Distinct().Order();
-            Assert.Equal(["Checked", "Code", "ErrorKind", "Id", "Ms", "Name", "State"], fields);
+            Assert.Equal(["Checked", "Code", "ErrorKind", "Id", "LastUp", "Ms", "Name", "State"], fields);
 
             // an enabled rule that names Down: it is checked too, and the rule sees it down
             Assert.Null(store.Save(Config(clock, """[ { "name": "Down", "when": "website-down", "match": "Down", "then": "notify" } ]""")));

@@ -16,9 +16,13 @@ require builds from this fork. There are no official signed Rian binaries.
 
 Panel settings in this fork
 
-- The widget picker starts with 12 recommendations. Browse Library or Extensions, expand presets, or search across all 165 entries, including older variants. Existing layouts keep their widget IDs and options.
+- Press **⌘K** on Mac or **Ctrl+K** to find a setting. Press Enter to open the first match. In Pages, select a page by its layout thumbnail and choose **Add widget**. The small layout map in the desktop picker is interactive. Save with **⌘S** or **Ctrl+S**.
+- Start a shortcut with an app, website, project or keystroke. Long-press an app on the panel to pin it to unrestricted shortcut grids on that device. Note drafts stay on the panel until you send them.
+- The widget picker starts with 12 recommendations. Browse Library or Extensions, expand presets, or search across all 168 entries, including older variants. Existing layouts keep their widget IDs and options.
 - Add Orca sessions to any page after installing the Mac module. Keep the original Orca page and its HTML widget enabled for session control. Use at least 4 × 3 cells for tabs and search. Smaller tiles show one session.
-- Work alerts shows one item at a time, prioritizing input requests, then failures and failed GitHub checks, then completions. Dismissing a card hides it locally until the widget reloads. It does not acknowledge an Orca completion. Update the panel app as well as the Mac agent to use both new widgets.
+- Work alerts shows one item at a time, prioritizing input requests, then failures and failed GitHub checks, then completions. The panel remembers the last 100 dismissals per computer. Dismissing a card leaves Orca's own unread status unchanged.
+- Update both the agent and the panel for the new widgets. Select a local repository in **Git working tree** to see its branch, change count and divergence since the last fetch. PhoneBox never fetches or pushes. Tap **Connection check** to inspect the link to this computer and Orca.
+- **Market calendar** shows the next scheduled regular [NYSE](https://www.nyse.com/markets/hours-calendars) open or close in Seoul time for 2026–2028. Unscheduled closures are not tracked. For optional US earnings dates, put your [Alpha Vantage](https://www.alphavantage.co/documentation/#earnings-calendar) key alone in `~/Library/Application Support/PhoneBox/alphavantage.key` on Mac and restrict the file to your user. The agent refreshes the calendar on demand after 12 hours. Report dates use the US calendar. The widget does not infer an announcement time.
 - In Display, choose a Mac lock clock (Classic, Flip, Minimal or Analog) and optionally replace session vibrations with a mint completion light or an amber input light. These alerts work while the panel is visible.
 - In Widgets and data → Stock watchlist, search for a company, add results and save. A single symbol shows its intraday chart. The panel checks prices every five seconds while active and respects longer feed intervals. Extended US trades appear when supplied. Quotes can be delayed, cached or unavailable.
 - New web shortcuts can use the website’s icon after saving. An uploaded image takes priority. Select a manual icon to disable the automatic lookup. See [privacy details](PRIVACY.md).
@@ -91,7 +95,7 @@ Windows, Linux and macOS. No root, PhoneBox account or cloud service required.</
 <sub>Example layouts with demo data.</sub></p>
 
 PhoneBox pairs a full-screen **Android app** with a small **desktop agent**. Build your panel in a browser-based
-visual editor: **165 widgets**, **33 templates**, multiple pages and a live preview. Connect several phones with
+visual editor: **168 widgets**, **33 templates**, multiple pages and a live preview. Connect several phones with
 their own layouts, or switch one phone between paired computers.
 
 ## What you can do

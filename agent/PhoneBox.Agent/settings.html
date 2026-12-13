@@ -167,7 +167,7 @@ input[type=search] { background: var(--panel-2); border: 1px solid var(--line); 
 .pal-family > button[aria-expanded]::after { content: '⌄'; margin-inline-start: 5px; }
 .pal-family > button[aria-expanded=true]::after { content: '⌃'; }
 .pal-family > div { grid-column: 1/-1; margin: 2px 0 6px 0; border-inline-start: 2px solid var(--line); padding-inline-start: 12px; }
-#palette .pal small { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+#palette .pal small { display:block; overflow-wrap:anywhere; }
 #palette .pal:focus-visible small { display: block; }
 .pal small { display: block; font-size: 12px; color: var(--muted); line-height: 1.3; }
 [dir="rtl"] :is(.pal, .pal-cat, #palSearch) { text-align: right; }
@@ -664,6 +664,109 @@ body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sa
 .stock-chip span { margin-inline-start: 8px; font-size: 17px; }
 .stock-manual summary { cursor: pointer; color: var(--muted); padding-block: 8px; }
 .stock-search :focus-visible, #stockResults button:focus-visible, .stock-chip:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+
+/* Settings workspace */
+body { background:var(--bg); }
+header#hdr { gap:12px; background:color-mix(in srgb,var(--panel) 92%,transparent); }
+#savedLabel,#activeSetting { font-size:13px; color:var(--muted); }
+#activeSetting { padding-inline-start:15px; border-inline-start:1px solid var(--line); max-width:20vw; overflow:hidden; white-space:nowrap; text-overflow:ellipsis; }
+#hdr.is-dirty #savedLabel { display:none; }
+#hdr.is-dirty #save { box-shadow:0 0 0 3px color-mix(in srgb,var(--accent) 17%,transparent); }
+#nav { background:color-mix(in srgb,var(--panel) 65%,var(--bg)); border-inline-end:1px solid var(--line); padding:14px; }
+#nav .idx-filter { padding-block:0 8px; margin:0; background:var(--panel); }
+#nav .idx-filter input { min-height:40px; background:var(--bg); }
+#nav .idx-filter svg { top:13px; }
+#idxShortcuts { display:grid;grid-template-columns:1fr 1fr;gap:5px;margin-block:4px 12px; }
+#idxShortcuts a { display:flex;align-items:center;justify-content:center;background:var(--panel-2);border-radius:9px;min-height:36px;font-size:12px;text-decoration:none;text-align:center;padding:4px; }
+#nav .idx-title { letter-spacing:normal; text-transform:none; font-size:13px; font-weight:650; color:var(--text); }
+#nav .idx-group { border-top:1px solid var(--line);padding-top:8px;margin-bottom:10px; }
+#nav .idx-group a { min-height:36px; border-radius:9px; }
+main { min-width:0; }
+main section > h2 { font-size:25px; font-weight:700; margin-bottom:6px; }
+main .card { box-shadow:none; border:1px solid var(--line); border-radius:16px; }
+#general .card { padding:clamp(14px,2vw,26px); }
+#general .field > label { font-size:14px; line-height:1.5; }
+#general .hint, #editor .hint { line-height:1.6; max-width:76ch; }
+#pageEditor,#peHead .card { min-width:0; }
+#peHead .card { padding:14px; display:flex; flex-wrap:wrap; align-items:center; column-gap:18px; margin-bottom:8px; }
+#peHead .card > :first-child { flex:1 1 100%; }
+.page-more { margin-top:10px; flex:1; }
+.page-more[open] { flex:1 1 100%; }
+.page-more summary { color:var(--accent); font-size:13px; font-weight:600; cursor:pointer; padding-block:6px; }
+#pageTabs .ptab { gap:6px; min-height:48px; }
+.layout-mini { display:grid; direction:ltr; flex:none; width:42px; height:25px; border-radius:5px; background:var(--panel-2); padding:3px; gap:1px;grid-template-columns:repeat(12,1fr); border:1px solid var(--line); }
+.layout-mini > span { background:var(--muted); border-radius:2px; }
+.on .layout-mini > span,.layout-mini.sample > span { background:var(--accent); }
+.layout-mini.sample { width:34px; height:20px; gap:0; }
+#palette .requirement { color:var(--accent); font-weight:600; margin-top:3px; }
+#palette .pal:focus-visible {outline:2px solid var(--accent);outline-offset:-2px}
+#palette .pal { gap:8px; padding:9px 5px; }
+#palette .pal-copy { min-width:0; flex:1; }
+#palette .pal-cat {font-size:13px;letter-spacing:normal}
+.first-widget { position:absolute; left:50%; top:50%; transform:translate(-50%,-50%); max-width:90%; background:#f7faff; color:#105b54; }
+.quick-type { gap:6px; flex-wrap:wrap; margin:10px 0; }
+#pageEditor .stage-bar { margin-top:12px; }
+#pageEditor .add-here { margin-inline-start:auto; }
+#pageEditor .back-layout { margin-block:0 10px; }
+#stage,.back-layout,.ed-cols > .card { scroll-margin-top:calc(var(--hdr-h,60px) + 10px); }
+@media(min-width:801px){
+ .layout { grid-template-columns:238px minmax(0,1fr);max-width:1680px; padding:0 24px 60px 0;gap:24px; }
+ main { padding-top:18px; }
+ #pageEditor .canvas-wrap { margin-inline:auto; }
+ .ed-cols { grid-template-columns:minmax(0,1fr) minmax(340px,1fr); }
+}
+@media(min-width:1101px){.pages-layout { grid-template-columns:202px minmax(0,1fr);gap:16px; }}
+@media(max-width:1160px){ #activeSetting,#savedLabel {display:none} .ed-cols {grid-template-columns:minmax(0,1fr);} }
+@media(max-width:800px){
+ #nav {border-radius:14px;padding:8px;max-height:clamp(154px,26vh,260px);}
+ #nav .idx-group a,#idxShortcuts a {min-height:44px;}
+ #idxShortcuts {display:none}
+ .layout {gap:14px;padding:10px;}
+ header#hdr {gap:7px;}
+ #peHead .card { padding:10px; }
+ .stage-bar > * {max-width:100%;}
+ #pageEditor .add-here {margin-inline-start:0;}
+}
+#mobileIndex { display:none; }
+#inspector .map { display:grid; grid-template-columns:repeat(12,minmax(0,1fr)); gap:3px; direction:ltr; background:#10151d; padding:8px; border-radius:12px; margin-block:14px; }
+.map .spot { border:0; background:#222b38; border-radius:4px; }
+.map button.spot { background:#255354; color:white; min-width:0; display:flex; align-items:center; justify-content:center; padding:0; }
+.map button.spot:is(:hover,:focus-visible) {background:#097667; outline:2px solid white}
+.map .ico { max-width:80%; max-height:80%; }
+@media(min-width:1161px){
+ .ed-cols { grid-template-columns:minmax(265px,.8fr) minmax(365px,1.2fr); }
+ #inspector:has(.map) { position:sticky;top:calc(var(--hdr-h,61px) + 12px); }
+}
+@media(max-width:800px) {
+ #nav .idx-filter {display:flex;gap:6px; padding:0}
+ #nav .idx-filter input { min-width:0; }
+ #nav .idx-filter svg {inset-inline-start:10px;}
+ @media(max-width:500px){ #mobileIndex {display:block; order:1; flex:none;} }
+ #mobileIndex::after {content:' ▾'}
+ #mobileIndex[aria-expanded=true]::after {content:' ▴'}
+ @media(max-width:500px){ #nav:not(.expanded) #idxList {display:none} }
+ #nav.expanded {max-height:52vh;}
+ #nav.expanded .idx-filter {padding-bottom:8px}
+ @media(max-width:500px){ #nav {max-height:none;} }
+ #pageTabs {position:static; flex-direction:row; align-items:center; overflow:auto; max-height:none; scroll-snap-type:x proximity;}
+ #pageTabs > * {width:auto!important; margin-top:0!important; scroll-snap-align:start;}
+ #pageTabs .ptab { max-width:180px; padding:7px; }
+ #pageTabs .pt-num,#pageTabs .pt-ico {display:none}
+ .pages-layout {grid-template-columns:minmax(0,1fr);gap:10px;}
+ #stage .stage-bar {gap:6px;}
+ #pageEditor .add-here {order:-1; min-height:40px;}
+ #inspector:has(.map) {display:none}
+ .ed-cols:has(#inspector .map) {display:block}
+ .layout {gap:4px;}
+ #hdr #ver {display:none;}
+ #hdr #langSel {max-width:86px!important;}
+ #hdr button.btn {padding:6px 9px;}
+ #hdr #openPhoneSplit {margin-inline-end:auto;}
+ #hdr {padding:8px 10px;}
+ .layout main {padding-top:4px;}
+ #pages h2 {margin-bottom:5px;}
+}
+@media(max-width:500px){#palette .layout-mini.sample{display:none}}
 </style>
 </head>
 <body>
@@ -672,8 +775,10 @@ body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sa
   <h1>PhoneBox</h1><span class="ver" id="ver"></span>
   <span class="pill" id="phone"><i></i><span data-i18n="s.phoneStatus">Phone…</span></span>
   <button class="btn sm upd-top" id="updTop" hidden></button>
+  <span id="activeSetting"></span>
   <div class="spacer"></div>
   <select id="langSel" data-i18n-title="lang.label" title="Language" aria-label="Language" style="padding:5px 8px;border-radius:8px;border:1px solid var(--line);background:var(--panel-2);color:var(--text);font-size:12.5px;max-width:160px"></select>
+  <span id="savedLabel" data-i18n="desk.saved" hidden></span>
   <span class="dirty" role="status" data-i18n-title="s.unsavedChanges" title="Unsaved changes"><i class="dirty-dot"></i><span data-i18n="s.unsavedChanges">Unsaved changes</span></span>
   <button class="btn primary" id="restartBtn" hidden title="Wi-Fi settings change after a restart" data-i18n="s.restartApply" data-i18n-title="s.restartApplyTitle">Restart to apply</button>
   <span class="split" id="openPhoneSplit">
@@ -688,9 +793,11 @@ body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sa
 <div class="layout">
   <nav id="nav" aria-label="Settings" data-i18n-aria="s.idx.nav">
     <div class="idx-filter">
+      <button id="mobileIndex" class="btn" type="button" aria-controls="idxList" aria-expanded="false" data-i18n="s.idx.nav">Settings</button>
       <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
       <input type="search" id="idxFilter" data-i18n-placeholder="s.idx.filter" data-i18n-title="s.idx.filter" placeholder="Filter settings" title="Filter settings">
     </div>
+    <div id="idxShortcuts"></div>
     <div id="idxList"></div>
     <p id="idxEmpty" hidden><span data-i18n="s.idx.empty">No setting matches</span><button class="btn sm" id="idxClear" data-i18n="s.idx.clear">Clear</button></p>
   </nav>
@@ -723,7 +830,7 @@ body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sa
             <div class="canvas-wrap"><div class="phone"><div class="canvas" id="canvas"></div><div class="preview" id="previewBox" hidden></div></div></div>
             <div class="upright-off" id="uprightOff" hidden></div>
           </div>
-          <div id="lhmHelp" hidden>
+          <details id="lhmHelp" hidden><summary><span>LibreHardwareMonitor</span> · <span>NVIDIA</span></summary>
             <p class="hint">
               <a href="https://github.com/LibreHardwareMonitor/LibreHardwareMonitor/releases" target="_blank" rel="noopener">LibreHardwareMonitor</a>
               <strong id="lhmStatus" role="status"></strong>
@@ -735,7 +842,7 @@ body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sa
             </div>
             <div class="row" style="margin:12px 0 4px"><label class="switch"><input type="checkbox" data-bind="nvidiaSmi" aria-labelledby="nvidiaSmiLabel"><span></span></label> <span id="nvidiaSmiLabel" data-i18n="s.gpu.nvidiaSmi">Read NVIDIA cards with nvidia-smi</span></div>
             <p class="hint" data-i18n="s.gpu.nvidiaSmiHint">Turn this off if your screens go black for a moment while PhoneBox runs. nvidia-smi is then never started, and LibreHardwareMonitor (or Windows) supplies the GPU readings.</p>
-          </div>
+          </details>
           <div id="peRest"></div>
         </div>
       </div>
@@ -819,6 +926,12 @@ body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sa
         </div>
       </div>
 
+      <div class="card" data-area="data" id="repositoryCard" data-keywords="git project repository 저장소 프로젝트">
+        <h3 data-i18n="desk.repo"></h3>
+        <div class="field"><label for="repoRoot" data-i18n="desk.path"></label>
+          <input id="repoRoot" data-bind="gitFolder" type="text" dir="ltr" spellcheck="false" autocomplete="off">
+        </div>
+      </div>
       <div class="card" data-area="data">
         <h3 data-i18n="s.stocks.title">Stock watchlist</h3>
         <div class="field">
@@ -2030,8 +2143,12 @@ function setPath(o, p, v) {
 let phoneActionPending = false;
 function changed() {
   const page = cfg.pages?.[selPage];
-  if (page) fitLandscapeFallbacks(page);
+  if (page) {
+    fitLandscapeFallbacks(page);
+    $('pageTabs')?.querySelector('.ptab.on .layout-mini')?.replaceWith(miniature(page));
+  }
   const dirty = JSON.stringify(cfg) !== saved;
+  $('savedLabel').hidden = dirty;
   $('save').disabled = !dirty;
   $('revert').disabled = phoneActionPending || (!dirty && !picsBefore.size);
   $('hdr').classList.toggle('is-dirty', dirty);
@@ -2263,7 +2380,8 @@ function widgetSummary(w) {
     case 'label': return o.text || '';
     case 'countdown': return o.label || '';
     case 'button': return cfg.shortcuts.find((s) => s.id === o.id)?.label || 'pick a shortcut';
-    case 'shortcuts': return (o.ids?.length ? tcv('{n} keys', { n: o.ids.length }) : tc('all keys')) + ' · ' + tcv('{n} columns', { n: o.columns || 4 });
+    case 'shortcuts': if (document.documentElement.lang==='ko') return (o.ids?.length?o.ids.length+'개':'전체')+' · '+(o.columns||4)+'열';
+      return (o.ids?.length ? tcv('{n} keys', { n: o.ids.length }) : tc('all keys')) + ' · ' + tcv('{n} columns', { n: o.columns || 4 });
     case 'worldclock': return (o.zones || d.options[0]?.default || []).map((z) => z.split('=')[0]).join(' · ');
     case 'quotas': case 'codexbar': return (Array.isArray(o.providers) ? o.providers : sharedProviders()).join(' + ');
     case 'quotaring': return `${choice('provider')} · ${choice('limit').split(' (')[0]}`;
@@ -2377,6 +2495,12 @@ function fitPages(pages) {
   return list;
 }
 
+function miniature(p, preview) {
+  const rows = Math.max(6,...(p.widgets || []).map(x=>x.y+x.h));
+  return h('span',{class:'layout-mini'+(preview?' sample':''),'aria-hidden':'true',
+    style:{gridTemplateRows:'repeat('+rows+',1fr)'}},...(p.widgets||[]).map(x=>
+      h('span',{style:{gridColumn:(x.x+1)+' / span '+x.w,gridRow:(x.y+1)+' / span '+x.h}})));
+}
 function renderPages() {
   if (selPage >= cfg.pages.length) selPage = Math.max(0, cfg.pages.length - 1);
   const list = $('pageTabs');
@@ -2388,6 +2512,7 @@ function renderPages() {
       } },
       h('span', { class: 'pt-num' }, String(i + 1)), h('span', { class: 'pt-ico' }, rich(p.icon || '◻')), h('span', { class: 'pt-name' }, p.title || '(untitled)'),
       h('span', { class: 'pt-n' }, String((p.widgets || []).length)));
+    row.prepend(miniature(p));
     dragSort(row, cfg.pages, (from, to) => { selPage = to; renderPages(); changed(); });
     return row;
   }), h('button', { class: 'btn', style: { width: '100%', marginTop: '8px' }, onclick: () => openTemplates(null) }, t('s.js.newPage')),
@@ -2513,19 +2638,35 @@ function renderPageEditor() {
             h('option', { value: 'image', selected: pb.source === 'image' }, t('s.js.photoBgImage'))),
           h('span', { class: 'spacer' }), h('label', {}, t('s.js.photoBgBlur')), pbBlurRange, pbBlurOutput),
         ...(pb.source === 'image' ? [pagePictureRow(p)] : [])] : [])));
+  const pageTools = $('peHead').firstElementChild;
+  const more = h('details', {class:'page-more'}, h('summary',{},t('desk.manage')));
+  more.append(pageTools.children[1]);
+  pageTools.append(more);
+  const jump = h('button',{type:'button',class:'btn primary',onclick:()=>{
+    $('palSearch').focus({preventScroll:true});
+    const top = matchMedia('(min-width:1161px)').matches ? $('peRest').querySelector('.back-layout') : $('paletteModes').parentElement;
+    top.scrollIntoView({block:'start'});
+  }}, '+ '+t('desk.add'));
+  $('stage').querySelector('.stage-bar .add-here')?.remove();
+  jump.classList.add('add-here');
+  $('stage').querySelector('.stage-bar').append(jump);
   $('peHead').append(appearanceEditor(p, () => [cfg.display?.appearance], t('s.js.pageAppearance')));
+  const widgetSearch = document.documentElement.lang === 'ko'
+    ? '위젯 ' + catalog.widgets.length + '개 검색' : t('s.js.searchWidgets', { n: catalog.widgets.length });
   $('peRest').replaceChildren(
     h('p', { class: 'hint layout-hint', style: { margin: '6px 0 14px' } }, t('s.js.layoutHint')),
     h('div', { class: 'ed-cols' },
       h('div', { class: 'card', id: 'inspector' }),
       h('div', { class: 'card' }, h('div', { class: 'row', style: { justifyContent: 'space-between', marginBottom: '8px' } }, h('h3', { style: { margin: 0 } }, t('s.js.addWidget')),
-        h('input', { type: 'search', id: 'palSearch', 'aria-label': t('s.js.searchWidgets', { n: catalog.widgets.length }), placeholder: t('s.js.searchWidgets', { n: catalog.widgets.length }), value: palQuery, style: { width: '210px' },
+        h('input', { type: 'search', id: 'palSearch', 'aria-label': widgetSearch, placeholder: widgetSearch, value: palQuery, style: { width: '210px' },
           oninput: (e) => { palQuery = e.target.value; renderPalette(); } })),
         h('div', { class: 'seg', id: 'paletteModes', role: 'group', 'aria-label': t('s.js.addWidget') },
           ...['recommended', 'library', 'extensions'].map(mode => h('button', { type: 'button', 'data-mode': mode,
             onclick: () => { palMode = mode; palQuery = $('palSearch').value = ''; renderPalette(); }
           }, t('s.palette.' + mode)))),
         h('div', { class: 'palette', id: 'palette' }))))
+  $('inspector').parentElement.before(h('button',{type:'button',class:'btn sm back-layout',
+    onclick:()=>{ $('stage').scrollIntoView({block:'start'}); jump.focus({preventScroll:true}); }},'↑ '+t('desk.layout')));
   renderCanvas();
   renderPalette();
   renderInspector();
@@ -2689,6 +2830,8 @@ function renderCanvas(plan = null) {
   canvas.dataset.upright = auto ? uprightKey() : '';
   canvas.replaceChildren();
   for (let i = 0; i < cols * rows; i++) canvas.appendChild(h('div', { class: 'cell' }));
+  if (!p.widgets.length) canvas.append(h('button',{type:'button',class:'btn first-widget',
+    onclick:()=>$('stage').querySelector('.add-here').click()},'+ '+t('desk.emptyPage')));
   let hidden = 0;
   const left = [];
   canvas.classList.toggle('auto', upright && !own);
@@ -2922,7 +3065,7 @@ const extensions = new Set([
   'pc-listen', 'window-layouts', 'presentation', 'display-profiles', 'dev-servers', 'services',
   'soundboard', 'radio', 'audio-routing', 'external-mixer', 'midi-pad', 'osc-pad',
   'obs-mixer', 'media-queue', 'spotify-library', 'plex-queue', 'prayer-times', 'hermes-office',
-  'orca-sessions',
+  'orca-sessions', 'html', 'git-tree', 'market-calendar',
 ]);
 const searchOnly = new Set(['guba', 'progress', 'github-stars', 'pet', 'quote']);
 let palQuery = '', palMode = 'recommended';
@@ -2941,6 +3084,17 @@ function renderPalette() {
     ['work', [hasOrca ? 'orca-sessions' : 'sessions', 'quotas', 'stocks', 'agenda']],
     ['glance', ['clock', 'stat', 'forecast', 'media']],
   ];
+  const prerequisite = d => {
+    if (d.type === 'phoneapps') return t('desk.android');
+    if (d.type === 'orca-sessions' && !hasOrca) return t('desk.requires')+' · Orca';
+    if (d.type === 'git-tree' && !cfg.gitFolder) return t('desk.requires')+' · Git';
+    if (d.type === 'html') return t('desk.advanced');
+    if (d.type === 'market-calendar') return 'NYSE · Alpha Vantage';
+    if (osName !== 'windows' && ['power-plans','audio-routing','mics-camera-off','services'].includes(d.type)) return t('desk.windows');
+    const service = ({'discord-chat':'discord','steam-library':'steam','ha':'homeAssistant','ha-voice':'homeAssistant','hadash':'homeAssistant','obs-mixer':'obs','spotify-library':'spotify','plex-queue':'plex'})[d.type] || d.type;
+    if (cfg[service]?.enabled === false) return t('desk.requires')+' · '+service;
+    return '';
+  };
   const row = (d) => h('button', {
     class: 'pal', type: 'button', 'data-widget': d.type, title: d.desc, draggable: 'true',
     ondragstart: (e) => {
@@ -2950,7 +3104,9 @@ function renderPalette() {
     },
     onclick: () => addWidget(d)
   }, h('span', { class: 'pal-ico' }, rich(d.icon)),
-    h('span', { class: 'pal-copy' }, h('b', {}, d.name, h('em', { dir: 'ltr' }, d.w + '×' + d.h)), h('small', {}, d.desc)));
+    h('span', { class: 'pal-copy' }, h('b', {}, d.name, h('em', { dir: 'ltr' }, d.w + '×' + d.h)), h('small', {}, d.desc),
+    ...(prerequisite(d)?[h('small',{class:'requirement'},prerequisite(d))]:[])),
+    miniature({widgets:[{x:0,y:0,w:d.w,h:d.h}]},true));
   function entry(d) {
     const presets = !q && widgetFamilies[d.type]?.map(id => byId.get(id)).filter(Boolean);
     if (!presets?.length) return row(d);
@@ -3002,7 +3158,20 @@ function renderInspector() {
   const box = $('inspector'), p = curPage();
   if (!box) return;
   const w = p?.widgets[selWidget];
-  if (!w) { box.replaceChildren(h('h3', {}, t('s.js.widget')), h('p', { class: 'hint', style: { margin: 0 } }, t('s.js.clickWidget'))); return; }
+  if (!w && p) {
+    const rows=Math.max(6,...p.widgets.map(w=>w.y+w.h));
+    const map=h('div',{class:'map',style:{aspectRatio:'12 / '+rows,gridTemplateRows:'repeat('+rows+', minmax(0,1fr))'}});
+    for(let i=0;i<rows*12;i++) map.append(h('span',{class:'spot','aria-hidden':'true',style:{gridColumn:i%12+1,gridRow:Math.floor(i/12)+1}}));
+    p.widgets.forEach((item,i)=>{
+      const name=widgetDef(item.type).name;
+      map.append(h('button',{type:'button',class:'spot',title:name,'aria-label':name,
+        style:{gridColumn:(item.x+1)+' / span '+item.w,gridRow:(item.y+1)+' / span '+item.h},
+        onclick:()=>{selWidget=i;renderCanvas();renderInspector();box.querySelector('input,select,button')?.focus();}},rich(widgetDef(item.type).icon)));
+    });
+    box.replaceChildren(h('h3',{},p.title||t('s.js.widget')),map,h('p',{class:'hint',style:{margin:0}},t('s.js.clickWidget')));
+    return;
+  }
+  if (!w) return;
   const d = widgetDef(w.type);
   // Upright on the automatic layout, the fields show (and edit) the places the page's own layout would start from;
   // the page gets its own layout only when an edit is accepted.
@@ -4052,6 +4221,15 @@ async function importPages() {
     if (!keep) for (const w of risky) { w.options = { ...w.options }; delete w.options.command; delete w.options.commandUnix; if (w.type === 'html') w.options.html = ''; }
   }
   const replace = cfg.pages.length && confirm(tcv('Import {n} page(s).\n\nOK = replace all {total} current pages\nCancel = add them after the current pages', { n: clean.length, total: cfg.pages.length }));
+  // Keep page references, automation targets and widget identities when restoring a whole layout.
+  // Appending still requires fresh IDs to avoid colliding with the current pages.
+  if (replace || !cfg.pages.length) {
+    clean.forEach((p,i)=>{
+      p.id=typeof pages[i].id==='string' ? pages[i].id : '';
+      const kept=pages[i].widgets.filter(w=>known.has(w.type));
+      p.widgets.forEach((w,j)=>{w.id=typeof kept[j]?.id==='string'?kept[j].id:'';});
+    });
+  }
   if (replace) cfg.pages = clean; else cfg.pages.push(...clean);
   selPage = replace ? 0 : cfg.pages.length - clean.length;
   selWidget = -1;
@@ -5961,14 +6139,23 @@ const EXTRA_ICONS = [
 function shortcutPicker(input, choose) {
   const area = h('div', { class: 'emojis shortcut-palette' });
   const groups = [['s.k.groupQuick', QUICK_ICONS], ...EXTRA_ICONS.map(([key, icons]) => [key, icons.split(' ')])];
-  const show = index => area.replaceChildren(...groups[index][1].map(em =>
+  const search = h('input',{type:'search',placeholder:t('desk.find'),'aria-label':t('desk.find'),style:{minWidth:0,flex:'1'}});
+  const names = {'🔗':'link url 링크 웹','📂':'folder project 폴더 프로젝트','📁':'folder 폴더','🖥️':'mac computer 맥 컴퓨터','🔒':'lock 잠금','📈':'stock chart 주식 차트','📅':'calendar 일정 달력','🌐':'web browser 웹 인터넷','🎵':'music 음악','📧':'mail 메일','🔍':'search 검색','💻':'code 개발 맥북','▶️':'play 재생','📷':'camera 카메라'};
+  const show = index => {
+    const q = search.value.trim().toLowerCase();
+    const icons = q ? [...new Set(groups.flatMap(([key,items])=>items.filter(em =>
+      (em+' '+t(key)+' '+(names[em]||'')).toLowerCase().includes(q))))] : groups[index][1];
+    area.replaceChildren(...icons.map(em =>
     h('button', { type: 'button', 'data-emoji': em, title: em, 'aria-label': em, 'aria-pressed': String(input.value === em),
       onclick() { input.value = em; choose(em); } }, rich(em))));
+    if (!icons.length) area.append(t('s.js.noWidgetMatch'));
+  };
+  search.oninput = () => show(+select.value);
   const select = h('select', { 'aria-label': t('s.k.iconGroup'), onchange: e => show(+e.target.value) },
     ...groups.map(([key], i) => h('option', { value: String(i) }, t(key))));
   show(0);
   return h('div', { class: 'field' }, h('label', {}, t('s.z.iconEmoji')),
-    h('div', { class: 'row' }, input, select), area);
+    h('div', { class: 'row' }, input, select, search), area);
 }
 
 function addShortcut() {
@@ -5987,7 +6174,7 @@ function renderEditor() {
 
   const upd = (key, val, rerender = true) => { s[key] = val; if (rerender) renderDeckKeysOnly(); changed(); };
   const text = (key, label, ph = '', hint = '') => h('div', { class: 'field' }, h('label', {}, label),
-    h('input', { type: 'text', class: key === 'label' ? '' : 'technical-input', value: s[key] ?? '', placeholder: ph, oninput: (e) => upd(key, e.target.value) }),
+    h('input', { type: 'text', 'data-focus':key, class: key === 'label' ? '' : 'technical-input', value: s[key] ?? '', placeholder: ph, oninput: (e) => upd(key, e.target.value) }),
     hint ? h('span', { class: 'hint' }, hint) : null);
 
   const siteCheck = h('input', { type: 'checkbox', checked: s.siteIcon === true, onchange: e => {
@@ -6016,7 +6203,7 @@ function renderEditor() {
     onclick: () => { colorIn.value = c; upd('color', c); markSwatch(); } })));
   const markSwatch = () => sw.querySelectorAll('button').forEach((b) => b.classList.toggle('on', b.dataset.c === s.color));
   markSwatch();
-  const cmdIn = h('input', { type: 'text', class: 'technical-input', value: s.cmd || '', placeholder: t('s.k.cmdPlaceholder'), oninput: e => { upd('cmd', e.target.value, false); refreshSite(); } });
+  const cmdIn = h('input', { type: 'text', 'data-focus':'cmd', class: 'technical-input', value: s.cmd || '', placeholder: osName==='macos'?'open · https://… · builtin:lock':t('s.k.cmdPlaceholder'), oninput: e => { upd('cmd', e.target.value, false); refreshSite(); } });
   const preset = h('select', { onchange: (e) => { if (e.target.value) { cmdIn.value = e.target.value; upd('cmd', e.target.value, false); refreshSite(); cmdIn.focus(); } e.target.value = ''; } },
     ...presets().map(([v, l]) => h('option', { value: v }, tl(l))));
 
@@ -6124,8 +6311,24 @@ const kindOf = (s) => (s.cmd === 'builtin:keys' ? 'keys' : s.cmd === 'builtin:te
 function actionFields(s, upd, text, cmdIn, preset, siteField) {
   const kind = kindOf(s);
   const area = (value, ph, rows, oninput) => h('textarea', { rows, class: kind === 'macro' ? 'technical-input' : '', placeholder: ph, spellcheck: 'false', oninput }, value);
-  const fields = [h('div', { class: 'field' }, h('label', {}, t('s.k.whatItDoes')),
-    h('select', { onchange: (e) => {
+  const ed = $('editor');
+  if (osName==='macos' && !s.cmd && !s.id) {
+    const quick = h('div',{class:'row quick-type'});
+    for (const [name,cmd,args,emoji] of [['apps','open','-a ""','🖥️'],['web','https://','','🌐'],
+      ['project','open','""','📂'],['keys','builtin:keys','','⌨️']]) {
+      quick.append(h('button',{type:'button',class:'btn sm',onclick:()=>{
+        Object.assign(s,{cmd,args,icon:emoji});
+        changed(); renderDeckKeysOnly(); renderEditor();
+        const input = ed.querySelector('[data-focus="'+(name==='web'?'cmd':'args')+'"]');
+        input?.focus();
+        const i=name==='apps'?4:name==='project'?1:cmd==='https://'?8:0;
+        input?.setSelectionRange(i,i);
+      }},t('desk.'+name)));
+    }
+    ed.append(quick);
+  }
+  const fields = [h('div', { class: 'field' }, h('label', {for:'shortcutAction'}, t('s.k.whatItDoes')),
+    h('select', { id:'shortcutAction', onchange: (e) => {
       const k = e.target.value;
       s.cmd = k === 'run' ? '' : 'builtin:' + k;
       if (k !== 'macro') delete s.steps;
@@ -6151,7 +6354,7 @@ function actionFields(s, upd, text, cmdIn, preset, siteField) {
     const choices = cfg.shortcuts.filter((o) => o !== s && o.id);
     const rows = (s.cycle ??= []).map((id, i) => h('div', { class: 'row', style: { alignItems: 'center', gap: '8px', marginBottom: '6px' } },
       h('span', { class: 'hint' }, (i + 1) + '.'),
-      h('select', { onchange: (e) => { s.cycle[i] = e.target.value; changed(); } },
+      h('select', { class:'cycle-target', onchange: (e) => { s.cycle[i] = e.target.value; changed(); } },
         ...choices.map((o) => h('option', { value: o.id, selected: o.id === id }, o.label || o.id))),
       h('button', { class: 'btn sm', type: 'button', 'aria-label': t('s.k.remove'), onclick: () => { s.cycle.splice(i, 1); changed(); renderEditor(); } }, '×')));
     fields.push(h('div', { class: 'field' }, h('label', {}, t('s.k.cycleKeys')), ...rows,
@@ -6955,6 +7158,7 @@ async function loadInfo() {
     pill.querySelector('span').textContent = i.connected ? t('s.conn.connected') + (i.via ? ' · ' + i.via : '') : t('s.conn.notConnected');
     const osBefore = osName;
     osName = i.os || 'windows';
+    if (cfg?.pages && osName!==osBefore && $('palette') && catalog?.widgets) renderPalette();
     if (osName !== osBefore && $('controlSettings')?.childElementCount) renderControlSettings(); // the listening switch is per system
     $('lhmHelp').hidden = osName !== 'windows';
     $('mediaArtworkCard').hidden = osName !== 'linux';
@@ -7129,7 +7333,9 @@ function save() {
   return saving;
 }
 async function doSave() {
-  if (!$('lhmHelp').hidden && !$('lhmPort').reportValidity()) return false;
+  if (!$('lhmHelp').hidden && !$('lhmPort').checkValidity()) {
+    $('lhmHelp').open=true; $('lhmPort').reportValidity(); return false;
+  }
   if (!$('mediaArtworkCard').hidden && !$('mediaArtworkOrigin').checkValidity()) {
     // the field may be in a setting that is not open (another one is): it is opened, so its message can be seen
     const art = $('mediaArtworkCard');
@@ -8148,6 +8354,9 @@ function buildIndex({ keepView = false } = {}) {
   const focusedId = focusedIndex?.id;
   const navTop = nav ? nav.scrollTop : 0;
   for (const card of generalCards()) card.dataset.slug = slugOf(card);
+  const shortcuts = $('idxShortcuts');
+  shortcuts.replaceChildren(...['data','device','ai','system'].map(id =>
+    h('a', {href:'#s/'+id},areaTitle(id))));
   host.textContent = '';
   for (const area of AREAS) {
     const { group, items } = indexGroup(area.id, t(area.key));
@@ -8157,7 +8366,9 @@ function buildIndex({ keepView = false } = {}) {
       for (const card of generalCards().filter((c) => c.dataset.area === area.id)) {
         const row = indexRow('#s/' + area.id + '/' + card.dataset.slug, card.dataset.slug, cardTitle(card));
         // names a card's heading leaves out (the tools a shared card covers) still find it
-        if (card.dataset.keywords) row.dataset.keywords = card.dataset.keywords.toLowerCase();
+        row.dataset.keywords = [card.dataset.keywords,card.dataset.slug].join(' ').toLowerCase();
+        row.dataset.fields = [
+          ...[...card.querySelectorAll('label[data-i18n],label > [data-i18n]')].map(x => x.textContent.trim())].join(' ').toLowerCase();
         items.append(row);
       }
     }
@@ -8200,6 +8411,7 @@ function markIndex({ reveal = true } = {}) {
     a.classList.toggle('on', current);
     if (current) { a.setAttribute('aria-current', 'page'); row = a; } else a.removeAttribute('aria-current');
   });
+  $('activeSetting').textContent = row?.querySelector('.nm')?.textContent || row?.textContent || '';
   if (row && reveal) {
     const group = row.closest('[data-area]');
     const query = $('idxFilter')?.value || '';
@@ -8227,6 +8439,7 @@ function revealIndexRow(row) {
 function filterIndex(query) {
   const needle = (query || '').trim().toLowerCase();
   let shown = 0;
+  const direct = needle && [...document.querySelectorAll("#idxList a:not(.idx-off)")].some(a => a.textContent.toLowerCase().includes(needle) || a.dataset.keywords?.includes(needle));
   document.querySelectorAll('#idxList .idx-group, #idxList .idx-rest').forEach((group) => {
     let visible = 0;
     const toggle = group.firstElementChild;
@@ -8235,7 +8448,7 @@ function filterIndex(query) {
     group.querySelectorAll('a').forEach((a) => {
       // a row the page keeps off this system matches nothing, whatever it says
       const hit = !a.classList.contains('idx-off') && (matchesGroup || (a.textContent || '').toLowerCase().includes(needle)
-        || (a.dataset.keywords || '').includes(needle));
+        || (a.dataset.keywords || '').includes(needle) || (!direct && a.dataset.fields?.includes(needle)));
       a.hidden = !hit;
       if (hit) visible++;
     });
@@ -8254,6 +8467,28 @@ function filterIndex(query) {
 function bindIndex() {
   const input = $('idxFilter');
   if (input) {
+    document.addEventListener('keydown', e => {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
+        e.preventDefault(); input.focus(); input.select();
+      }
+    });
+    const menu = $('mobileIndex');
+    function expand(on) {
+      menu.setAttribute('aria-expanded',String(on));
+      $('nav').classList.toggle('expanded',on);
+      if (!on) $('nav').scrollTop=0;
+    }
+    menu.onclick=()=>expand(menu.getAttribute('aria-expanded')!=='true');
+    input.addEventListener('focus',()=>expand(true));
+    input.addEventListener('input',()=>expand(true));
+    $('idxList').addEventListener('click',e=>{if(e.target.closest('a')) expand(false);});
+    input.setAttribute('aria-keyshortcuts','Meta+k Control+k');
+    input.addEventListener('keydown', e => {
+      if (e.key === 'Enter' && !e.isComposing && input.value.trim()) {
+        const first = [...$('idxList').querySelectorAll('a')].find(a => a.getClientRects().length);
+        if (first) { e.preventDefault(); input.value = ''; filterIndex(''); first.click(); }
+      }
+    });
     input.addEventListener('input', () => filterIndex(input.value));
     input.addEventListener('keydown', (e) => { if (e.key === 'Escape') { input.value = ''; filterIndex(''); } });
   }

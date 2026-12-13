@@ -28,8 +28,8 @@ test('recommended widgets, original presets and searchable archive preserve cata
     for (const toggle of await list.locator('[aria-expanded]').all()) await toggle.click();
     ids.push(...await list.locator('.pal').evaluateAll(rows=>rows.map(r=>r.dataset.widget)));
   }
-  expect(new Set(ids).size).toBe(160);
-  expect(ids.length).toBe(160);
+  expect(new Set(ids).size).toBe(163);
+  expect(ids.length).toBe(163);
   await page.locator('[data-mode="recommended"]').first().click();
   const group=list.locator('.pal-family').filter({has:page.locator('[data-widget="quotas"]')});
   await group.locator('[aria-expanded]').click();

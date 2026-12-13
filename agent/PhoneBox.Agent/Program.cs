@@ -816,6 +816,9 @@ object State(IServiceProvider sp, long? ev, bool includeAndroid = true, string? 
         update = upd.Status(includeAndroid) is { } u && (u.AppUpdate || u.AgentUpdate) ? new { latest = u.Latest, app = u.AppUpdate, agent = u.AgentUpdate, wifiApk = includeAndroid && upd.WifiApk } : null,
         ts = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(),
         host = Environment.MachineName,
+#if !WINDOWS
+        mousePermission = MacMouse.Permission(),
+#endif
         os = AppPaths.Os, // the Trackpad's gesture vibration is only for the computers that act on a gesture (macOS)
         cfgVersion = sp.GetRequiredService<ConfigStore>().CachedVersion.ToString(), // from the stat cache: no stat per frame (#1620)
         pushVersion = push.Version,
@@ -840,6 +843,7 @@ object State(IServiceProvider sp, long? ev, bool includeAndroid = true, string? 
 }
 
 // Upcoming calendar events (Agenda widget); the feed URLs stay here.
+DeskTools.Map(app, Port);
 app.MapGet("/api/calendar", (CalendarMonitor cal) => Results.Json(cal.Snapshot()));
 
 // Headlines for the Feeds widget; the feed and article addresses stay here, the phone opens an article by its id.

@@ -60,7 +60,12 @@ public sealed class DeckProfile
     public Dictionary<string, string> Defaults { get; set; } = [];
 }
 public sealed record DeckLevel(string Kind, string Id, int Volume, bool Muted);
-public sealed record DeckItem(string Id, string Name, string Kind, string? State = null, bool Available = true, string? Rev = null);
+public sealed record DeckItem(string Id, string Name, string Kind, string? State = null, bool Available = true, string? Rev = null)
+{
+    public string? TargetLabel { get; init; }
+    public long? StartedAt { get; init; }
+    public long? ElapsedSec { get; init; }
+}
 public sealed record DeckDevice(string Id, string Name, string Direction, bool Default, int Volume, bool Muted,
     double Peak, int Channels, bool CanControl = true, IReadOnlyList<int>? ChannelVolumes = null);
 public sealed record DeckSession(string Id, string Name, int Pid, string DeviceId, int Volume, bool Muted, double Peak,

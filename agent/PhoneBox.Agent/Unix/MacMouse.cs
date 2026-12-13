@@ -8,6 +8,12 @@ namespace PhoneBox.Agent;
 /// </summary>
 internal static class MacMouse
 {
+    internal static bool? Permission()
+    {
+        if (!OperatingSystem.IsMacOS()) return null;
+        try { return AXIsProcessTrusted() != 0; }
+        catch { return null; }
+    }
     private const string CoreGraphics = "/System/Library/Frameworks/CoreGraphics.framework/CoreGraphics";
     private const string CoreFoundation = "/System/Library/Frameworks/CoreFoundation.framework/CoreFoundation";
     private const string ApplicationServices = "/System/Library/Frameworks/ApplicationServices.framework/ApplicationServices";

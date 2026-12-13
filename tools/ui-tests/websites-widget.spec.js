@@ -19,15 +19,15 @@ async function open(page, cfg) {
   await page.reload();
 }
 
-test('every site gets a row with its state; a site that is down shows its code and why, and the title counts it', async ({ page }) => {
+test('the down site comes first and every site gets a row with its state; a site that is down shows its code and why, and the title counts it', async ({ page }) => {
   await open(page, config(widget()));
   const rows = page.locator('.w-websites .ws-row');
   await expect(rows).toHaveCount(3);
-  await expect(rows.nth(0).locator('.ws-name')).toHaveText('Home Assistant');
-  await expect(rows.nth(0)).toHaveClass(/ws-up/);
-  await expect(rows.nth(0).locator('.ws-detail')).toHaveText('84 ms');
-  await expect(rows.nth(2)).toHaveClass(/ws-down/);
-  await expect(rows.nth(2).locator('.ws-detail')).toHaveText('502 · unexpected status');
+  await expect(rows.nth(1).locator('.ws-name')).toHaveText('Home Assistant');
+  await expect(rows.nth(1)).toHaveClass(/ws-up/);
+  await expect(rows.nth(1).locator('.ws-detail')).toHaveText('84 ms');
+  await expect(rows.nth(0)).toHaveClass(/ws-down/);
+  await expect(rows.nth(0).locator('.ws-detail')).toHaveText('502 · unexpected status');
   await expect(page.locator('.w-websites .w-sub')).toHaveText('1 down');
   // the address never reaches the panel
   await expect(page.locator('.w-websites')).not.toContainText('.example');

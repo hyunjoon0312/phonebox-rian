@@ -172,8 +172,8 @@ export let pushVersion = null;
 export const D = { state: null, quotas: null, llamaswap: null, work: null, procs: null, push: {}, weather: null, calendar: null, notes: store.get('notes', []) };
 
 export const HIST = 90;
-export const hist = { cpu: [], gpu: [], ram: [], swap: [], vram: [], down: [], up: [], ping: [], gputemp: [], cputemp: [], hotspot: [], gpupower: [], gpuclock: [], cpupower: [] };
-export const pushHist = (k, v) => { const a = hist[k]; a.push(v ?? 0); if (a.length > HIST) a.shift(); };
+export const hist = { timestamp: [], cpu: [], gpu: [], ram: [], swap: [], vram: [], down: [], up: [], ping: [], gputemp: [], cputemp: [], hotspot: [], gpupower: [], gpuclock: [], cpupower: [] };
+export const pushHist = (k, v) => { const a = hist[k]; a.push(v ?? null); if (a.length > HIST) a.shift(); };
 // the agent numbers its samples (pc.seq); a state sent again for a media or volume change carries the same one and
 // adds no point, so the charts move once per sample. Agents before seq send none: every state adds a point, as before
 let histSeq = null;
@@ -199,7 +199,9 @@ export async function safeFetch(url, opts = {}) {
   }
 }
 
+let switching = false;
 export async function api(path, method = 'GET', timeout = 2500) {
+  if (switching && method !== 'GET') throw Error('Switching computer');
   const ctl = new AbortController();
   // The deadline rejects the caller itself instead of only aborting the request. Aborting is not enough: a body
   // that started arriving can leave the read pending after the signal fires, and a caller waiting on it never
@@ -236,8 +238,8 @@ export function buzz(pattern, strength = 0) {
 const completionPatterns = new Map([['single', '0,70'], ['long', '0,240']]);
 const completionStrengths = new Map([['soft', 35], ['medium', 65], ['strong', 100]]);
 // A burst of session updates produces one gentle pulse. A prompt takes priority.
-function lightEdges(kind) {
-  if (PREVIEW || nightOn || document.hidden || !cfg.display?.sessionFlash) return;
+export function lightEdges(kind, force = false) {
+  if (PREVIEW || nightOn || document.hidden || (!force && !cfg.display?.sessionFlash)) return;
   const active = document.querySelector('.session-flash');
   if (active) {
     if (kind === 'input') active.dataset.kind = kind;
@@ -825,12 +827,18 @@ export function chart(canvas, series, opts = {}) {
     const x0 = w - (data.length - 1) * step;
     const y = v => hh - (Math.min(v, max) / max) * (hh - top);
     g.beginPath();
-    g.moveTo(x0, y(data[0]));
-    for (let i = 1; i < data.length; i++) g.lineTo(x0 + i * step, y(data[i]));
+    let pen = false;
+    for (let i = 0; i < data.length; i++) {
+      if (!Number.isFinite(data[i])) { pen = false; continue; }
+      const x = x0 + i * step;
+      if (pen) g.lineTo(x, y(data[i])); else g.moveTo(x, y(data[i]));
+      pen = true;
+    }
     return x0;
   };
   // Draw all shading first so a higher series cannot paint over a different series' line.
   for (const s of rendered) {
+    if (s.data.some(x => !Number.isFinite(x))) continue;
     const x0 = trace(s);
     g.lineTo(w, hh);
     g.lineTo(x0, hh);
@@ -954,7 +962,7 @@ export const METRICS = {
 
 export function metricText(m, s) {
   const v = m.val(s);
-  if (m.rate) return fmtRate(v);
+  if (m.rate) return v == null ? ['—',''] : fmtRate(v);
   const unit = tp((typeof m.unit === 'function' ? m.unit(s) : m.unit) || '');
   if (v == null) return ['—', unit];
   return [m.fmt ? m.fmt(v) : String(Math.round(v)), unit];
@@ -1198,6 +1206,7 @@ export function renderStatus(el, o = {}) {
 
 // ---------------------------------------------------------------- shortcuts
 export async function runShortcut(btn, id, hold = false) {
+  if (btn.classList.contains('busy')) return;
   haptic();
   btn.classList.remove('ok', 'err');
   btn.classList.add('busy');
@@ -1205,6 +1214,7 @@ export async function runShortcut(btn, id, hold = false) {
   // hold: the agent runs the key's own long-press shortcut; the phone still sends only this key's id
   try { await api('/run/' + encodeURIComponent(id) + (hold ? '?hold=true' : ''), 'POST', 5000); ok = true; } catch (_) {}
   btn.classList.remove('busy');
+  if (!ok) toast(t('desk.failed'), 'err');
   btn.classList.add(ok ? 'ok' : 'err');
   setTimeout(() => btn.classList.remove('ok', 'err'), 900);
 }
@@ -1818,8 +1828,12 @@ export function prRow(p, mine) {
     row.appendChild(h('span', 'rv ' + p.review, p.review === 'APPROVED' ? 'approved' : 'changes'));
   // a tap opens the pull request on the phone; only the app can (a browser panel has no bridge), and the address is
   // built by the app from the repository and number
-  if (bridge?.openGitHubPullRequest && !PREVIEW && p.repo && p.number > 0) {
-    const open = () => { haptic(); bridge.openGitHubPullRequest(p.repo, p.number); };
+  if (!PREVIEW && p.repo && p.number > 0 && (bridge?.openGitHubPullRequest || D.state?.os === 'macos')) {
+    const open = () => {
+      haptic();
+      if (D.state?.os === 'macos') import('./widgets/desk.js').then(m => m.desktop('pr', p.repo+'#'+p.number));
+      else bridge.openGitHubPullRequest(p.repo,p.number);
+    };
     row.classList.add('link');
     row.tabIndex = 0;
     row.setAttribute('role', 'button');
@@ -1947,6 +1961,7 @@ export function renderSheet() {
   $('psSub').textContent = `${instLabel} · CPU ${totalCpu.toFixed(1)}% · ${fmtMem(totalMem)}` +
     (d.locked ? ` · ${t('panel.systemProcess')}` : !canKill ? ` · ${t('panel.endingDisabled')}` : '');
   const all = $('psAll');
+  if (!all.classList.contains('armed')) all.textContent = t('desk.allInstances')+' · '+g.title;
   if (!all.classList.contains('armed')) all.textContent = d.instances.length > 1 ? t('panel.endAllN', { n: d.instances.length }) : t('panel.end');
   all.disabled = d.locked || !canKill || !d.instances.length;
 
@@ -1960,7 +1975,7 @@ export function renderSheet() {
       .filter(Boolean).join(' · ');
     const btn = h('button', 'ps-btn danger', t('panel.end'));
     btn.disabled = i.locked || !canKill;
-    armButton(btn, t('panel.confirm'), () => killInstance(i, primary));
+    armButton(btn, t('panel.confirm')+' · PID '+i.pid, () => killInstance(i, primary));
     list.appendChild(h('div', 'pi', h('span', 'pid', 'PID ' + i.pid),
       h('div', 'lbl', h('b', i.session ? 'sess' : '', primary), h('small', null, secondary)),
       h('div', 'num', h('b', null, i.cpu.toFixed(1) + '%'), h('br'), fmtMem(i.memMb)), btn));
@@ -2067,7 +2082,7 @@ export const levelOf = (v) => v.level || (typeof v.value === 'string' ? (/^(ok|p
 
 // ---------------------------------------------------------------- notifications (POST /api/notify)
 let notifyChimeAt = -Infinity; // performance.now() of the last chime: the wall clock can step back
-export function handleNotify(d) {
+export function handleNotify(d, seq, at) {
   const level = d.level === 'error' ? 'err' : d.level === 'ok' || d.level === 'success' ? 'ok' : d.level === 'warn' ? 'warn' : '';
   // before the night screen wakes: chime() keeps quiet at night. The notification's own sound wins over the option.
   // Not while the panel is paused or hidden, and one chime for notifications that come together (a backlog handled
@@ -2089,6 +2104,9 @@ export function handleNotify(d) {
   const isComputer = d.source === 'computer';
   const note = { title: d.title || '', text: d.text || '', level: d.level || 'info', at: Date.now() };
   if (isComputer) note.transient = true;
+  note.origin = isComputer ? (d.app || D.state?.host || 'PC') : 'API';
+  if (seq && /^https:\/\//i.test(d.url || '')) note.link = seq + ':' + at;
+  if (d.page) note.page = d.page;
   D.notes.unshift(note);
   // up to 30 saved notes and, apart from them, up to 30 of the computer's session-only ones
   const result = [];
@@ -2534,7 +2552,7 @@ export function handleEvent(e) {
   if (PREVIEW && (e.kind === 'goto' || e.kind === 'back' || e.kind === 'reload')) return; // the editor picks the page
   if (e.kind === 'approval' || e.kind === 'approval-done') loadApprovals();
   else if (e.kind === 'push' && e.data) applyPushChange(e.data);
-  else if (e.kind === 'notify' && e.data) handleNotify(e.data);
+  else if (e.kind === 'notify' && e.data) handleNotify(e.data, e.seq, e.at);
   else if (e.kind === 'goto' && e.data) {
     // "next" and "prev" are relative: the panel alone knows which page it shows, so they step without a queue (#616).
     // They carry e.data.step, not e.data.page: a page id called "next" or "prev" must keep working through the queue.
@@ -2556,7 +2574,7 @@ export const pager = $('pager');
 export let pages = [];       // enabled pages
 export let mounted = [];     // { pi, def, inst, ctx, dirty }
 export let layoutKey = '';
-export let curPage = 0;
+export let curPage = 0, previousPage = null;
 // true until the panel first leaves the page it opened on (see buildLayout)
 let openedOnHome = true;
 let lastHour12 = null;
@@ -3417,6 +3435,7 @@ export function onScroll() {
   const p = Math.round(pager.scrollLeft / pageWidth());
   if (p === curPage) return;
   const prev = curPage;
+  if (curPage !== p && pages[curPage]) previousPage = pages[curPage].id;
   curPage = p;
   // a smooth goPage() over several pages passes the ones between: they are still its move, until it lands or runs out
   const going = !!goingTo && Date.now() < goingTo.until;
@@ -3612,7 +3631,12 @@ export function pairedPcs() {
 export function switchPc(pc) {
   if (!pc || pc.active || !bridge?.selectPc) return;
   haptic(); toast(t('panel.switchingPc', { name: pc.name || t('panel.otherComputer') }));
-  setTimeout(() => bridge.selectPc(pc.id), 300);
+  if (switching) return;
+  switching = true;
+  document.body.inert = true;
+  const release = () => { switching = false; document.body.inert = false; };
+  setTimeout(() => { try { bridge.selectPc(pc.id); } catch { release(); } }, 100);
+  setTimeout(release, 8000);
 }
 export function closeOverview() {
   pcLookClose?.();
@@ -4849,7 +4873,12 @@ export function applyState(s, replayGen = null) {
     const pc = s.pc;
     if (pc && (pc.seq == null || pc.seq !== histSeq || (pc.runId ?? null) !== histRunId)) {
       histSeq = pc.seq ?? null;
+      const sample = s.ts || Date.now();
+      if (hist.timestamp.length && (sample - hist.timestamp.at(-1) > 5000 || sample < hist.timestamp.at(-1))) {
+        for (const values of Object.values(hist)) values.length = 0;
+      }
       histRunId = pc.runId ?? null;
+      pushHist('timestamp',sample);
       pushHist('cpu', pc.cpu);
       pushHist('gpu', pc.gpu?.util);
       pushHist('ram', pc.ramUsedGb);
@@ -4857,7 +4886,7 @@ export function applyState(s, replayGen = null) {
       // nothing for it instead of a flat line at zero
       if (pc.swapTotalGb != null) pushHist('swap', pc.swapUsedGb); else hist.swap.length = 0;
       const mem = gpuMem(pc.gpu);
-      pushHist('vram', mem ? (mem.used / mem.total) * 100 : 0);
+      pushHist('vram', mem ? (mem.used / mem.total) * 100 : null);
       pushHist('down', pc.netDownBps);
       pushHist('up', pc.netUpBps);
       pushHist('ping', s.ping?.ms);

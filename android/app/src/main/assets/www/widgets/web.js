@@ -1,4 +1,5 @@
-import { $, API, I18n, LOCALE, PANEL_HEADERS, ago, api, h, haptic, icon, safeFetch, sizeCanvas, store, t, tick, toast, tp } from '../main.js';
+import { $, API, I18n, LOCALE, PANEL_HEADERS, agentClock, ago, api, h, haptic, icon, safeFetch, sizeCanvas, store, t, tick, toast, tp } from '../main.js';
+import { word } from './desk.js';
 import { W } from '../registry.js';
 import { cached, cachedDaily, cachedText, dailyFresh, every, fmtNum, fresh, lines, pctSpan, sparkLine } from './helpers.js';
 
@@ -134,7 +135,7 @@ W.exchange = {
     let alive = true;
     const list = h('div', 'fx-list', h('div', 'empty', t('w.loading')));
     const subtitle = h('span', 'w-sub', '');
-    box.append(h('div', 'w-title', `1 ${base}`, subtitle), list);
+    box.append(h('div', 'w-title', base==='KRW'?'KRW · '+word('daily'):`1 ${base}`, subtitle), list);
 
     const isoDate = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
     const dateRange = () => ({ fromDate: isoDate(new Date(Date.now() - 31 * 864e5)), toDate: isoDate(new Date()) });
@@ -305,7 +306,7 @@ W.exchange = {
             const baseUsd = valueAt(baseMap, date);
             const quoteUsd = valueAt(quoteMap, date);
             if (Number.isFinite(baseUsd) && baseUsd > 0 && Number.isFinite(quoteUsd) && quoteUsd > 0) {
-              points.push({ date, rate: baseUsd / quoteUsd });
+              points.push({ date, rate: base==='KRW' ? quoteUsd/baseUsd : baseUsd/quoteUsd });
             }
           }
         }
@@ -329,7 +330,7 @@ W.exchange = {
           const baseUsd = valueAt(baseMap, date);
           const quoteUsd = valueAt(quoteMap, date);
           if (Number.isFinite(baseUsd) && baseUsd > 0 && Number.isFinite(quoteUsd) && quoteUsd > 0) {
-            pairPoints.push(baseUsd / quoteUsd);
+            pairPoints.push(base==='KRW' ? quoteUsd/baseUsd : baseUsd/quoteUsd);
           }
         }
         const pairLast = pairPoints[pairPoints.length - 1];
@@ -339,7 +340,7 @@ W.exchange = {
           : h('span', 'chg', '—');
         const values = pairPoints;
         const canvas = h('canvas', 'fx-sp');
-        const row = h('div', 'fx-i', h('b', null, symbol), h('span', 'fx-v', fmtNum(last)), change, canvas);
+        const row = h('div', 'fx-i', h('b', null, base==='KRW'?'1 '+symbol:symbol), h('span', 'fx-v', (base==='KRW'&&last?'₩':'')+fmtNum(last)), change, canvas);
         const pairSources = [base, symbol].filter((currency) => sourceFor.has(currency) && sourceFor.get(currency) !== 'USD')
           .map((currency) => `${sourceFor.get(currency)} · ${observationDateFor.get(currency) || ''}`);
         const source = points.length ? [...new Set(pairSources)].join(' + ') : '';
@@ -350,7 +351,7 @@ W.exchange = {
       }
       if (!alive) return;
       list.replaceChildren(...(rows.length ? rows : [h('div', 'empty', t('w.ratesUnavailable'))]));
-      subtitle.textContent = [...sources].join(' | ') || '';
+      subtitle.textContent = (base==='KRW'?'':word('daily')+' · ')+[...sources].join(' | ');
       };
 
 
@@ -513,6 +514,12 @@ W.stocks = {
       status.hidden = !status.textContent;
     };
     const priceText = q => (q.market === 'US' ? '$' : q.market === 'KR' ? '₩' : '') + format.format(q.price);
+    function age(q) {
+      if (!/(Z|[+-]\d\d:?\d\d)$/.test(q.time||'')) return null;
+      const elapsed = agentClock()-Date.parse(q.time);
+      return Number.isFinite(elapsed) && elapsed>=0 ? Math.floor(elapsed/60000) : null;
+    }
+    const old = q => q.trading && age(q) > (q.delayMinutes||0)+2;
     const detail = q => {
       // Keep the exchange wall clock from the supplied offset. The Mac and the panel may be in another zone.
       const stamp = /^(\d{4})-?(\d{2})-?(\d{2})[T ]?(\d{2}):?(\d{2})/.exec(q.time || '');
@@ -520,7 +527,9 @@ W.stocks = {
       const session = q.session ? t('s.stocks.' + q.session) + (q.trading ? '' : ' ' + t('s.stocks.closed')) : '';
       const zone = time ? ({ US: 'ET', KR: 'KST', HK: 'HKT', A: 'CST' })[q.market] : '';
       const delay = q.delayMinutes ? t('s.stocks.delay', { n: q.delayMinutes }) : '';
-      return [session, time && [time, zone].filter(Boolean).join(' '), delay].filter(Boolean).join(' · ');
+      const minutes = age(q);
+      const elapsed = q.trading && minutes>0 ? minutes+word('mins')+' '+word('ago') : '';
+      return [session, time && [time, zone].filter(Boolean).join(' '), delay, elapsed, old(q)?word('old'):''].filter(Boolean).join(' · ');
     };
     const drawTile = (tile, q) => {
       const [ctx, w, hh, dpr] = sizeCanvas(tile.canvas);
@@ -613,6 +622,7 @@ W.stocks = {
       tile.pct.textContent = quotePercent(q.changePct);
       tile.pct.style.color = quoteColor(q.changePct);
       tile.info.textContent = detail(q);
+      tile.info.classList.toggle('old',!!old(q));
       tile.close.textContent = q.regularPrice > 0 && (q.session === 'post' || q.session === 'pre')
         ? t('s.stocks.daily') + ' ' + priceText({ ...q, price: q.regularPrice }) : '';
       tile.change.textContent = Number.isFinite(q.change) ? (q.change > 0 ? '+' : '') + format.format(q.change) : '';

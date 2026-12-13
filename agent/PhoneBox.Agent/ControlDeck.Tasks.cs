@@ -9,13 +9,17 @@ internal sealed class ControlTasks(ConfigStore config, ILogger log) : IDisposabl
     private sealed class Job
     {
         public readonly CancellationTokenSource Stop = new();
+        public readonly long Started = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
         public string State = "Starting";
+        public readonly Stopwatch Elapsed = Stopwatch.StartNew();
         public string Output = "";
         public Task? Work;
     }
     private readonly Lock _gate = new();
     private readonly Dictionary<string, Job> _jobs = [];
     public string State(string id) { lock (_gate) return _jobs.TryGetValue(id, out var job) ? job.State : "Not started"; }
+    public long? Started(string id) { lock (_gate) return _jobs.GetValueOrDefault(id)?.Started; }
+    public long? Seconds(string id) { lock (_gate) return _jobs.TryGetValue(id, out var j) ? j.Elapsed.ElapsedMilliseconds / 1000 : null; }
     public string Output(string id) { lock (_gate) return _jobs.TryGetValue(id, out var job) ? job.Output : "No task output"; }
     public DeckResult Start(DeckAction action, bool stop)
     {
@@ -93,6 +97,7 @@ internal sealed class ControlTasks(ConfigStore config, ILogger log) : IDisposabl
             }
         }
         catch (Exception ex) { log.LogDebug(ex, "Configured Control Deck task failed"); lock (_gate) job.State = "Failed to start"; }
+        finally { job.Elapsed.Stop(); }
     }
     public void Dispose()
     {

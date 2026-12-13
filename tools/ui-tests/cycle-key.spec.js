@@ -32,10 +32,10 @@ test('the key editor can turn a key into one that cycles, and lists the other ke
   await page.goto('/settings/#shortcuts');
   const keys = page.locator('#deck .key:not(.add)');
   await expect(keys.first()).toBeVisible();
-  const what = page.locator('section.on select').first();
+  const what = page.locator('#shortcutAction');
   await what.selectOption({ label: 'Cycle through other keys' });
   await page.getByRole('button', { name: 'Add a key' }).click();
-  const rows = page.locator('section.on select').nth(1);
+  const rows = page.locator('section.on select.cycle-target');
   await expect(rows).toBeVisible();
   const own = (await keys.first().locator('.kl').textContent()).trim();
   expect(await rows.locator('option').allTextContents()).not.toContain(own);
@@ -77,7 +77,7 @@ test('deleting a key takes it out of the cycles that list it', async ({ page }) 
   const keys = page.locator('#deck .key:not(.add)'), selects = page.locator('section.on select');
   await expect(keys.first()).toBeVisible();
   await keys.nth(0).click();
-  await selects.first().selectOption({ label: 'Cycle through other keys' });
+  await page.locator('#shortcutAction').selectOption({ label: 'Cycle through other keys' });
   const base = await selects.count();
   await page.getByRole('button', { name: 'Add a key' }).click();
   await expect(selects).toHaveCount(base + 1);                  // one row: the first other key

@@ -1566,6 +1566,10 @@
       if (c && (action === 'start' || action === 'restart')) Object.assign(c, { state: 'running', status: 'Up 1 second', cpu: 2, mem: '40MiB', health: null });
       return json({ ok: true });
     }
+    if (path === '/api/desk/git') return json({branch:'feature/preview',changes:4,ahead:2,behind:0,fetched:Date.now()-3600000});
+    if (path === '/api/desk/market') return json({updated:Date.now(),events:[{symbol:'DEMO',day:new Date(Date.now()+86400000).toISOString().slice(0,10)}]});
+    if (path === '/api/desk/ping') return json({host:'Demo',at:Date.now()});
+    if (path === '/api/desk/open' || path === '/api/desk/recheck') return json({ok:true});
     if (path === '/api/work') return json(work());
     if (path === '/api/procs') return json(procs());
     if (path === '/api/procs/detail') return json(procDetail(q.get('name')));

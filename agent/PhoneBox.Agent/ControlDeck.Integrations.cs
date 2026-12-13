@@ -149,6 +149,10 @@ public sealed partial class ControlDeck
         var rev = action.Kind == "radio"
             ? RadioLogoCache.CacheKey(action, _config.Get().Controls.AllowOnlineRadioLogos)[..12]
             : null;
-        return new(action.Id, action.Label, action.Kind, state, available, rev);
+        return new(action.Id, action.Label, action.Kind, state, available, rev) {
+            TargetLabel = action.Kind == "meeting" ? _config.Get().Shortcuts.FirstOrDefault(s => s.Id == action.Target)?.Label : null,
+            StartedAt = action.Kind == "task" ? _tasks.Started(action.Id) : null,
+            ElapsedSec = action.Kind == "task" ? _tasks.Seconds(action.Id) : null
+        };
     }
 }

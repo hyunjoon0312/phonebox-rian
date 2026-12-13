@@ -213,13 +213,23 @@ W.stack = {
       dots.querySelectorAll('.stack-dot').forEach((d, idx) => {
         const on = shownable(children[idx]);
         d.hidden = !on;
-        if (on) count++;
+        if (on) {
+          count++;
+          d.title = count+' · '+children[idx].item.type;
+          d.setAttribute('aria-label',d.title);
+          d.setAttribute('aria-current',String(idx===currentIndex));
+        }
         d.classList.toggle('active', idx === currentIndex);
         d.classList.toggle('on', idx === currentIndex);
       });
       dots.hidden = count < 2;
     }
 
+    const touching = new Set();
+    let deferred = false;
+    box.addEventListener('pointerdown',e=>touching.add(e.pointerId));
+    const release = e=>{touching.delete(e.pointerId); lastRotate=Date.now();};
+    for (const name of ['pointerup','pointercancel','pointerleave']) box.addEventListener(name,release);
     function setAttention(child, on) {
       if (destroyed || child.asking === on) return;
       child.asking = on;
@@ -231,6 +241,8 @@ W.stack = {
      * shows another card, until the asking card changes. When the last one lets go, the card shown before comes back.
      */
     function settle() {
+      deferred = touching.size>0 || !!children[currentIndex]?.el.contains(document.activeElement?.closest('input,textarea,[contenteditable=true]'));
+      if (deferred) return;
       const first = children.findIndex((c) => c.asking);
       if (first >= 0) {
         if (!holding) { holding = true; shownBefore = currentIndex; }
@@ -368,7 +380,8 @@ W.stack = {
           const r = box.getBoundingClientRect();
           const visible = r.right > 0 && r.left < innerWidth && r.bottom > 0 && r.top < innerHeight && !document.hidden;
           const activeChildEl = children[currentIndex]?.el;
-          if (!visible || paused) lastRotate = Date.now();
+          if (deferred) settle();
+          if (!visible || paused || touching.size) lastRotate = Date.now();
           else if (holding) lastRotate = Date.now(); // a card that asked for attention holds the stack
           else if (intervalSec > 0 && Date.now() - lastRotate >= intervalSec * 1000 && !activeChildEl?.contains(document.activeElement)) {
             step('next');
