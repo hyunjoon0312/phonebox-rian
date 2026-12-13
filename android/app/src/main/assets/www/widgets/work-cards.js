@@ -39,6 +39,7 @@ export function registerWorkCards(sessionDetails) {
   function create(box, { w, at = w, attention }, alerts) {
     const compact = alerts || at.w < 4 || at.h < 3;
     const root = h('div', 'work-cards' + (compact ? ' compact' : ''));
+    if (alerts) root.classList.add('work-notice');
     const list = h('div', 'work-rows');
     const details = alerts ? sessionDetails() : null;
     // Keep acknowledgements on this panel. Store identifiers as digests, not session titles or repo names.
@@ -208,6 +209,11 @@ export function registerWorkCards(sessionDetails) {
         const key = button([status, item.title, item.sub, more, item.kind !== 'closed' && action].filter(Boolean).join(' · '),
           [h('span', 'work-status', status, more && h('small', null, more)), h('strong', null, item.title),
            h('span', 'work-meta', item.sub)], () => activate(item));
+        if (alerts) {
+          const glyph = busy ? 'hourglass' : item.kind === 'input' ? 'message-square' : item.kind === 'done' ? 'circle-check' : 'warn';
+          key.querySelector('.work-status').prepend(icon(glyph));
+          if (!busy) key.append(icon('chevron-right', 'notice-open'));
+        }
         key.disabled = !!pending || item.kind === 'closed' || (!!item.orca && PREVIEW);
         const line = h('div', 'work-entry ' + item.kind, key);
         line.dataset.key = item.key;
@@ -220,6 +226,13 @@ export function registerWorkCards(sessionDetails) {
       if (!nodes.length) {
         const last = empty==='expired' && data?.updatedAt ? ' · '+new Date(data.updatedAt).toLocaleTimeString() : '';
         const message = h('div', 'work-message', label(empty)+last);
+        if (alerts) {
+          // Only a confirmed quiet state gets the check mark. Never imply an offline source is clear.
+          const glyph = { locked: 'lock', noSource: 'warn', noData: 'hourglass', offline: 'signal' }[empty];
+          if (empty === 'quiet') {
+            message.prepend(h('span', 'notice-stack', h('span', 'notice-sheet', icon('bell')), icon('check')));
+          } else if (glyph) message.prepend(icon(glyph));
+        }
         message.setAttribute('role', 'status');
         if (!alerts && canRefresh && !pending && compact) message.append(button(label('retry'), label('retry'), () => request('orca-sessions-refresh')));
         nodes.push(message);

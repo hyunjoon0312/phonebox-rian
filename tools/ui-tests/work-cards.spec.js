@@ -119,3 +119,51 @@ for(const [width,height] of [[780,360],[1194,834],[390,844]]) test('layout fits 
     expect(await page.locator('.work-cards').evaluateAll(els=>els.every(b=>b.scrollWidth<=b.clientWidth+1))).toBe(true);
   }
 });
+
+test('work alerts distinguish a clear inbox from stale, offline and locked states', async ({page}) => {
+  await open(page);
+  const alert = page.locator('.w-work-alert');
+  await expect(alert.locator('[data-icon="message-square"]')).toBeVisible();
+  await alert.getByLabel('이 알림만 지우기').focus();
+  await page.keyboard.press('Enter');
+  await expect(alert.locator('[data-icon="circle-check"]')).toBeVisible();
+  await expect(alert.locator('button').first()).toBeFocused();
+  await page.keyboard.press('Space');
+  await expect(alert.locator('[data-icon="hourglass"]')).toBeVisible();
+  expect(await page.evaluate(() => window.sent)).toHaveLength(1);
+  await page.evaluate(() => {
+    m.D.push['orca-session-result'] = {data:{at:100,ok:true,reviewId:22,reviewed:true}};
+    m.D.push['orca-sessions'].data = {ok:true,updatedAt:m.agentClock(),sessions:[]};
+    m.emit('push');
+  });
+  await expect(alert.getByRole('status')).toContainText('확인할 알림 없음');
+  await expect(alert.locator('[data-icon="check"]')).toBeVisible();
+  await page.evaluate(() => { m.D.push['orca-sessions'].data.updatedAt-=50000; m.emit('push'); });
+  await expect(alert.locator('[data-icon="warn"]')).toBeVisible();
+  await expect(alert.locator('[data-icon="check"]')).toHaveCount(0);
+  await page.evaluate(() => { m.setOnline(false); m.emit('state'); });
+  await expect(alert.locator('[data-icon="signal"]')).toBeVisible();
+  await page.evaluate(() => { m.D.state.macSession={locked:true}; m.emit('state'); });
+  await expect(alert.locator('[data-icon="lock"]')).toBeVisible();
+  await expect(alert.getByRole('button')).toHaveCount(0);
+});
+
+test('long work titles keep the dismiss target and project readable on phone and tablet', async ({page}) => {
+  await open(page);
+  const alert = page.locator('.w-work-alert');
+  await page.evaluate(() => {
+    const data = m.D.push['orca-sessions'].data;
+    m.D.push['orca-sessions'].data = {...data,sessions:data.sessions.map(s=>({...s,title:'긴 작업 이름과 파일 이름 '.repeat(10)}))};
+    m.emit('push');
+  });
+  for (const [width,height] of [[112,104],[240,105],[384,264]]) {
+    await alert.evaluate((el,[w,h])=>{el.style.width=w+'px'; el.style.height=h+'px';},[width,height]);
+    const close = alert.getByLabel('이 알림만 지우기');
+    const rect = await close.boundingBox();
+    expect(rect.width).toBeGreaterThanOrEqual(44);
+    expect(rect.height).toBeGreaterThanOrEqual(44);
+    expect(await alert.locator('.work-rows').evaluate(el=>el.scrollHeight<=el.clientHeight+1 && el.scrollWidth<=el.clientWidth+1)).toBe(true);
+    await expect(alert.getByRole('button').first()).toHaveAccessibleName(/긴 작업 이름.*PhoneBox/);
+    if (width>200) await expect(alert.locator('.work-meta')).toBeVisible();
+  }
+});
