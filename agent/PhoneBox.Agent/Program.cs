@@ -647,7 +647,19 @@ app.MapPost("/api/widget/{pageId}/{widgetId}/discord-favorite", (string pageId, 
     };
 });
 
-// The last narrow write: one item of a Checklist widget added, renamed or removed (ChecklistEdit), only into that
+// The Android proxy forwards the query only. Require the version displayed by the editor.
+app.MapPost("/api/widget/{pageId}/{widgetId}/shortcuts", (string pageId, string widgetId, long version, string items,
+    int columns, ConfigStore cfg, HttpRequest req, AppCatalog apps) =>
+{
+    var mac = OperatingSystem.IsMacOS();
+    if (mac && MacSessionLock.IsLocked() != false) return Results.StatusCode(403);
+    ShortcutGridEdit.Result result;
+    lock (IconCommit) result = ShortcutGridEdit.Apply(cfg, req.Headers["X-PhoneBox-Device"].ToString(),
+        pageId, widgetId, version, items, columns, apps.Find, mac);
+    return result.Status == 200 ? Results.Ok(new { version = result.Version }) : Results.StatusCode(result.Status);
+});
+
+// Checklist edit: one item of a Checklist widget added, renamed or removed (ChecklistEdit), only into that
 // widget's items. Query string only, like the note above; a rename or remove names the item by its index and its text.
 app.MapPost("/api/widget/{pageId}/{widgetId}/checklist", (string pageId, string widgetId, string? op, string? index, string? text, string? expect, string? version, ConfigStore cfg) =>
 {

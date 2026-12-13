@@ -1,3 +1,4 @@
+import { gridEditor } from './shortcut-grid.js';
 import { lightEdges, previousPage } from '../main.js';
 import { desktop, word, pinnedApps, pcKey } from './desk.js';
 import { registerWorkCards } from './work-cards.js';
@@ -1259,7 +1260,7 @@ function sessionDetails() {
         }
     };
     const close = () => { openDetail?.dismiss(); openDetail = null; };
-    return { titleOf, folderOf, statusText, toolIcon, openDetails, sync, close };
+    return { titleOf, folderOf, statusText, toolIcon, toolTitle, openDetails, sync, close };
 }
 
 registerWorkCards(sessionDetails);
@@ -1679,14 +1680,15 @@ function applyCycles(root) {
 
 W.shortcuts = {
   needs: ['state'],
-  create(box, { o }) {
+  create(box, { o, page, w }) {
     const all = cfg.shortcuts || [];
-    const ids = Array.isArray(o.ids) && o.ids.length ? o.ids : null;
+    const ids = Array.isArray(o.ids) && (o.ids.length || o.emptyGrid) ? o.ids : null;
     const list = ids ? ids.map((id) => all.find((s) => s.id === id)).filter(Boolean) : all;
     const cols = Math.min(8, Math.max(1, o.columns || 4));
     const grid = h('div','deck-grid'), tabs = h('div','desk-tabs');
-    if (o.grouped) box.append(tabs);
-    box.append(grid);
+    const editor = gridEditor(page,w,list,cols);
+    if (o.grouped) box.append(h('div','deck-top',tabs,editor.trigger),grid);
+    else box.append(h('div','deck-content',grid,editor.trigger));
     let filter='all', last;
     function pinned(app) {
       const img = h('img','ap-ico');
@@ -1705,7 +1707,7 @@ W.shortcuts = {
     function draw() {
       last=pcKey();
       const entries = [...list.map(s=>({category:s.category||'keys',shortcut:s})),
-        ...(ids ? [] : pinnedApps().map(app=>({category:'apps',app})))];
+        ...(ids && !o.keepPins ? [] : pinnedApps().map(app=>({category:'apps',app})))];
       if (o.grouped) {
         const groups = ['all',...new Set(entries.map(e=>e.category))];
         if (!groups.includes(filter)) filter='all';
@@ -1720,12 +1722,19 @@ W.shortcuts = {
       grid.style.gridTemplateColumns = 'repeat('+Math.max(1,Math.min(cols,shown.length))+',1fr)';
       grid.style.gridTemplateRows = 'repeat('+Math.max(1,Math.ceil(shown.length/cols))+',1fr)';
       grid.replaceChildren(...shown.map(e=>e.app?pinned(e.app):keyButton(e.shortcut)));
-      if (!shown.length) grid.append(h('div','empty',all.length?t('w.shortcutsMissing'):t('w.shortcutsWait')));
+      if (!shown.length) {
+        const add=h('button','grid-start',icon('plus'),t('gridEdit.add'));
+        add.onclick=()=>editor.trigger.click();
+        grid.append(add);
+      }
       applyToggles(box);
     }
     draw();
     window.addEventListener('desk-pins',draw);
-    return { update:()=>last!==pcKey()?draw():applyToggles(box), destroy(){window.removeEventListener('desk-pins',draw);} };
+    return {
+      update(){ editor.sync(); if (last!==pcKey()) draw(); else applyToggles(box); },
+      destroy(){ editor.destroy(); window.removeEventListener('desk-pins',draw); }
+    };
   },
 };
 

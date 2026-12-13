@@ -33,6 +33,8 @@ test('live cards switch to the lock state and the connection expands without pos
   await expect(row).toContainText('Orca');
   await page.evaluate(async()=>{
     const m=await import('/panel/main.js');
+    // Keep the demo's next unlocked poll from replacing this simulated lock before the assertion.
+    window.onAppPause(true);
     m.D.state.macSession={locked:true};m.emit('state');
   });
   await expect(page.locator('.w-git-tree')).not.toContainText('feature/preview');

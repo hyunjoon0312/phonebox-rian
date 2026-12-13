@@ -186,7 +186,7 @@ window.PhoneBoxLocaleData = Object.assign(window.PhoneBoxLocaleData || {}, {
       "panel.sessionFinished": "{name} 완료됨",
       "time.now": "지금",
       "time.justNow": "방금",
-      "time.ago": "{dur} 날짜",
+      "time.ago": "{dur} 전",
       "time.inDur": "에 {dur}",
       "time.min": "{m} 분",
       "time.hMin": "{h} h {m} 분",

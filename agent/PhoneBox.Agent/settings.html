@@ -2380,7 +2380,7 @@ function widgetSummary(w) {
     case 'label': return o.text || '';
     case 'countdown': return o.label || '';
     case 'button': return cfg.shortcuts.find((s) => s.id === o.id)?.label || 'pick a shortcut';
-    case 'shortcuts': if (document.documentElement.lang==='ko') return (o.ids?.length?o.ids.length+'개':'전체')+' · '+(o.columns||4)+'열';
+    case 'shortcuts': if (document.documentElement.lang==='ko') return (o.ids?.length?o.ids.length+'개':o.emptyGrid?'0개':'전체')+' · '+(o.columns||4)+'열';
       return (o.ids?.length ? tcv('{n} keys', { n: o.ids.length }) : tc('all keys')) + ' · ' + tcv('{n} columns', { n: o.columns || 4 });
     case 'worldclock': return (o.zones || d.options[0]?.default || []).map((z) => z.split('=')[0]).join(' · ');
     case 'quotas': case 'codexbar': return (Array.isArray(o.providers) ? o.providers : sharedProviders()).join(' + ');
@@ -3753,7 +3753,9 @@ function optionField(w, o, onValChange) {
     case 'shortcuts': {
       const cur = () => { const x = optVal(w, o); return Array.isArray(x) ? x : []; };
       return field(h('div', { class: 'opts' }, ...cfg.shortcuts.map((s) => h('label', { class: 'check' }, h('input', { type: 'checkbox', checked: cur().includes(s.id), onchange: (e) => {
-        set(o.key, cfg.shortcuts.map((x) => x.id).filter((id) => (id === s.id ? e.target.checked : cur().includes(id))));
+        const rest = cur().filter(id => id !== s.id && cfg.shortcuts.some(key => key.id === id));
+        if (w.options) delete w.options.emptyGrid;
+        set(o.key, e.target.checked ? [...rest, s.id] : rest);
       } }), rich(`${s.icon} ${s.label || s.id}`)))));
     }
     default:
