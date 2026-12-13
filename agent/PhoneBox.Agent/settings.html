@@ -155,6 +155,20 @@ input[type=search] { background: var(--panel-2); border: 1px solid var(--line); 
 .pal:hover { background: var(--panel-2); border-color: var(--line); }
 .pal-ico { font-size: 20px; width: 28px; text-align: center; }
 .pal b { display: block; font-size: 13px; }
+#paletteModes { display: flex; margin-bottom: 10px; }
+#paletteModes button { flex: 1; padding: 8px 3px; min-height: 38px; }
+#palSearch { max-width: 100%; }
+#palette .pal { width: 100%; min-width: 0; min-height: 44px; }
+#palette .pal-ico { flex: none; }
+.pal-copy { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.pal-copy b em { float: inline-end; font-size: 12px; color: var(--muted); font-weight: 500; font-style: normal; margin-inline-start: 8px; }
+.pal-family { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; }
+.pal-family > button:not(.pal) { min-width: 52px; min-height: 44px; padding: 0 7px; border: 0; border-inline-start: 1px solid var(--line); font-size: 13px; background: none; color: var(--accent); cursor: pointer; }
+.pal-family > button[aria-expanded]::after { content: '⌄'; margin-inline-start: 5px; }
+.pal-family > button[aria-expanded=true]::after { content: '⌃'; }
+.pal-family > div { grid-column: 1/-1; margin: 2px 0 6px 0; border-inline-start: 2px solid var(--line); padding-inline-start: 12px; }
+#palette .pal small { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+#palette .pal:focus-visible small { display: block; }
 .pal small { display: block; font-size: 12px; color: var(--muted); line-height: 1.3; }
 [dir="rtl"] :is(.pal, .pal-cat, #palSearch) { text-align: right; }
 [dir="rtl"] .pal-cat { margin-inline: 8px 0; }
@@ -810,7 +824,7 @@ body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sa
         <div class="field">
           <label for="stockQuery" data-i18n="s.stocks.query">Company or ticker</label>
           <div class="stock-search">
-            <input id="stockQuery" type="search" autocomplete="off" maxlength="64" placeholder="Apple · NVDA · 삼성전자">
+            <input id="stockQuery" data-i18n-placeholder="s.stocks.example" type="search" autocomplete="off" maxlength="64" placeholder="Apple · NVDA · 삼성전자">
             <button type="button" id="stockFind" class="btn primary" data-i18n="s.stocks.find">Search</button>
           </div>
           <span class="hint" data-i18n="s.stocks.lookup">Search sends your query to NAVER. Select a result and save to update your watchlist.</span>
@@ -2506,7 +2520,12 @@ function renderPageEditor() {
       h('div', { class: 'card', id: 'inspector' }),
       h('div', { class: 'card' }, h('div', { class: 'row', style: { justifyContent: 'space-between', marginBottom: '8px' } }, h('h3', { style: { margin: 0 } }, t('s.js.addWidget')),
         h('input', { type: 'search', id: 'palSearch', 'aria-label': t('s.js.searchWidgets', { n: catalog.widgets.length }), placeholder: t('s.js.searchWidgets', { n: catalog.widgets.length }), value: palQuery, style: { width: '210px' },
-          oninput: (e) => { palQuery = e.target.value; renderPalette(); } })), h('div', { class: 'palette', id: 'palette' }))))
+          oninput: (e) => { palQuery = e.target.value; renderPalette(); } })),
+        h('div', { class: 'seg', id: 'paletteModes', role: 'group', 'aria-label': t('s.js.addWidget') },
+          ...['recommended', 'library', 'extensions'].map(mode => h('button', { type: 'button', 'data-mode': mode,
+            onclick: () => { palMode = mode; palQuery = $('palSearch').value = ''; renderPalette(); }
+          }, t('s.palette.' + mode)))),
+        h('div', { class: 'palette', id: 'palette' }))))
   renderCanvas();
   renderPalette();
   renderInspector();
@@ -2861,24 +2880,111 @@ function startDrag(e, w, i, mode) {
   canvas.addEventListener('lostpointercapture', finish);
 }
 
-let palQuery = '';
+// Palette grouping is presentation only. Adding or dragging a preset uses the original
+// definition, including its options, minimum dimensions and platform-specific checks.
+const widgetFamilies = {
+  'clock': ['analog', 'wordclock'],
+  'agenda': ['calendar', 'nextup'],
+  'pomodoro': ['focushistory'],
+  'forecast': ['weather', 'sun', 'moon'],
+  'stat': ['gauge'],
+  'processes': ['topprocs'],
+  'shortcuts': ['button', 'app-dock', 'hotkeys', 'macro-pad', 'project-launcher', 'focus-profile', 'discord-controls'],
+  'discord': ['discord-bar'],
+  'inbox': ['discord-pings'],
+  'steam': ['steam-activity'],
+  'quotas': ['codexbar', 'quotaring'],
+  'pagebuttons': ['label'],
+  'feeds': ['hackernews'],
+  'battery': ['chargecare'],
+  'audio-mixer': ['app-volume'],
+  'volume': ['device-volume', 'audio-balance'],
+  'media': ['media-sources', 'media-remote', 'media-seek', 'media-modes', 'media-sleep', 'media-favorites'],
+  'screen-lock': ['system-keys'],
+  'meeting-controls': ['meeting-profile', 'meeting-timer'],
+  'github': ['workflow-runner'],
+  'task-runner': ['script-pad'],
+  'spotify-library': ['playlists'],
+  'onair': ['meeting-status'],
+  'obs': ['obs-scenes', 'obs-sources', 'obs-recording', 'obs-replay', 'obs-transition', 'obs-camera'],
+  'plex-queue': ['plex-playlists'],
+};
+const presetOwner = new Map(Object.entries(widgetFamilies).flatMap(([key, ids]) => ids.map(id => [id, key])));
+const extensions = new Set([
+  'alarm', 'water-intake', 'gpu', 'lyrics', 'spectrum', 'docker',
+  'discord', 'discord-chat', 'clipboard', 'computer-time', 'steam', 'mail',
+  'slack', 'steam-library', 'obs', 'app-console', 'dictate', 'command',
+  'llama-swap', 'gitea', 'trello', 'counter', 'breathe', 'phoneapps',
+  'batteries', 'ha', 'ha-voice', 'hadash', 'klipper', 'bambu',
+  'octoprint', 'jellyfin', 'mqtt', 'crypto', 'photos', 'camera',
+  'audio-mixer', 'equalizer', 'audio-meter', 'mics-camera-off', 'audio-inputs', 'push-to-talk',
+  'audio-profiles', 'audio-ducking', 'brightness', 'power-plans', 'desktops', 'power-controls',
+  'pc-listen', 'window-layouts', 'presentation', 'display-profiles', 'dev-servers', 'services',
+  'soundboard', 'radio', 'audio-routing', 'external-mixer', 'midi-pad', 'osc-pad',
+  'obs-mixer', 'media-queue', 'spotify-library', 'plex-queue', 'prayer-times', 'hermes-office',
+  'orca-sessions',
+]);
+const searchOnly = new Set(['guba', 'progress', 'github-stars', 'pet', 'quote']);
+let palQuery = '', palMode = 'recommended';
 function renderPalette() {
-  const q = palQuery.trim().toLowerCase();
-  const list = catalog.widgets.filter((d) => !q || `${d.name} ${d.desc} ${d.type} ${d.category}`.toLowerCase().includes(q));
-  const groups = [...new Set(list.map((d) => d.category || 'Other'))];
-  $('palette').replaceChildren(...(list.length ? groups.flatMap((g) => [h('div', { class: 'pal-cat' }, g),
-    ...list.filter((d) => (d.category || 'Other') === g).map((d) => h('button', {
-      class: 'pal',
-      title: d.desc,
-      draggable: 'true',
-      ondragstart: (e) => {
-        e.dataTransfer.setData('application/phonebox-widget-type', d.type);
-        e.dataTransfer.setData('text/plain', d.type);
-        e.dataTransfer.effectAllowed = 'copy';
-      },
-      onclick: () => addWidget(d)
+  const q = palQuery.trim().toLowerCase(), palette = $('palette'), modes = $('paletteModes');
+  for (const b of modes.children) {
+    const active = !q && b.dataset.mode === palMode;
+    b.classList.toggle('on', active);
+    b.setAttribute('aria-pressed', String(active));
+  }
+  const byId = new Map(catalog.widgets.map(d => [d.type, d]));
+  const hasOrca = cfg.pages.some(p => p.enabled !== false && p.id === 'orca-sessions' &&
+    p.widgets?.some(w => w.id === 'orca-session-list' && w.options?.orcaControl === true));
+  const recommendations = [
+    ['actions', ['screen-lock', 'shortcuts', osName === 'windows' ? 'volume' : 'apps', 'pagebuttons']],
+    ['work', [hasOrca ? 'orca-sessions' : 'sessions', 'quotas', 'stocks', 'agenda']],
+    ['glance', ['clock', 'stat', 'forecast', 'media']],
+  ];
+  const row = (d) => h('button', {
+    class: 'pal', type: 'button', 'data-widget': d.type, title: d.desc, draggable: 'true',
+    ondragstart: (e) => {
+      e.dataTransfer.setData('application/phonebox-widget-type', d.type);
+      e.dataTransfer.setData('text/plain', d.type);
+      e.dataTransfer.effectAllowed = 'copy';
     },
-      h('span', { class: 'pal-ico' }, rich(d.icon)), h('span', {}, h('b', {}, d.name), h('small', {}, d.desc))))]) : [h('p', { class: 'hint' }, t('s.js.noWidgetMatch'))]));
+    onclick: () => addWidget(d)
+  }, h('span', { class: 'pal-ico' }, rich(d.icon)),
+    h('span', { class: 'pal-copy' }, h('b', {}, d.name, h('em', { dir: 'ltr' }, d.w + '×' + d.h)), h('small', {}, d.desc)));
+  function entry(d) {
+    const presets = !q && widgetFamilies[d.type]?.map(id => byId.get(id)).filter(Boolean);
+    if (!presets?.length) return row(d);
+    const children = h('div', { hidden: true, id: 'presets-' + d.type });
+    const title = t('s.palette.presets', { n: presets.length });
+    return h('div', { class: 'pal-family' }, row(d),
+      h('button', { type: 'button', 'aria-controls': children.id, 'aria-expanded': 'false',
+        'aria-label': d.name + ' · ' + title,
+        onclick: e => {
+          children.hidden = !children.hidden;
+          children.replaceChildren(...(children.hidden ? [] : presets.map(row)));
+          e.currentTarget.setAttribute('aria-expanded', String(!children.hidden));
+        }
+      }, title), children);
+  }
+  const heading = name => h('div', { class: 'pal-cat' }, name);
+  const nodes = [];
+  if (q) {
+    const hits = catalog.widgets.filter(d => [d.name, d.type, d.desc, d.category, d.originalName]
+      .some(value => value?.toLowerCase().includes(q)));
+    hits.sort((a,b) => Number(b.name.toLowerCase() === q) - Number(a.name.toLowerCase() === q));
+    if (hits.length) nodes.push(heading(t('s.palette.matches', { n: hits.length })), ...hits.map(row));
+  } else if (palMode === 'recommended') {
+    for (const [key, types] of recommendations)
+      nodes.push(heading(t('s.palette.' + key)), ...types.map(id => byId.get(id)).filter(Boolean).map(entry));
+  } else {
+    const list = catalog.widgets.filter(d => !presetOwner.has(d.type) && !searchOnly.has(d.type) &&
+      extensions.has(d.type) === (palMode === 'extensions'));
+    if (palMode === 'extensions') nodes.push(h('p', { class: 'hint' }, t('s.palette.requirements')));
+    for (const group of new Set(list.map(d => d.category)))
+      nodes.push(heading(group), ...list.filter(d => d.category === group).map(entry));
+  }
+  palette.replaceChildren(...(nodes.length ? nodes : [h('p', { class: 'hint', role: 'status' }, t('s.js.noWidgetMatch'))]));
+  palette.scrollTop = 0;
 }
 
 function addWidget(d) {
@@ -6653,7 +6759,8 @@ function localizeCatalog() {
   catalog.cols = catalog.cols || 12;
   catalog.maxRows = catalog.maxRows || 18;
   for (const w of catalog.widgets) {
-    w.name = tc(w.name);
+    w.originalName = w.name;
+    w.name = tc(w.originalName);
     w.desc = tc(w.desc);
     w.category = tc(w.category);
     for (const o of w.options || []) {

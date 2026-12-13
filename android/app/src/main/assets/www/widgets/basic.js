@@ -1,3 +1,4 @@
+import { registerWorkCards } from './work-cards.js';
 import { $, API, D, LEVEL_COLOR, alarmWake, isWorkBuddyApproval, approvals, lightOf, phoneMediaArt, phoneMediaControl, phoneAudio, phoneMute, phoneVolume, resolveMedia, setMediaChoice, LOCALE, mediaHtml, METRICS, PANEL_HEADERS, PREVIEW, Q_STYLE, S_ORDER, agentClock, ago, api, bridge, averageColor, buildLayout, buzz, cfg, chime, cfgVersion, chart, whiteChartDash, color, cssVar, currentProcessesSort, emit, fillIcon, fmtClock, clockPeriod, fmtDur, fmtHM, fmtMem, fmtReset, fmtTime, fmtValue, gotoProcesses, gpuMem, gpusOf, h, en, haptic, hasProcessesPage, hist, hour12, icon, keyButton, setKeyFace, labelled, levelOf, mediaPosMs, metricText, online, openSheet, paceInfo, pad, prRow, pushView, quotaProviders, quotaWanted, r1, swapGb, registerProcessesSorter, renderStatus, ringSvg, setArtColor, configMark, configReadSince, localWriteStored, setMediaState, setVolDragging, shortDur, shortGpu, store, t, tick, toast, volDragging, wxBlock, wxDeg, wxIcon, emo, rich, tp, tpv, quotaText, providersFor, pages, curPage, gotoPageRef, tapPlayPause, endPlayHold, seekMedia } from '../main.js';
 import { W } from '../registry.js';
 import { weekStartDay } from './time.js';
@@ -984,25 +985,10 @@ W.quotas = {
 
 W.codexbar = W.quotas;
 
-W.sessions = {
-  needs: ['work', 'tick'],
-  create(box, { o }) {
-    // The WorkBuddy light lives in this widget's own header and only exists while WorkBuddy sessions and task
-    // progress are both shared. A grey dot would say "nothing to report", not "this is turned off".
-    // Nothing is judged before the first work frame, so the dot is hidden until one arrives: a green dot on a phone
-    // that cannot see the computer would claim "all clear" about work it knows nothing about.
-    const light = cfg.workBuddy?.sessions === true && cfg.workBuddy.showProgress === true ? h('span', 'wb-light') : null;
+// Both the session list and a work alert can open a detail sheet. Keep their privacy
+// updates and cleanup together, including when sharing is disabled on the Mac.
+function sessionDetails() {
     let openDetail = null;
-    if (light) light.hidden = true;
-    // The last colour written, not the dataset's: the first paint must name itself to a screen reader even when it is
-    // green, which is also the colour a fresh span would carry — a comparison against the DOM would skip that write.
-    let painted = null;
-    const sum = h('span', 'w-sum');
-    const head = h('div', 'w-head', h('span', 's-label', t('w.sessions')), light, sum);
-    // Grid (the default): as many sessions side by side as fit; List: one per row, with room for the whole title (#1147)
-    const list = h('div', 's-list' + (o.layout === 'list' ? ' s-rows' : ''), h('div', 'empty', t('sess.waitingData')));
-    box.append(head, list);
-    box.style.setProperty('--c', '#d97757');
     const tokens = (n) => n == null ? '—' : n >= 1e6 ? (n / 1e6).toFixed(1) + 'M' : n >= 1e3 ? (n / 1e3).toFixed(1) + 'k' : String(n);
     const statusText = (s) => s.status === 'busy' ? t('sess.working') : s.status === 'waiting' ? t('sess.waiting') : s.status === 'shell' ? t('sess.shell') : s.status === 'completed' ? t('sess.completed') : s.status === 'failed' ? t('sess.failed') : s.status === 'stopped' ? t('sess.stopped') : s.status === 'unknown' ? tp('unknown') : s.outcome === 'completed' ? t('sess.completed') : s.outcome === 'failed' ? t('sess.failed') : s.outcome === 'aborted' ? t('sess.aborted') : t('sess.idle');
     // The tool each session comes from: one glyph in the list, a glyph and a name in the details panel.
@@ -1234,6 +1220,41 @@ W.sessions = {
       document.addEventListener('keydown', onKey);
       openDetail = { id: s.id, titleEl: title, hadTitle: !!s.title, dismiss };
     };
+    const sync = (sessions) => {
+        // keep an open details dialog's heading in sync with the latest frame: a title that was shared and is now
+        // removed (title sharing turned off) closes the dialog instead of keeping the stale title. A session missing
+        // from a frame leaves the dialog open, as before: it may have just ended while it is being read.
+        if (openDetail) {
+          const s = sessions.find((x) => x.id === openDetail.id);
+          if (s && openDetail.hadTitle && !s.title) { const d = openDetail; openDetail = null; d.dismiss(); }
+          else if (s) { openDetail.titleEl.textContent = titleOf(s); openDetail.hadTitle = !!s.title; }
+        }
+    };
+    const close = () => { openDetail?.dismiss(); openDetail = null; };
+    return { titleOf, folderOf, statusText, toolIcon, openDetails, sync, close };
+}
+
+registerWorkCards(sessionDetails);
+
+W.sessions = {
+  needs: ['work', 'tick'],
+  create(box, { o }) {
+    // The WorkBuddy light lives in this widget's own header and only exists while WorkBuddy sessions and task
+    // progress are both shared. A grey dot would say "nothing to report", not "this is turned off".
+    // Nothing is judged before the first work frame, so the dot is hidden until one arrives: a green dot on a phone
+    // that cannot see the computer would claim "all clear" about work it knows nothing about.
+    const light = cfg.workBuddy?.sessions === true && cfg.workBuddy.showProgress === true ? h('span', 'wb-light') : null;
+    const { titleOf, folderOf, statusText, toolIcon, openDetails, sync, close } = sessionDetails();
+    if (light) light.hidden = true;
+    // The last colour written, not the dataset's: the first paint must name itself to a screen reader even when it is
+    // green, which is also the colour a fresh span would carry — a comparison against the DOM would skip that write.
+    let painted = null;
+    const sum = h('span', 'w-sum');
+    const head = h('div', 'w-head', h('span', 's-label', t('w.sessions')), light, sum);
+    // Grid (the default): as many sessions side by side as fit; List: one per row, with room for the whole title (#1147)
+    const list = h('div', 's-list' + (o.layout === 'list' ? ' s-rows' : ''), h('div', 'empty', t('sess.waitingData')));
+    box.append(head, list);
+    box.style.setProperty('--c', '#d97757');
     return {
       update() {
         const sessions = D.work?.sessions;
@@ -1317,15 +1338,9 @@ W.sessions = {
           return row;
         }) : [h('div', 'empty', t('w.noAiSessions'))];
         list.replaceChildren(...rows);
-        // keep an open details dialog's heading in sync with the latest frame: a title that was shared and is now
-        // removed (title sharing turned off) closes the dialog instead of keeping the stale title. A session missing
-        // from a frame leaves the dialog open, as before: it may have just ended while it is being read.
-        if (openDetail) {
-          const s = sessions.find((x) => x.id === openDetail.id);
-          if (s && openDetail.hadTitle && !s.title) { const d = openDetail; openDetail = null; d.dismiss(); }
-          else if (s) { openDetail.titleEl.textContent = titleOf(s); openDetail.hadTitle = !!s.title; }
-        }
+        sync(sessions);
       },
+      destroy: close,
     };
   },
 };

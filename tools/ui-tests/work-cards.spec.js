@@ -1,0 +1,121 @@
+const { test, expect } = require('@playwright/test');
+
+async function seed(page) {
+  await page.goto('/panel/style.css');
+  await page.evaluate(() => {
+    localStorage.clear();
+    const tile = (type,x,y,w,h) => ({ id:type+x, type, x,y,w,h,options:{} });
+    localStorage.setItem('pb-demo-config', JSON.stringify({
+      display:{language:'ko'}, night:{enabled:false}, rules:[],
+      shortcuts:['orca-session-select','orca-session-open-completed','orca-sessions-refresh'].map(id=>({id,label:id})),
+      pages:[{ id:'home',title:'Home',widgets:[tile('orca-sessions',0,0,7,6),tile('work-alert',7,0,4,2),tile('orca-sessions',7,2,2,2)] },
+        {id:'orca-sessions',title:'Orca',widgets:[{...tile('html',0,0,12,6),id:'orca-session-list',options:{orcaControl:true}}]}]
+    }));
+  });
+}
+
+test('recommended widgets, original presets and searchable archive preserve catalog identity',async({page})=>{
+  await page.setViewportSize({width:1320,height:970});
+  await seed(page);
+  await page.goto('/settings/#pages');
+  const list=page.locator('#palette');
+  await expect(list.locator('.pal:visible')).toHaveCount(12);
+  await expect(list.locator('[data-widget="orca-sessions"]')).toBeVisible();
+  const modes=page.locator('#paletteModes');
+  const ids=[];
+  for(const mode of ['library','extensions']){
+    await modes.locator('[data-mode="'+mode+'"]').click();
+    for (const toggle of await list.locator('[aria-expanded]').all()) await toggle.click();
+    ids.push(...await list.locator('.pal').evaluateAll(rows=>rows.map(r=>r.dataset.widget)));
+  }
+  expect(new Set(ids).size).toBe(160);
+  expect(ids.length).toBe(160);
+  await page.locator('[data-mode="recommended"]').first().click();
+  const group=list.locator('.pal-family').filter({has:page.locator('[data-widget="quotas"]')});
+  await group.locator('[aria-expanded]').click();
+  await expect(group.locator('[data-widget="codexbar"]')).toBeVisible();
+  const query=page.locator('#palSearch');
+  await query.fill('pet');
+  await expect(list.locator('[data-widget="pet"]')).toBeVisible();
+  await query.fill('작업 알림');
+  await list.locator('[data-widget="work-alert"]').click();
+  await expect(page.locator('#inspector')).toContainText('작업 알림');
+  await query.fill('not-a-widget-9999');
+  await expect(list.getByRole('status')).toBeVisible();
+});
+
+async function open(page) {
+  await seed(page);
+  await page.goto('/panel/');
+  await expect(page.locator('.work-cards')).toHaveCount(3);
+  await page.evaluate(async()=>{
+    const m=window.m=await import('/panel/main.js');
+    window.onAppPause(true);
+    m.setOnline(true);
+    const original=window.fetch;
+    window.sent=[];
+    window.fetch=(url,init)=>{
+      if (!String(url).includes('/run/')) return original(url,init);
+      window.sent.push([url,init.method]);
+      return Promise.resolve(Response.json({ok:true}));
+    };
+    const stamp=m.agentClock();
+    m.D.work={sessions:[]};
+    m.D.push={'orca-sessions':{data:{ok:true,updatedAt:stamp,sessions:[
+      {id:1,title:'읽은 세션',project:'보관',state:'done'},
+      {id:2,title:'새 모바일 빌드 완료',project:'PhoneBox',agent:'Codex',state:'done',reviewPending:true,reviewId:22,completedAt:stamp},
+      {id:3,title:'아이패드 UI 수정 확인',project:'PhoneBox',agent:'Claude',state:'waiting'},
+      {id:4,title:'단위 테스트',project:'개발',agent:'Codex',state:'working'}
+    ]}}};
+    m.emit('push');
+  });
+}
+test('Orca navigation, search, single request, receipt matching and stale session protection', async({page})=>{
+  await open(page);
+  const full=page.locator('.w-orca-sessions').first(), rows=full.locator('.work-entry');
+  await expect(rows).toHaveCount(3);
+  await expect(rows.first()).toContainText('입력 필요');
+  await full.getByText('지난 세션').click();
+  await expect(rows).toHaveCount(1);
+  await full.getByText('현재·최근').click();
+  await full.getByRole('searchbox').fill('단위');
+  await expect(rows).toHaveCount(1);
+  await full.getByRole('searchbox').clear();
+  await rows.nth(1).locator('button').click();
+  await expect(rows.first().locator('button')).toBeDisabled();
+  expect(await page.evaluate(()=>window.sent)).toEqual([['/agent/api/run/orca-session-open-completed?value=22','POST']]);
+  await page.evaluate(()=>{m.D.push['orca-session-result']={data:{at:100,ok:true,reviewId:33}};m.emit('push');});
+  await expect(rows.first().locator('button')).toBeDisabled();
+  await page.evaluate(()=>{m.D.push['orca-session-result']={data:{at:101,ok:false,reviewId:22}};m.emit('push');});
+  await expect(rows.nth(1)).toContainText('새 완료');
+  await expect(rows.first().locator('button')).toBeEnabled();
+  await page.evaluate(()=>{m.D.push['orca-sessions'].data.updatedAt-=50000;m.emit('push');});
+  await expect(full).toContainText('갱신 필요');
+  await expect(rows).toHaveCount(0);
+});
+test('one next action, priority, dismissal, details and privacy on lock',async({page})=>{
+  await open(page);
+  const alert=page.locator('.w-work-alert');
+  await page.evaluate(()=>{m.D.work.sessions=[{id:'a',tool:'codex',title:'웹 테스트',status:'failed',since:m.agentClock()}];m.emit('work');});
+  await expect(alert).toContainText('입력 필요');
+  await alert.getByLabel('이 알림만 지우기').click();
+  await expect(alert).toContainText('작업 실패');
+  await alert.locator('strong').click();
+  await expect(page.locator('.session-panel')).toContainText('웹 테스트');
+  await page.evaluate(()=>{m.D.state={...m.D.state,macSession:{locked:true}};m.emit('state');});
+  await expect(page.locator('.session-panel')).toHaveCount(0);
+  await expect(alert).toContainText('화면 잠김');
+  await expect(page.locator('.work-entry')).toHaveCount(0);
+});
+
+for(const [width,height] of [[780,360],[1194,834],[390,844]]) test('layout fits at '+width, async({page})=>{
+  await page.setViewportSize({width,height});
+  await open(page);
+  await expect(page.locator('#ptitle')).not.toHaveClass(/\bon\b/);
+  await expect(page.locator('.work-cards.compact').last()).toContainText('입력 필요');
+  for(const theme of ['default','white']){
+    await page.evaluate(theme=>document.body.dataset.theme=theme,theme);
+    if(process.env.PB_SHOTS)await page.screenshot({path:process.env.PB_SHOTS+'/'+theme+width+'.png'});
+    expect(await page.locator('.work-cards').evaluateAll(els=>els.every(b=>b.scrollWidth<=b.clientWidth+1))).toBe(true);
+  }
+});

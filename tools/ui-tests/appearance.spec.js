@@ -70,7 +70,7 @@ test('flat appearance has independent rounded corners, spacing and padding',asyn
   expect(await css(page.locator('.w-note'),'backgroundImage')).toBe('none');
 });
 
-test('glass appearance is opt-in, translucent and never blurs the background',async({page})=>{
+test('default sheen and glass preset have distinct gradients without backdrop blur',async({page})=>{
   const pages=[{id:'appearance',title:'Appearance',widgets:[
     {id:'stat',type:'stat',x:0,y:0,w:6,h:6,options:{metric:'cpu'}},
     {id:'note',type:'note',x:6,y:0,w:6,h:6,options:{text:'Appearance sample'}}
@@ -78,7 +78,8 @@ test('glass appearance is opt-in, translucent and never blurs the background',as
   const stat=page.locator('.w-stat'),note=page.locator('.w-note');
   await show(page,{pages});
   await expect(stat).not.toHaveAttribute('data-widget-surface','glass');
-  expect(await css(stat,'backgroundImage')).toBe('none');
+  expect(await css(stat,'backgroundImage')).toContain('linear-gradient(142deg');
+  expect(await css(stat,'backdropFilter')).toBe('none');
   const noteColour=await css(note,'backgroundImage');
 
   await show(page,{pages,display:{appearance:{style:'glass'}}});
