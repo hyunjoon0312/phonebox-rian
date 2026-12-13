@@ -3,6 +3,37 @@ using Xunit;
 
 public sealed class MacPanelSessionTests
 {
+    [Fact]
+    public void LockWaitsForConfirmationAndSkipsAnAlreadyLockedSession()
+    {
+        int calls = 0, delays = 0;
+        void Request() => MacSessionLock.RequestLock(() => calls++, () => Assert.Fail("Unexpected fallback"),
+            () => delays >= 2, _ => delays++);
+        Request();
+        Request();
+        Assert.Equal(1, calls);
+        Assert.Equal(2, delays);
+    }
+
+    [Fact]
+    public void LockUsesShortcutWhenNativeFunctionIsMissing()
+    {
+        bool locked = false;
+        MacSessionLock.RequestLock(() => throw new EntryPointNotFoundException(), () => locked = true,
+            () => locked, _ => Assert.Fail("Already confirmed"));
+        Assert.True(locked);
+    }
+
+    [Fact]
+    public void UnconfirmedLockFailsWithoutAnotherRequest()
+    {
+        int requests = 0, elapsed = 0;
+        Assert.Throws<InvalidOperationException>(() => MacSessionLock.RequestLock(() => requests++, () => requests++,
+            () => null, ms => elapsed += ms));
+        Assert.Equal(1, requests);
+        Assert.InRange(elapsed, 1, 1500);
+    }
+
     [Theory]
     [InlineData("ersinkoc/phonebox", true)]
     [InlineData(" ErsinKoc/PhoneBox/ ", false)]

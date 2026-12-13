@@ -2685,8 +2685,8 @@ function renderCanvas(plan = null) {
         e.preventDefault();
         selectCanvasWidget(i);
       },
-      class: 'wb' + (i === selWidget ? ' sel' : ''), title: d.name, 'data-i': String(i) },
-      h('div', { class: 'wb-in' }, h('span', { class: 'wb-ico' }, rich(d.icon)), h('b', {}, d.name), h('small', {}, widgetSummary(w))),
+      class: 'wb' + (i === selWidget ? ' sel' : ''), title: d.name, 'aria-label': w.type === 'screen-lock' ? d.name : null, 'data-i': String(i) },
+      h('div', { class: 'wb-in' }, h('span', { class: 'wb-ico' }, rich(d.icon)), ...(w.type === 'screen-lock' && ww === 1 ? [] : [h('b', {}, d.name), h('small', {}, widgetSummary(w))])),
       h('span', { class: 'rz', title: 'Resize' }));
     el.style.gridArea = `${at.y + 1} / ${at.x + 1} / span ${hh} / span ${ww}`;
     el.addEventListener('pointerdown', (e) => startDrag(e, w, i, e.target.classList.contains('rz') ? 'resize' : 'move'));
@@ -2818,6 +2818,10 @@ function startDrag(e, w, i, mode) {
     } else {
       if (dx) ww = Math.max(Math.min(d.minW, cols), Math.min(cols - s.x, s.w + dx));
       if (dy && !clipped) hh = Math.max(Math.min(d.minH, rows), Math.min(rows - s.y, s.h + dy));
+      if (w.type === 'screen-lock') {
+        const delta = Math.abs(dx) >= Math.abs(dy) ? dx : dy;
+        ww = hh = Math.max(1, Math.min(2, s.w + delta, cols - x, rows - y));
+      }
     }
     if ((x !== next.x || y !== next.y || ww !== next.w || hh !== next.h) && !overlaps(p, w, x, y, ww, hh, position)) {
       next = { x, y, w: ww, h: hh };
@@ -2899,6 +2903,28 @@ function renderInspector() {
   const autoPlan = () => (uprightOn() && !ownUpright(p) ? uprightPlan(p) : null);
   const shownPlan = autoPlan();
   const at = shownPlan ? shownPlan.get(w) : place(w);
+  const lockSize = () => h('div', { class: 'field', style: { flex: '2' } }, h('label', {}, t('s.lockWidget.size')),
+    h('select', { disabled: !at, onchange: (e) => {
+      const start = autoPlan();
+      const cur = start ? start.get(w) : place(w);
+      if (!cur) return;
+      const size = Number(e.target.value);
+      // Keep the original cell within the key, including at the right and bottom edges.
+      for (let y = cur.y; y >= Math.max(0, cur.y - size + 1); y--) {
+        for (let x = cur.x; x >= Math.max(0, cur.x - size + 1); x--) {
+          if (x + size > gridCols() || y + size > gridRows() ||
+              overlaps(p, w, x, y, size, size, start ? (o) => start.get(o) || null : place)) continue;
+          if (start) applyUpright(p, start);
+          Object.assign(cur, { x, y, w: size, h: size });
+          changed(); renderCanvas(); renderInspector();
+          $('inspector').querySelector('select')?.focus();
+          return;
+        }
+      }
+      e.target.value = String(cur.w);
+      toast(t('s.js.doesNotFit'), true);
+    } }, h('option', { value: '1', selected: at?.w === 1 }, t('s.lockWidget.small')),
+         h('option', { value: '2', selected: at?.w === 2 }, t('s.lockWidget.large'))));
   const num = (key, label, min, max) => h('div', { class: 'field', style: { flex: '1' } }, h('label', {}, label),
     h('input', { type: 'number', min, max, value: at ? at[key] : '', disabled: !at, onchange: (e) => {
       const start = autoPlan();
@@ -2927,7 +2953,8 @@ function renderInspector() {
           changed(); renderCanvas(); renderInspector();
         } }, t(uprightOn() ? 's.js.leaveOffUpright' : 's.js.leaveOffLandscape'))] : []),
         h('button', { class: 'btn sm', onclick: () => {
-          const spot = newWidgetSpot(p, w.w, w.h, d.minW, d.minH);
+          const spot = w.type === 'screen-lock' ? newWidgetSpot(p, w.w, w.h, w.w, w.h)
+            : newWidgetSpot(p, w.w, w.h, d.minW, d.minH);
           if (!spot) { toast(t('s.js.noFreeSpaceCopy'), true); return; }
           const copy = { ...JSON.parse(JSON.stringify(w)), id: '', ...spot };
           if (!spot.upright) delete copy.upright;
@@ -2956,7 +2983,8 @@ function renderInspector() {
         ? [appearanceEditor(w, () => [cfg.display?.appearance, p.appearance], t('s.js.widgetAppearance'), true)]
         : [...d.options.filter((o) => optionShown(w, d, o)).flatMap((o) => [...(o.section ? [h('h4', { class: 'opt-section' }, o.section)] : []), optionField(w, o)]),
           h('div', { class: 'row', style: { gap: '8px' } }, num('x', t('s.js.col'), 0, gridCols() - 1), num('y', t('s.js.row'), 0, gridRows() - 1),
-            num('w', t('s.js.width'), d.minW, gridCols()), num('h', t('s.js.height'), d.minH, gridRows()))])))
+            ...(w.type === 'screen-lock' ? [lockSize()] : [
+              num('w', t('s.js.width'), d.minW, gridCols()), num('h', t('s.js.height'), d.minH, gridRows())]))])))
 }
 
 /** Card types that can ask a Smart Stack for attention (#1491). */

@@ -3301,3 +3301,19 @@ body.mac-clock #nClock[data-style="analog"] {
 .sess:is(.waiting, .failed) .sess-meta { color: var(--text); font-size: 12px; font-weight: 600; }
 .sess.waiting .sess-meta { color: #ffd79b; }
 body[data-theme="white"] .sess.waiting .sess-meta, body.e-ink .sess.waiting .sess-meta { color: var(--text); }
+
+/* The whole glass tile is the key. Only the four-cell size has a caption. */
+.screen-lock-key {
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  gap: 6cqmin; width: 100%; height: 100%; padding: 0; border: 0; border-radius: inherit;
+  background: transparent; color: var(--text); cursor: pointer; touch-action: manipulation;
+}
+.screen-lock-key .ico { width: 50cqmin; height: 50cqmin; stroke-width: 1.8; }
+.screen-lock-key span { display: none; font-weight: 600; font-size: clamp(12px, 12cqmin, 19px); line-height: 1.25; white-space: nowrap; }
+@container (min-width: 84px) and (min-height: 72px) {
+  .screen-lock-key span { display: block; }
+  .screen-lock-key:has(span) .ico { width: 39cqmin; height: 39cqmin; }
+}
+.screen-lock-key:focus-visible { outline: 3px solid currentColor; outline-offset: -4px; }
+.screen-lock-key:active { background: var(--card-hi); }
+.screen-lock-key:disabled { opacity: .55; cursor: wait; }

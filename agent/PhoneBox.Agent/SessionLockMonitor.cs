@@ -65,6 +65,30 @@ internal static class MacSessionLock
     [DllImport("/System/Library/Frameworks/CoreGraphics.framework/CoreGraphics")]
     private static extern double CGEventSourceSecondsSinceLastEventType(int state, uint eventType);
 
+    // Display sleep alone does not lock accounts configured with a password delay.
+    [DllImport("/System/Library/PrivateFrameworks/login.framework/login")]
+    private static extern void SACLockScreenImmediate();
+
+    internal static void RequestLock(Action keyboardFallback) =>
+        RequestLock(SACLockScreenImmediate, keyboardFallback, IsLocked, Thread.Sleep);
+
+    internal static void RequestLock(Action immediate, Action keyboardFallback, Func<bool?> locked, Action<int> delay)
+    {
+        if (locked() == true) return;
+        try { immediate(); }
+        catch (Exception e) when (e is EntryPointNotFoundException or DllNotFoundException)
+        {
+            keyboardFallback();
+        }
+        // Allow the WindowServer session dictionary to catch up. Never retry a late lock.
+        for (var i = 0; i < 30; i++)
+        {
+            if (locked() == true) return;
+            delay(50);
+        }
+        if (locked() != true) throw new InvalidOperationException("macOS did not confirm screen lock.");
+    }
+
     public static bool? IsLocked()
     {
         if (!OperatingSystem.IsMacOS()) return null;

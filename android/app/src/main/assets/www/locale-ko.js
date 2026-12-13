@@ -1631,6 +1631,8 @@ window.PhoneBoxLocaleData = Object.assign(window.PhoneBoxLocaleData || {}, {
       "Live microphone, camera and recording indicators.": "라이브 마이크, 카메라 및 녹화 지시자.",
       "Live spectrum analyzer of the sound the PC is playing: segmented bars with falling peak caps (Windows and Linux).": "PC가 재생하는 소리의 라이브 스펙트럼 분석기: 피크 캡이 내려가는 세그먼트 바 ( Windows, Linux ).",
       "Load countries first…": "국가 먼저로드...",
+      "Screen lock": "화면 잠금",
+      "Tap once to lock the connected computer.": "한 번 누르면 연결된 컴퓨터 화면이 잠깁니다.",
       "Lock and displays": "잠금 및 디스플레이",
       "Lock the computer or switch its displays off.": "컴퓨터를 잠그거나 디스플레이를 끄십시오.",
       "Long break after every ... focus sessions (0 = never)": "... 초점 세션 후 긴 휴식 (0 = 결코)",

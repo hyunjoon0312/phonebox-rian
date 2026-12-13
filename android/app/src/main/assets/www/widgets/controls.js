@@ -49,6 +49,27 @@ const button = (label, click, name = label, locked = () => false) => {
   b.onclick = async () => { haptic(); b.disabled = true; try { await click(); } catch (e) { fail(e); } finally { b.disabled = locked(); } };
   return b;
 };
+W['screen-lock'] = {
+  needs: [],
+  create(box, { at, w }) {
+    const pos = at || w;
+    const key = h('button', 'screen-lock-key', icon('lock'));
+    key.type = 'button';
+    key.setAttribute('aria-label', t('s.lockWidget.action'));
+    if (pos.w >= 2 && pos.h >= 2) key.append(h('span', null, t('s.lockWidget.title')));
+    key.onclick = async () => {
+      if (key.disabled) return;
+      key.disabled = true;
+      key.setAttribute('aria-busy', 'true');
+      try { haptic(); await deckCommand('lock'); }
+      catch { toast(t('s.lockWidget.failed'), 'err'); }
+      finally { key.disabled = false; key.removeAttribute('aria-busy'); }
+    };
+    box.append(key);
+    return {};
+  },
+};
+
 const selectedPlayer = (data, options) => {
   const chosen = options.player || store.get('control-player', '');
   return data.media?.find(p => p.id === chosen) || (!options.player ? data.media?.[0] : null);

@@ -26,7 +26,8 @@ public static class Shortcuts
 #if WINDOWS
         LockWorkStation();
 #else
-        if (OperatingSystem.IsMacOS()) Unix("pmset", "displaysleepnow");
+        if (OperatingSystem.IsMacOS())
+            MacSessionLock.RequestLock(() => KeySender.MacKeyCode(12, ["control down", "command down"]));
         else if (Sh.Run("loginctl", "lock-session") is null) Unix("xdg-screensaver", "lock");
 #endif
     }
