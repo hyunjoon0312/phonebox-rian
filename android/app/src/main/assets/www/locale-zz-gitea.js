@@ -272,7 +272,7 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
     },
     "catalog": {
       "Gitea": "Gitea",
-      "Review requests, your pull requests with CI and unread notifications from your own Gitea server (read-only; needs a server address and an access token, see docs/GITEA.md).": "검토 요청, CI가 포함된 풀 요청, 내 Gitea 서버의 읽지 않은 알림 (읽기 전용; 서버 주소와 액세스 토큰 필요, docs/GITEA.md 참고)."
+      "Review requests, your pull requests with CI and unread notifications from your own Gitea server (read-only; needs a server address and an access token, see docs/GITEA.md).": "내 Gitea 서버의 리뷰 요청과 자동 검사 결과, 읽지 않은 알림을 확인합니다. 읽기 전용입니다."
     }
   },
   "id": {

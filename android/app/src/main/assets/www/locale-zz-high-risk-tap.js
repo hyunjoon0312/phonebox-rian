@@ -16,7 +16,7 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
   "vi": { "strings": { "s.approvals.confirmHighRiskSecondTap": "Xác nhận Cho phép rủi ro cao bằng lần chạm thứ hai" } },
   "zh": { "strings": { "s.approvals.confirmHighRiskSecondTap": "高风险的“允许”需再点一次确认" } },
   "ja": { "strings": { "s.approvals.confirmHighRiskSecondTap": "高リスクの「許可」は2回目のタップで確定する" } },
-  "ko": { "strings": { "s.approvals.confirmHighRiskSecondTap": "고위험 허용은 한 번 더 탭해서 확인" } },
+  "ko": { "strings": { "s.approvals.confirmHighRiskSecondTap": "위험한 작업은 허용을 한 번 더 눌러 확인" } },
   "id": { "strings": { "s.approvals.confirmHighRiskSecondTap": "Konfirmasi Izinkan berisiko tinggi dengan ketukan kedua" } },
   "th": { "strings": { "s.approvals.confirmHighRiskSecondTap": "ยืนยันการอนุญาตที่มีความเสี่ยงสูงด้วยการแตะครั้งที่สอง" } },
   "uk": { "strings": { "s.approvals.confirmHighRiskSecondTap": "Підтверджувати ризиковане «Дозволити» другим дотиком" } },

@@ -27,11 +27,12 @@
   <div id="ovGrid"></div>
 </div>
 
-<div class="p-sheet" id="pSheet" role="dialog" aria-labelledby="psTitle" hidden>
+<div id="processShade" aria-hidden="true" hidden></div>
+<div class="p-sheet" id="pSheet" role="dialog" aria-modal="true" aria-labelledby="psTitle" aria-describedby="psSub" hidden>
   <div class="ps-head">
     <div class="p-ico" id="psIco"></div>
     <div class="ps-title"><b id="psTitle"></b><small id="psSub"></small></div>
-    <button class="ps-btn danger" id="psAll" data-i18n="panel.endAll">End all</button>
+    <button class="ps-btn danger" id="psAll" aria-describedby="psTitle psSub" disabled data-i18n="panel.endAll">End all</button>
     <button class="ps-btn" id="psClose" data-i18n-aria="panel.close" aria-label="Close"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg></button>
   </div>
   <div class="ps-list" id="psList"></div>
@@ -240,6 +241,7 @@
 <script src="locale-zz-media-source.js"></script>
 <script src="locale-zz-pc-look.js"></script>
 <script src="locale-zz-camera-enlarge.js"></script>
+<script src="locale-zz-layout.js"></script>
 <script src="i18n.js"></script>
 <script src="icons.js"></script>
 <script type="module" src="main.js"></script>

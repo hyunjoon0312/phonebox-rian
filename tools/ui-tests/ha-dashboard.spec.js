@@ -208,15 +208,26 @@ test('held upright, the dashboard\'s frame is taller than wide, so the dashboard
   await page.close();
 });
 
+// Count documents served, so a temporarily detached frame or about:blank cannot
+// look like a successful reload. Use a real, readable local response for each load.
+async function serveDashboard(page, server) {
+  let loads = 0;
+  await page.route(server + '/desk-panel/home?kiosk', route => route.fulfill({
+    contentType: 'text/html',
+    body: '<p id="load-number">' + (++loads) + '</p>',
+  }));
+  return page.frameLocator('.w-hadash iframe').locator('#load-number');
+}
+
 test('turning the phone upright and back keeps the open dashboard loaded', async ({ browser, baseURL }) => {
   const server = new URL(baseURL).origin;
   const page = await browser.newPage({ viewport: { width: 780, height: 360 } });
   const errors = []; page.on('pageerror', (e) => errors.push(String(e)));
+  const load = await serveDashboard(page, server);
   await open(page, '/panel/', { dashboard: 'desk-panel/home' }, { url: server, token: null });
   const frame = page.locator('.w-hadash iframe');
   await expect(frame).toHaveAttribute('src', server + '/desk-panel/home?kiosk');
-  // a mark inside the dashboard's own page: it is gone if the frame loads again
-  await expect.poll(() => frame.evaluate((f) => { try { f.contentWindow.pbMark = 'loaded once'; return true; } catch (_) { return false; } })).toBe(true);
+  await expect(load).toHaveText('1');
   const area = () => page.locator('.w-hadash').evaluate((b) => b.style.gridArea);
   const landscape = await area();
   for (const size of [{ width: 360, height: 780 }, { width: 780, height: 360 }]) {
@@ -224,7 +235,7 @@ test('turning the phone upright and back keeps the open dashboard loaded', async
     await expect.poll(area).not.toBe(size.width < size.height ? landscape : 'x');
     await page.waitForTimeout(300);
     await expect(page.locator('.w-hadash iframe')).toHaveCount(1);
-    expect(await frame.evaluate((f) => f.contentWindow.pbMark)).toBe('loaded once');
+    await expect(load).toHaveText('1');
   }
   expect(await area()).toBe(landscape);
   await expect(page.locator('.ha-parking iframe')).toHaveCount(0);
@@ -271,23 +282,26 @@ test('a dashboard parked during an outage still loads again when its server answ
   const server = new URL(baseURL).origin;
   const page = await browser.newPage({ viewport: { width: 780, height: 360 } });
   await page.clock.install();
+  const load = await serveDashboard(page, server);
   await open(page, '/panel/', { dashboard: 'desk-panel/home' }, { url: server, token: null });
   const frame = page.locator('.w-hadash iframe');
   await expect(frame).toHaveAttribute('src', server + '/desk-panel/home?kiosk');
-  await expect.poll(() => frame.evaluate((f) => { try { f.contentWindow.pbMark = 'before the outage'; return true; } catch (_) { return false; } })).toBe(true);
+  await expect(load).toHaveText('1');
   // the server stops answering; the open dashboard stays on screen
+  const offline = page.waitForEvent('requestfailed', request => request.url() === server + '/manifest.json');
   await page.route(server + '/manifest.json', (r) => r.abort());
   await page.clock.runFor(61_000);
-  await page.waitForTimeout(500);
+  await offline;
   await page.clock.runFor(1_000);
   // the phone turns upright: the frame moves to the new page as it is
   const area = () => page.locator('.w-hadash').evaluate((b) => b.style.gridArea);
   const landscape = await area();
   await page.setViewportSize({ width: 360, height: 780 });
   await expect.poll(async () => { await page.clock.runFor(500); return area(); }).not.toBe(landscape);
-  expect(await frame.evaluate((f) => f.contentWindow.pbMark)).toBe('before the outage');
+  await expect(load).toHaveText('1');
   // the server answers again: the dashboard loads again, as it does without a turn
   await page.unroute(server + '/manifest.json');
-  await expect.poll(async () => { await page.clock.runFor(16_000); return frame.evaluate((f) => f.contentWindow.pbMark); }).toBeUndefined();
+  await page.clock.runFor(16_000);
+  await expect(load).toHaveText('2');
   await page.close();
 });

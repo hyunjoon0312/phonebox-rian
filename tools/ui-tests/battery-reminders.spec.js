@@ -252,7 +252,9 @@ for (const width of [320, 1280]) {
     expect(bounds.y).toBeGreaterThan(0);
     for (const selector of ['#ptitle', '#navChip']) {
       const control = await page.locator(selector).boundingBox();
-      expect(bounds.y).toBeGreaterThanOrEqual(control.y + control.height);
+      // A page name may sit below the grid beside the page dots, or above it during a scrub.
+      const clear = bounds.y >= control.y + control.height || bounds.y + bounds.height <= control.y;
+      expect(clear, 'battery reminder must leave ' + selector + ' clear').toBe(true);
     }
     expect(bounds.x).toBeGreaterThan(0);
     expect(bounds.x + bounds.width).toBeLessThan(width);

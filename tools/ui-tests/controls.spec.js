@@ -359,6 +359,7 @@ test('power controls hide hibernate by default and show it when enabled', async 
 test('unconfigured power and audio listening remain disabled', async ({ page }) => {
   await show(page, 'power-controls');
   await expect(page.getByRole('button', { name: /Hold:/ })).toHaveCount(3);
+  await expect(page.getByText('Enable power controls in desktop settings', { exact: true })).toHaveCount(1);
   for (const button of await page.getByRole('button', { name: /Hold:/ }).all()) await expect(button).toBeDisabled();
   await show(page, 'pc-listen');
   await expect(page.getByRole('button', { name: 'Listen', exact: true })).toBeDisabled();

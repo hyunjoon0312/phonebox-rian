@@ -1,257 +1,182 @@
-import { API, D, PREVIEW, api, cfg, cfgVersion, h, icon, loadConfig, online, rich, t, toast } from '../main.js';
-import { pcKey } from './desk.js';
+'use strict';
 
-const text = (key, vars) => t('gridEdit.' + key, vars);
-function button(label, content, click) {
-  const b = h('button', null, content);
-  b.type = 'button';
-  b.setAttribute('aria-label',label);
-  b.title = label;
-  b.onclick = click;
-  return b;
-}
+// Loaded only by settings.html. Edits share the page's draft, Save and Revert.
+function shortcutGridEditor(w, set) {
+  const tr = (key, vars) => t('gridEdit.' + key, vars);
+  const newId = () => 'grid-' + Array.from(crypto.getRandomValues(new Uint8Array(16)), b => b.toString(16).padStart(2, '0')).join('');
+  const name = s => s.label || s.name || s.id || t('s.k.newShortcut');
+  const face = s => {
+    const el = h('span', { class: 'sg-face', 'aria-hidden': 'true' });
+    paintDeckIcon(el, s);
+    return el;
+  };
+  const root = h('div', { class: 'field sg-editor' });
+  const add = h('button', { type: 'button', class: 'btn primary sm grid-new', onclick: openPicker }, icon('plus'), tr('new'));
+  const status = h('span', { role: 'status', class: 'hint' });
+  const ids = Array.isArray(w.options?.ids) ? w.options.ids : [];
+  let auto = !ids.length && !w.options?.emptyGrid;
+  // Match the panel's automatic grid. Only the session card can supply a session or review id.
+  const available = () => cfg.shortcuts.filter(s => !/^orca-session-(?:select|review|open-completed)$/.test(s.id));
+  let items = auto ? available() : ids.map(id => cfg.shortcuts.find(s => s.id === id)).filter(Boolean);
+  let dragging = null;
 
-// This is a draft, deliberately independent of keyButton (which can run a command on a long press).
-export function gridEditor(page, w, selected, columns) {
-  let overlay, origin;
-  const trigger = button(text('edit'), icon('plus'), open);
-  trigger.className = 'grid-edit';
-  trigger.setAttribute('aria-haspopup', 'dialog');
-  function close() {
-    overlay?.remove();
-    overlay = null;
-    if (trigger.isConnected) trigger.focus({preventScroll:true});
+  function commit(next, all, message, focusIndex, action) {
+    if (auto && !all) set('keepPins', true);
+    auto = all;
+    items = next;
+    const selected = auto ? [] : items.map(s => s.id || (s.id = newId()));
+    set('emptyGrid', !auto && !selected.length);
+    set('ids', selected);
+    draw();
+    status.textContent = message || '';
+    const row = root.querySelectorAll('.sg-row')[focusIndex];
+    (row?.querySelector('[data-act="' + action + '"]:enabled') || row?.querySelector('button:enabled') || add).focus();
   }
-  function sync() {
-    trigger.disabled = PREVIEW || !online || !!D.state?.macSession?.locked;
-    if (overlay && (trigger.disabled || pcKey() !== origin || !trigger.isConnected)) close();
+
+  function move(from, to, action) {
+    if (from === null || from === to || to < 0 || to >= items.length) return;
+    const next = items.slice(), [key] = next.splice(from, 1);
+    next.splice(to, 0, key);
+    commit(next, false, tr('moved', { name: name(key), n: to + 1 }), to, action);
   }
-  function open() {
-    if (trigger.disabled || overlay) return;
-    origin = pcKey();
-    const version = cfgVersion;
-    const all = cfg.shortcuts || [];
-    const draft = [...selected];
-    let width = columns, mode = '', busy = false, apps, loading = false, dirty = false;
-    const cancel = button(text('cancel'), text('cancel'),close);
-    const save = button(text('save'), text('save'),commit);
-    const heading = h('h2',null,text('title'));
-    const header = h('div','grid-head',cancel,heading,save);
-    const modes = ['arrange','pick','web'];
-    if (D.state?.os === 'macos') modes.push('app');
-    const tabs = h('div','grid-modes',modes.map(key=>{
-      const b = button(text(key),text(key),()=>show(key));
-      b.dataset.mode=key;
-      return b;
-    }));
-    const panel = h('div','grid-picker');
-    const status = h('div','grid-feedback');
-    status.setAttribute('role','status');
-    const dialog = h('div','grid-dialog',header,tabs,panel,status);
-    dialog.setAttribute('role','dialog');
-    dialog.setAttribute('aria-modal','true');
-    dialog.setAttribute('aria-label',text('title'));
-    const back = overlay = h('div','session-backdrop grid-shade',dialog);
-    const alive = () => overlay === back && origin === pcKey() && online && !D.state?.macSession?.locked;
-    back.onclick = e=>{ if (e.target===back) close(); };
-    back.onkeydown = e=>{
-      if (e.key==='Escape') return;
-      e.stopPropagation();
-      if (e.key!=='Tab') return;
-      const controls = [...dialog.querySelectorAll('button:enabled,input:enabled,select:enabled')].filter(b=>b.getClientRects().length);
-      const first=controls[0], last=controls[controls.length-1];
-      if ((e.shiftKey && e.target===first) || (!e.shiftKey && e.target===last)) {
+
+  function draw() {
+    dragging = null;
+    const list = h('ol', { class: 'sg-list' });
+    items.forEach((key, i) => {
+      function control(action, glyph, onclick, disabled = false) {
+        const title = tr(action) + ' · ' + name(key);
+        return h('button', { type: 'button', 'data-act': action, title, 'aria-label': title, disabled, onclick }, icon(glyph));
+      }
+      const row = h('li', { class: 'sg-row', draggable: 'true' },
+        h('span', { class: 'sg-index' }, String(i + 1)), face(key), h('span', { class: 'sg-name', title: name(key) }, name(key)),
+        control('up', 'chevron-up', () => move(i, i-1, 'up'), i === 0),
+        control('down', 'chevron-down', () => move(i, i+1, 'down'), i === items.length-1),
+        control('remove', 'x', () => commit(items.filter((_, j) => j !== i), false,
+          tr('removed', { name: name(key) }), Math.min(i, items.length-2), 'remove')));
+      row.ondragstart = e => {
+        dragging = i;
+        e.dataTransfer.effectAllowed = 'move';
+        e.dataTransfer.setData('application/phonebox-grid-row', String(i));
+      };
+      row.ondragover = e => {
+        if (dragging === null || dragging === i) return;
         e.preventDefault();
-        (e.shiftKey ? last : first).focus();
-      }
-    };
-    function message(value='') {
-      status.textContent=value;
-      status.hidden=!value;
-      save.disabled=!dirty || busy;
-    }
-    function face(s) {
-      const pic = h('span','grid-face',s.icon ? rich(s.icon) : s.app ? null : icon('globe'));
-      if (s.app || s.iconRev != null) {
-        const img=h('img');
-        img.alt='';
-        img.loading='lazy';
-        img.onerror=()=>img.remove();
-        img.onload=()=>{ for (const child of [...pic.childNodes]) if (child!==img) child.remove(); };
-        pic.append(img);
-        img.src=API+(s.app?'/apps/icon?id='+encodeURIComponent(s.app)
-          :'/shortcuts/icon?id='+encodeURIComponent(s.id)+'&v='+encodeURIComponent(s.iconRev));
-      }
-      return pic;
-    }
-    const name = s=>s.label || s.id;
-    const rows = h('div','grid-arrange');
-    const count = h('span');
-    const select = h('select');
-    select.setAttribute('aria-label',text('columns'));
-    for(let n=1;n<=8;n++) select.append(new Option(text('cols',{n}),n));
-    select.value=width;
-    select.onchange=()=>{width=Number(select.value);dirty=true;message();};
-    function arrange() {
-      count.textContent=text('count',{n:draft.length});
-      rows.replaceChildren(...draft.map((s,i)=>{
-        function move(to,action) {
-          if (busy || to<0 || to>=draft.length || to===i) return;
-          draft.splice(i,1);
-          draft.splice(to,0,s);
-          dirty=true;
-          arrange();
-          const next=rows.children[to].querySelector('.'+action);
-          (next.disabled || action==='grid-grip' ? rows.children[to].querySelector('button:enabled') : next).focus();
-          message(text('moved',{name:name(s),n:to+1}));
-        }
-        const grip=h('span','grid-grip',h('i'),i+1);
-        grip.setAttribute('aria-hidden','true');
-        const label=h('span','grid-name',name(s));
-        const up=button(text('up')+' · '+name(s),icon('arrow-up'),()=>move(i-1,'grid-up'));
-        const down=button(text('down')+' · '+name(s),icon('arrow-up'),()=>move(i+1,'grid-down'));
-        up.className='grid-up'; down.className='grid-down';
-        up.disabled=!i; down.disabled=i===draft.length-1;
-        const remove=button(text('remove')+' · '+name(s),icon('x'),()=>{
-          draft.splice(i,1);
-          dirty=true;
-          arrange();
-          message(text('removed',{name:name(s)}));
-          (rows.children[Math.min(i,draft.length-1)]?.lastElementChild || tabs.children[1]).focus();
-        });
-        const row=h('div','grid-row',grip,face(s),label,up,down,remove);
-        // Only the numbered handle captures a drag. A swipe on the title scrolls the list.
-        let target;
-        grip.onpointerdown=e=>{
-          if (!e.isPrimary || e.button!==0) return;
-          grip.setPointerCapture(e.pointerId);
-          row.classList.add('moving');
-        };
-        grip.onpointermove=e=>{
-          if (!grip.hasPointerCapture(e.pointerId)) return;
-          const rect=rows.getBoundingClientRect();
-          if (e.clientY<rect.top+24) rows.scrollTop-=12;
-          if (e.clientY>rect.bottom-24) rows.scrollTop+=12;
-          target?.classList.remove('destination');
-          target=document.elementFromPoint(e.clientX,e.clientY)?.closest('.grid-row');
-          if (!rows.contains(target)) target=null;
-          target?.classList.add('destination');
-        };
-        grip.onlostpointercapture=()=>{
-          row.classList.remove('moving');
-          target?.classList.remove('destination');
-          target=null;
-        };
-        grip.onpointerup=()=>{ if (target) move([...rows.children].indexOf(target),'grid-grip'); };
-        return row;
-      }));
-      if (!draft.length) rows.append(h('p',null,text('empty')));
-    }
-    const search=h('input');
-    search.type='search';
-    search.placeholder=text('search');
-    search.setAttribute('aria-label',search.placeholder);
-    const choices=h('div','grid-choices');
-    function choose() {
-      const query=search.value.trim().toLowerCase();
-      const options=mode==='app'?apps:all;
-      if (!options) return;
-      choices.replaceChildren(...options.filter(s=>name(s).toLowerCase().includes(query)).map(s=>{
-        const added=draft.some(k=>s.id ? k.id===s.id : k.app===s.app);
-        const add=button((added?text('added'):text('add'))+' · '+name(s),
-          [face(s),h('span','grid-name',name(s)),icon(added?'check':'plus')],()=>{
-            draft.push(s);
-            dirty=true;
-            message(text('included',{name:name(s),n:draft.length}));
-            add.disabled=true;
-            add.lastElementChild.replaceWith(icon('check'));
-            add.title=text('added')+' · '+name(s);
-            add.setAttribute('aria-label',add.title);
-          });
-        add.disabled=added;
-        return add;
-      }));
-      if (!choices.childElementCount) choices.append(h('p',null,text(query?'noMatch':'none')));
-    }
-    search.oninput=choose;
-    async function loadApps() {
-      if (loading) return;
-      loading=true;
-      try {
-        const result=await api('/apps','GET',8000);
-        if (!Array.isArray(result?.apps) || !result.supported) throw Error();
-        apps=result.apps.map(a=>({app:a.id,label:a.name}));
-        if (alive() && mode==='app') choose();
-      } catch {
-        if (alive() && mode==='app') choices.replaceChildren(button(text('retry'),text('retry'),()=>show('app')));
-      } finally { loading=false; }
-    }
-    const url=h('input'), title=h('input');
-    url.type='url'; url.placeholder='https://example.com'; url.maxLength=1500; url.autocomplete='off';
-    title.placeholder=text('optional'); title.maxLength=60;
-    const web=h('form','grid-web',h('label',null,text('address'),url),h('label',null,text('name'),title),
-      h('p',null,text('favicon')),h('button',null,text('add')));
-    web.noValidate=true;
-    web.onsubmit=e=>{
-      e.preventDefault();
-      let site;
-      try {
-        const value=url.value.trim();
-        if (!value || /[\\\s]/.test(value)) throw Error();
-        site=new URL(/^[a-z][a-z0-9+.-]*:/i.test(value)?value:'https://'+value);
-        if (site.protocol!=='https:' || site.username || site.password || site.port || !site.hostname.includes('.') ||
-            site.hostname.endsWith('.local') || site.href.length>1500) throw Error();
-      } catch { message(text('badSite')); url.focus(); return; }
-      if (draft.some(s=>s.url===site.href)) { message(text('duplicate')); return; }
-      const label=title.value.trim() || site.hostname.slice(0,60);
-      draft.push({url:site.href,label,icon:'🌐'});
-      url.value=title.value='';
-      dirty=true;
-      show('arrange');
-      rows.scrollTop=rows.scrollHeight;
-      message(text('included',{name:label,n:draft.length}));
-    };
-    function show(next) {
-      mode=next;
-      for (const b of tabs.children) b.setAttribute('aria-pressed',String(b.dataset.mode===next));
-      message();
-      if (mode==='arrange') {
-        panel.replaceChildren(h('div','grid-columns',count,select),rows);
-        arrange();
-      } else if (mode==='web') panel.replaceChildren(web);
-      else {
-        search.value='';
-        panel.replaceChildren(search,choices);
-        if (mode==='app' && !apps) { choices.replaceChildren(h('p',null,text('loading'))); loadApps(); }
-        else choose();
-      }
-    }
-    async function commit() {
-      if (busy || !dirty || !alive()) return;
-      const items=draft.map(s=>s.id?{id:s.id}:s.app?{app:s.app}:{url:s.url,label:s.label});
-      const path='/widget/'+encodeURIComponent(page.id)+'/'+encodeURIComponent(w.id)+'/shortcuts?version='+
-        encodeURIComponent(version??'')+'&columns='+width+'&items='+encodeURIComponent(JSON.stringify(items));
-      if (path.length>7400) { message(text('tooLong')); return; }
-      busy=true;
-      panel.inert=tabs.inert=true;
-      message(text('saving'));
-      try {
-        const result=await api(path,'POST',10000);
-        if (result?.version==null) throw Error();
-        if (alive()) { close(); toast(text('saved')); }
-        if (origin===pcKey()) await loadConfig();
-      } catch (err) {
-        if (!alive()) return;
-        if (err.status===409) { close(); toast(text('conflict'),'err'); await loadConfig(); return; }
-        busy=false;
-        panel.inert=tabs.inert=false;
-        message(text(err.status===403?'locked':err.status===400?'refused':'failed'));
-      }
-    }
-    document.body.append(back);
-    show(draft.length?'arrange':'pick');
-    cancel.focus({preventScroll:true});
+        row.dataset.drop = dragging < i ? 'after' : 'before';
+      };
+      row.ondragleave = e => { if (!row.contains(e.relatedTarget)) delete row.dataset.drop; };
+      row.ondragend = () => { dragging = null; list.querySelectorAll('[data-drop]').forEach(r => delete r.dataset.drop); };
+      row.ondrop = e => { e.preventDefault(); move(dragging, i); };
+      list.append(row);
+    });
+    root.replaceChildren(
+      h('div', { class: 'sg-head' }, h('strong', {}, tr('count', { n: items.length })), add),
+      h('div', { class: 'sg-head' }, h('label', { class: 'check' },
+        h('input', { type: 'checkbox', checked: auto, onchange: e => {
+          const all = e.target.checked;
+          commit(all ? available() : items, all);
+          root.querySelector('input').focus();
+        } }), tr('all')),
+        items.length ? h('button', { type: 'button', class: 'sg-reset', onclick: () => commit([], false) }, tr('reset')) : null),
+      items.length ? list : null, h('span', { class: 'hint' }, tr(!items.length ? 'manual' : auto ? 'allHint' : 'hint')), status);
   }
-  sync();
-  return {trigger,sync,destroy(){overlay?.remove();overlay=null;}};
+
+  function openPicker() {
+    const body = h('div', { class: 'sg-body' }), tabs = h('div', { class: 'sg-tabs' });
+    const dialog = h('dialog', { class: 'sg-picker', 'aria-label': tr('new') },
+      h('div', { class: 'sg-head' }, h('strong', {}, tr('new')),
+        h('button', { class: 'btn sm', type: 'button', onclick: () => dialog.close() }, tr('cancel'))),
+      tabs, body, h('div', { class: 'hint' }, tr('library')));
+    dialog.onclose = () => dialog.remove();
+    dialog.onkeydown = e => {
+      if ((e.ctrlKey || e.metaKey) && ['s','k'].includes(e.key.toLowerCase())) {
+        e.preventDefault();
+        e.stopPropagation();
+      }
+    };
+    document.body.append(dialog);
+    const modes = ['pick', 'web'];
+    if (osName === 'macos') modes.push('app');
+    for (const mode of modes) tabs.append(h('button', { type: 'button', 'data-mode': mode, onclick: () => show(mode) }, tr(mode)));
+    dialog.showModal();
+    show('pick');
+
+    function include(key) {
+      if (!root.isConnected || !dialog.open) { dialog.close(); return; }
+      if (!cfg.shortcuts.includes(key)) {
+        key.id = newId();
+        cfg.shortcuts.push(key);
+        renderDeck();
+      }
+      dialog.close();
+      commit([...items, key], auto, tr('included', { name: name(key), n: items.length + 1 }), items.length, 'up');
+    }
+
+    function show(mode) {
+      for (const button of tabs.children) button.setAttribute('aria-pressed', String(button.dataset.mode === mode));
+      const message = h('div', { role: 'status', class: 'sg-message' });
+      body.replaceChildren(message);
+      let busy = false;
+      async function create(input, button) {
+        if (busy) return;
+        busy = button.disabled = true;
+        message.textContent = '';
+        try {
+          const res = await fetch('/api/settings/shortcut-draft', { method: 'POST',
+            headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(input) });
+          if (!res.ok) {
+            message.textContent = tr(res.status === 400 && mode === 'web' ? 'badSite' : 'failed');
+            return;
+          }
+          const draft = await res.json();
+          if (!dialog.open || !message.isConnected) return;
+          const key = cfg.shortcuts.find(s => s.cmd === draft.cmd && !s.args && !s.toggle && !s.longPress && !s.value && !s.cwd) || draft;
+          if (items.includes(key)) message.textContent = tr(mode === 'web' ? 'duplicate' : 'added');
+          else include(key);
+        } catch { message.textContent = tr('failed'); }
+        finally { busy = button.disabled = false; }
+      }
+      if (mode === 'web') {
+        const url = h('input', { type: 'text', inputmode: 'url', required: true, maxlength: 1500, placeholder: 'https://example.com' });
+        const label = h('input', { type: 'text', maxlength: 60, placeholder: tr('optional') });
+        const button = h('button', { type: 'submit', class: 'btn primary' }, tr('add'));
+        body.prepend(h('form', { onsubmit: e => {
+          e.preventDefault();
+          const text = url.value.trim();
+          create({ url: /^[a-z][a-z0-9+.-]*:/i.test(text) ? text : 'https://' + text, label: label.value.trim() }, button);
+        } }, h('label', {}, tr('address'), url), h('label', {}, tr('name'), label), h('span', { class: 'hint' }, tr('favicon')), button));
+        url.focus();
+        return;
+      }
+      const search = h('input', { type: 'search', placeholder: tr('search'), 'aria-label': tr('search') });
+      const results = h('div', { class: 'sg-results' });
+      body.prepend(search, results);
+      search.focus();
+      function populate(entries) {
+        function filter() {
+          const q = search.value.toLocaleLowerCase().trim();
+          const matches = entries.filter(s => name(s).toLocaleLowerCase().includes(q));
+          message.textContent = matches.length ? '' : tr(q ? 'noMatch' : 'none');
+          results.replaceChildren(...matches.map(s => {
+            const app = mode === 'app', used = !app && items.includes(s);
+            return h('button', { type: 'button', disabled: used,
+              onclick: e => app ? create({ app: s.id }, e.currentTarget) : include(s) },
+              app ? h('img', { class: 'sg-face', alt: '', loading: 'lazy', src: '/api/apps/icon?id=' + encodeURIComponent(s.id) }) : face(s),
+              h('span', { class: 'sg-name' }, name(s)), used ? tr('added') : icon('plus'));
+          }));
+        }
+        search.oninput = filter;
+        filter();
+      }
+      if (mode === 'pick') populate(available());
+      else {
+        message.textContent = tr('loading');
+        fetch('/api/apps').then(r => { if (!r.ok) throw Error(); return r.json(); })
+          .then(data => populate(data.apps))
+          .catch(() => message.replaceChildren(h('button', { type: 'button', class: 'btn', onclick: () => show(mode) }, tr('retry'))));
+      }
+    }
+  }
+  draw();
+  return root;
 }

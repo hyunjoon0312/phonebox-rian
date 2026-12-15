@@ -106,9 +106,13 @@ test('white chart swatches match their curves even when the first metric has no 
 });
 
 test('the white theme keeps the seek tooltip and MQTT action readable', async ({ page }) => {
+  // Let panel startup apply the theme instead of racing the asynchronous config load.
+  await page.addInitScript(() => localStorage.setItem('pb-demo-config', JSON.stringify({
+    display: { theme: 'white' }, night: { enabled: false }, pages: [], shortcuts: [], rules: []
+  })));
   await page.goto('/panel/');
+  await expect(page.locator('body')).toHaveAttribute('data-theme', 'white');
   await page.evaluate(() => {
-    document.body.dataset.theme = 'white';
     const fixture = document.createElement('div');
     fixture.id = 'contrast-controls';
     fixture.innerHTML = '<div class="bar scrubbing"><span class="scrub-tip">1:23</span></div><button class="mq-go">Run</button>';

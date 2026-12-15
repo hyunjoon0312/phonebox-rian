@@ -14,6 +14,11 @@ internal static class DeskTools
             .SelectMany(p => p.Widgets ?? []).Any(w => w.Type == type ||
                 StackWidgets.Children(w).Any(x => x.Enabled && x.Type == type));
 
+    // The integrated bell can open the same verified PRs as a standalone alerts widget.
+    internal static bool HasAlertBell(AgentConfig c, HttpRequest r) =>
+        c.PagesFor(r.Headers["X-PhoneBox-Device"].ToString()).Where(p => p.Enabled)
+            .SelectMany(p => p.Widgets ?? []).Any(w => w.Type == "orca-sessions" && w.Bool("homeAlerts") == true);
+
     public static void Map(WebApplication app, int port)
     {
         app.MapGet("/api/desk/ping", () => Results.Json(new { host = Environment.MachineName, at = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds() }));
@@ -45,7 +50,7 @@ internal static class DeskTools
                 target = "https://www.nasdaq.com/market-activity/stocks/" + id.ToLowerInvariant() + "/earnings";
             if (kind == "meeting" && On("agenda"))
                 target = cal.Snapshot().Events.FirstOrDefault(x => x.LinkId == id && x.CanJoin)?.Meeting;
-            if (kind == "pr" && (On("github") || On("work-alert")) && gh.Snapshot() is { Error: null } snap &&
+            if (kind == "pr" && (On("github") || On("work-alert") || HasAlertBell(c, r)) && gh.Snapshot() is { Error: null } snap &&
                 snap.ReviewRequests.Concat(snap.MyPrs).Any(p => p.Repo + "#" + p.Number == id &&
                     Regex.IsMatch(p.Repo, @"\A[\w.-]+/[\w.-]+\z") && p.Number > 0))
                 target = "https://github.com/" + id.Replace("#", "/pull/");

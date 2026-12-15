@@ -33,6 +33,21 @@ const named = [
   { subject: 'Write the summary', status: 'pending' },
 ];
 
+// A clock tick can redraw the session between two protocol calls. Measure
+// both parts of the same visible row in one layout pass.
+async function stepBounds(row, selector) {
+  const result = await row.evaluate((element, selector) => {
+    const meta = element.querySelector('.sess-meta').getBoundingClientRect();
+    const steps = element.querySelector(selector).getBoundingClientRect();
+    return { meta: meta.toJSON(), steps: steps.toJSON() };
+  }, selector);
+  for (const box of [result.meta, result.steps]) {
+    expect(box.width).toBeGreaterThan(0);
+    expect(box.height).toBeGreaterThan(0);
+  }
+  return result;
+}
+
 test('off: the count and the running step, and no step list on the row', async ({ page }) => {
   await show(page, 'off', []);
   await expect(page.locator('button.sess .sess-meta')).toContainText('1/3 steps · Sum the quarter');
@@ -48,8 +63,7 @@ test('compact: a segment per step in its state, under the meta line, and the run
   await expect(row.locator('.step-seg.in_progress')).toHaveCount(1);
   await expect(row.locator('.sess-meta')).toContainText('Sum the quarter');
   // under the meta line, across the name's column, not squeezed beside it
-  const meta = await row.locator('.sess-meta').boundingBox();
-  const bar = await row.locator('.sess-steps-bar').boundingBox();
+  const { meta, steps: bar } = await stepBounds(row, '.sess-steps-bar');
   expect(bar.y).toBeGreaterThanOrEqual(meta.y + meta.height - 1);
   expect(bar.width).toBeGreaterThan(meta.width * 0.8);
 });
@@ -60,8 +74,7 @@ test('full: every step with its state and name under the meta line', async ({ pa
   await expect(row.locator('.sess-main .sess-steps-list .sess-step')).toHaveCount(3);
   await expect(row.locator('.sess-step.completed .sess-step-subject')).toHaveText('Read the spreadsheet');
   await expect(row.locator('.sess-step.pending .sess-step-subject')).toHaveText('Write the summary');
-  const meta = await row.locator('.sess-meta').boundingBox();
-  const list = await row.locator('.sess-steps-list').boundingBox();
+  const { meta, steps: list } = await stepBounds(row, '.sess-steps-list');
   expect(list.y).toBeGreaterThanOrEqual(meta.y + meta.height - 1);
 });
 

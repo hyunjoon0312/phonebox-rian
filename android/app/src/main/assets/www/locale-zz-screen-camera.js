@@ -211,9 +211,9 @@ window.PhoneBoxLocaleData = Object.assign(pbScreenCameraMerge(window.PhoneBoxLoc
       "w.camera.screenOff": "설정 › 일반 › 카메라에서 '이 컴퓨터의 화면 표시'를 켜세요",
       "w.camera.screenWifi": "화면은 USB로만 휴대폰에 전송됩니다. 설정 › 일반 › 카메라에서 Wi-Fi를 허용하세요",
       "w.camera.screenLive": "화면",
-      "s.camera.desktop": "이 컴퓨터의 화면을 카메라 위젯에 표시",
+      "s.camera.desktop": "카메라 위젯에 이 컴퓨터 화면 표시",
       "s.camera.desktopHint": "카메라 위젯이 화면을 보여 주는 동안 화면의 모든 내용(메시지, 비밀번호, 알림)이 휴대폰으로 전송됩니다. 패널에는 깜박이는 '화면' 표시가 나타납니다. 소리는 이 컴퓨터에서 계속 나옵니다.",
-      "s.camera.desktopWifi": "Wi-Fi로 연결된 휴대폰에도 전송(아니면 USB로만)",
+      "s.camera.desktopWifi": "Wi-Fi로 연결된 기기에도 공유(끄면 USB에서만 공유)",
       "s.camera.addScreen": "＋ 이 컴퓨터의 화면 추가",
       "s.camera.screenName": "이 컴퓨터의 화면"
     }

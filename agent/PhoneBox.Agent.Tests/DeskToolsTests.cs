@@ -4,6 +4,20 @@ using Xunit;
 public class DeskToolsTests
 {
     [Fact]
+    public void OnlyAnEnabledOrcaPanelWithTheBellCanOpenAlertPullRequests()
+    {
+        var request = new Microsoft.AspNetCore.Http.DefaultHttpContext().Request;
+        var widget = new WidgetConfig { Type = "orca-sessions" };
+        var page = new PageConfig { Enabled = true, Widgets = [widget] };
+        var config = new AgentConfig { Pages = [page] };
+        Assert.False(DeskTools.HasAlertBell(config, request));
+        widget.Set("homeAlerts", true);
+        Assert.True(DeskTools.HasAlertBell(config, request));
+        page.Enabled = false;
+        Assert.False(DeskTools.HasAlertBell(config, request));
+    }
+
+    [Fact]
     public void RepoSummaryCountsChangesWithoutPaths()
     {
         const string status = "# branch.head feature/a\n# branch.ab +2 -3\n1 M. private\n2 R. renamed\n? notes\nu UU conflict\n! hidden\n";

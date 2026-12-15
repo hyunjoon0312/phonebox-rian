@@ -542,7 +542,7 @@ W.stocks = {
         ctx.fillStyle = '#888';
         ctx.font = `${11 * dpr}px system-ui`;
         ctx.textAlign = 'center';
-        ctx.fillText(q.err ? t('w.offline') : pts.length ? t('w.ratesUnavailable') : t('w.loading'), W2 / 2, H2 / 2);
+        ctx.fillText(q.err ? t('w.offline') : pts.length ? t('w.pricesUnavailable') : t('w.loading'), W2 / 2, H2 / 2);
         return;
       }
       const prices = pts.map((p) => p[1]);
@@ -685,7 +685,7 @@ W.stocks = {
         if (!quotes.length) {
           if (!failed || !tiles.length) {
             tiles = [];
-            grid.replaceChildren(h('div', 'empty', t(failed ? 'w.ratesUnavailable' : 's.stocks.empty')));
+            grid.replaceChildren(h('div', 'empty', t(failed ? 'w.pricesUnavailable' : 's.stocks.empty')));
           }
         } else if (tiles.length === quotes.length && tiles.every((tile, i) => tile.q.code === quotes[i].code && Boolean(tile.canvas) === Boolean(chartMode || d.singleChart))) {
           tiles.forEach((tile, i) => updateTile(tile, quotes[i]));
@@ -717,10 +717,12 @@ W.guba = {
   needs: ['tick'],
   create(box, { o }) {
     const code = String(o.code || '002317').trim();
-    if (!/^[0-9]{6}$/.test(code)) { box.append(h('div', 'empty', t('w.ratesUnavailable'))); return {}; }
+    if (!/^[0-9]{6}$/.test(code)) { box.append(h('div', 'empty', t('w.unavailable'))); return {}; }
     const count = Math.max(1, Math.min(15, Number(o.count) || 10));
     const list = h('div', 'gb-list', h('div', 'empty', t('w.loading')));
-    list.style.cssText = 'flex:1;min-height:0;display:flex;flex-direction:column;justify-content:space-evenly;gap:2px;overflow:hidden';
+    list.tabIndex = 0;
+    list.setAttribute('role', 'region');
+    list.setAttribute('aria-label', (I18n?.tc('Stock forum') ?? 'Stock forum') + ' ' + code);
     box.append(h('div', 'w-title', (I18n?.tc('Stock forum') ?? 'Stock forum') + ' · ' + code, h('span', 'w-sub', '')), list);
     let last = '';
     const load = every(300_000, async () => {
@@ -735,12 +737,8 @@ W.guba = {
         last = key;
         list.replaceChildren(...posts.map((p) => {
           const row = h('div', 'gb-i');
-          row.style.cssText = 'display:flex;flex-direction:column;min-height:0;overflow:hidden';
-          // one summary line: title (whole row clickable in a real browser; here just text)
-          const title = h('div', 'gb-t', String(p.title || '').slice(0, 40));
-          title.style.cssText = 'font-size:12px;line-height:1.25;overflow:hidden;text-overflow:ellipsis;white-space:nowrap';
+          const title = h('div', 'gb-t', String(p.title || ''));
           const meta = h('div', 'gb-m');
-          meta.style.cssText = 'font-size:10px;color:var(--muted);display:flex;gap:8px';
           const when = String(p.time || '').slice(5, 16); // "11-23 22:35"
           meta.append(h('span', null, String(p.author || '').slice(0, 10)), h('span', null, when),
             h('span', null, (I18n?.tc('Reads') ?? 'Reads') + ' ' + (p.reads || 0)), h('span', null, (I18n?.tc('Comments') ?? 'Comments') + ' ' + (p.comments || 0)));

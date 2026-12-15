@@ -737,7 +737,7 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
     },
     "catalog": {
       "Klipper printer": "Klipper 프린터",
-      "Klipper printers on your network, such as the Snapmaker U1: progress, time left and finish time, layer, each tool head's filament and temperature. Set them up in Settings › General › Klipper printers (see docs/KLIPPER.md).": "네트워크의 Klipper 프린터(예: Snapmaker U1): 진행률, 남은 시간과 완료 시각, 레이어, 각 툴헤드의 필라멘트와 온도. 설정 › 일반 › Klipper 프린터에서 설정하세요 (docs/KLIPPER.md 참고).",
+      "Klipper printers on your network, such as the Snapmaker U1: progress, time left and finish time, layer, each tool head's filament and temperature. Set them up in Settings › General › Klipper printers (see docs/KLIPPER.md).": "네트워크에 연결한 프린터의 출력 진행률, 남은 시간, 예상 완료 시각과 레이어를 확인합니다.",
       "Printer name (empty = all printers)": "프린터 이름 (비우면 모든 프린터)",
       "Show the file name": "파일 이름 표시",
       "Show the temperatures": "온도 표시"

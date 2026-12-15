@@ -7,7 +7,7 @@ const LONG = 'Refactor the settings index so every area folds and keeps its stat
 
 async function show(page, options) {
   await page.setViewportSize({ width: 780, height: 360 });
-  await page.goto('/panel/');
+  await page.goto('/panel/style.css');
   await page.evaluate((options) => {
     localStorage.clear();
     localStorage.setItem('pb-demo-config', JSON.stringify({
@@ -15,7 +15,8 @@ async function show(page, options) {
       pages: [{ id: 'one', title: 'One', widgets: [{ id: 's', type: 'sessions', x: 0, y: 0, w: 12, h: 6, options }] }],
     }));
   }, options);
-  await page.reload();
+  await page.goto('/panel/');
+  await expect(page.locator('.w-sessions')).toBeVisible();
   await page.evaluate(async (long) => {
     const { D, emit, agentClock } = await import('/panel/main.js');
     window.onAppPause(true); // the demo's own feed stays out of it

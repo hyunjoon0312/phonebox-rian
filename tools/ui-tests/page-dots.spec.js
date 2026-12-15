@@ -98,3 +98,21 @@ test('a slide that wanders far off the bar is called off', async ({ page }) => {
   await expect(page.locator('#overview')).toBeHidden();
   expect(await activeDot(page)).toBe(0);
 });
+
+for (const [width, height] of [[760, 360], [1194, 834], [360, 760]]) {
+  test('a page name uses spare space beside the dots at ' + width, async ({ page }) => {
+    await page.setViewportSize({ width, height });
+    await show(page, 3);
+    const layout = await page.evaluate(async () => {
+      const m = await import('/panel/main.js');
+      m.goPage(1, true);
+      m.flashTitle();
+      const title = document.querySelector('#ptitle'), dots = document.querySelector('#dots');
+      const t = title.getBoundingClientRect(), n = dots.getBoundingClientRect();
+      const grid = document.querySelectorAll('#pager .page .grid')[1].getBoundingClientRect();
+      return { title: title.textContent, on: title.classList.contains('on'), accessible: t.width >= 28,
+        below: t.top >= grid.bottom - 1, free: t.right <= n.left && t.left >= 0, inside: t.bottom <= innerHeight };
+    });
+    expect(layout).toEqual({ title: 'Page 2', on: true, accessible: true, below: true, free: true, inside: true });
+  });
+}

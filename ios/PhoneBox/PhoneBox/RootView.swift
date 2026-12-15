@@ -28,7 +28,6 @@ struct RootView: View {
                     }
                 }
             )
-            .presentationDetentsCompat()
         }
     }
 }
@@ -148,6 +147,7 @@ private struct ComputerOptionsView: View {
     @EnvironmentObject private var pairing: PairingStore
     @Environment(\.dismiss) private var dismiss
     @State private var addingComputer = false
+    @State private var confirmForget = false
 
     var body: some View {
         CompatNavigation {
@@ -177,7 +177,7 @@ private struct ComputerOptionsView: View {
                                         .font(.caption)
                                         .foregroundStyle(.secondary)
                                     if item.id == pairing.preferredID, item.id != computer.id {
-                                        Text("Your pick: shown again once it answers")
+                                        Text("Preferred computer. Opens again when available.")
                                             .font(.caption)
                                             .foregroundStyle(.orange)
                                     }
@@ -201,7 +201,7 @@ private struct ComputerOptionsView: View {
                 } header: {
                     Text("Computers")
                 } footer: {
-                    Text("Tap a computer to show it. When it hasn't answered for 30 seconds, PhoneBox shows another paired computer that answers, and goes back to yours once it answers again. Pair each operating system of a dual-boot PC once (Windows and macOS run separate agents), and the panel follows whichever is running.")
+                    Text("Select a computer to open its panel. If it stops responding for 30 seconds, PhoneBox switches to another available computer.")
                 }
                 Section("This computer") {
                     InfoRow("Name", value: computer.name)
@@ -216,17 +216,25 @@ private struct ComputerOptionsView: View {
                         .font(.system(.body, design: .monospaced))
                 }
                 Section {
-                    InfoRow("USB cable", value: usb.isConnected ? "Connected" : "Not connected")
+                    InfoRow("USB cable", value: usb.isConnected ? String(localized: "Connected") : String(localized: "Not connected"))
                 } footer: {
-                    Text("The desktop agent carries the cable link automatically; keep it running. USB reuses this pairing's certificate and token, so no Wi-Fi network is needed once the app is paired.")
+                    Text("Keep PhoneBox running on the computer to use this pairing over USB.")
                 }
                 Section {
                     Button("Forget this computer", role: .destructive) {
-                        pairing.forget(computer.id)
-                        if pairing.errorMessage == nil { dismiss() }
+                        confirmForget = true
+                    }
+                    .confirmationDialog("Forget this computer?", isPresented: $confirmForget, titleVisibility: .visible) {
+                        Button("Forget this computer", role: .destructive) {
+                            pairing.forget(computer.id)
+                            if pairing.errorMessage == nil { dismiss() }
+                        }
+                        Button("Cancel", role: .cancel) {}
+                    } message: {
+                        Text("You will need to pair again to reconnect.")
                     }
                 } footer: {
-                    Text("Pairings live in the iOS Keychain. Forgetting one removes that computer's agent token from this iPhone.")
+                    Text("Forgetting this computer removes its pairing from the Keychain on this device.")
                 }
             }
             .navigationTitle("Paired computers")

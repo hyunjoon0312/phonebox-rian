@@ -512,7 +512,7 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
     },
     "catalog": {
       "Computer time": "컴퓨터 사용 시간",
-      "How long you used each app on the computer: today's total, the top apps and the last 7 days. Off until you switch it on in Settings › General › Computer time. Windows only.": "컴퓨터에서 각 앱을 사용한 시간: 오늘 합계, 많이 쓴 앱, 최근 7일. 설정 › 일반 › 컴퓨터 사용 시간에서 켤 때까지 꺼져 있습니다. Windows 전용.",
+      "How long you used each app on the computer: today's total, the top apps and the last 7 days. Off until you switch it on in Settings › General › Computer time. Windows only.": "오늘과 최근 7일의 사용 시간과 자주 사용한 앱을 보여줍니다. Windows에서 먼저 기록을 켜세요.",
       "Start with": "처음 표시",
       "Today": "오늘",
       "Last 7 days": "최근 7일",

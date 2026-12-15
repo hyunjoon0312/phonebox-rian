@@ -6,7 +6,11 @@ async function seed(page,types) {
   await page.evaluate(types=>{
     const widgets=types.map((type,i)=>({type,id:'desk'+i,x:i*4,y:0,w:4,h:4,options:{orcaSwitch:true,grouped:true}}));
     localStorage.setItem('pb-demo-config',JSON.stringify({display:{language:'ko'},night:{enabled:false},
-      pages:[{id:'home',title:'Home',widgets}],shortcuts:[{id:'orca-session-select',label:'Orca',category:'keys'}]}));
+      pages:[{id:'home',title:'Home',widgets}],shortcuts:[
+        {id:'orca-session-select',label:'Orca',cmd:'open'},
+        {id:'open-folder',label:'파일',cmd:'open'},
+        {id:'open-site',label:'검색',cmd:'https://example.org'},
+      ]}));
   },types);
 }
 
@@ -59,8 +63,13 @@ test('AI and Orca can share a card without guessing which sessions match',async(
   await expect(page.locator('.session-pane .work-cards')).toHaveCount(1);
   await tabs.getByText('AI').click();
   await expect(page.locator('.session-pane .work-cards')).toHaveCount(0);
+  const keys=page.locator('.deck-grid .key');
+  // The session tab can use the value-only selector, but it is not a standalone key.
+  await expect(keys).toHaveCount(2);
+  await expect(keys.locator('.k-label')).toHaveText(['파일','검색']);
   await page.locator('.w-shortcuts .desk-tabs button').last().click();
-  await expect(page.locator('.deck-grid .key')).toHaveCount(1);
+  await expect(keys).toHaveCount(1);
+  await expect(keys.first()).toHaveAttribute('data-id','open-site');
 });
 
 test('Mac setup goes from a blank layout to an action, and back from the picker',async({page})=>{

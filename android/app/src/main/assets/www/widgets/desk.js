@@ -4,12 +4,12 @@ import { W } from '../registry.js';
 export const word = key => t('desk.' + key);
 export const pcKey = () => pairedPcs().find(p=>p.active && transport() !== 'usb')?.id || D.state?.host || location.host;
 export const pinnedApps = () => store.get('desk-pins:'+pcKey(), []);
-export function togglePin({id,name}) {
+// Old device-local pins are still usable and removable. New shortcuts belong to desktop settings.
+export function unpinApp({id,name}) {
   if (PREVIEW) return;
-  const pins = pinnedApps(), remove = pins.some(p=>p.id===id);
-  store.set('desk-pins:'+pcKey(),remove ? pins.filter(p=>p.id!==id) : [...pins,{id,name}]);
+  store.set('desk-pins:'+pcKey(),pinnedApps().filter(p=>p.id!==id));
   window.dispatchEvent(new Event('desk-pins'));
-  toast(name+' · '+word(remove?'unpin':'pin'));
+  toast(name+' · '+word('unpin'));
 }
 export async function desktop(kind, id = '') {
   if (PREVIEW || !online || D.state?.macSession?.locked) return;

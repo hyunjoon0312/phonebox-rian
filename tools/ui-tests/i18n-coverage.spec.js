@@ -160,10 +160,22 @@ test('widget and template catalog entries are available in every interface langu
       return [...wanted].filter((s) => !dict[s]?.trim() && !NOT_TRANSLATED.has(s) && !isValue(s))
         .map((s) => `${code}: ${s}`);
     });
-    return { widgets: widgets.length, missing };
+    // In the layout editor even tiles with identical dimensions must be identifiable by name.
+    const duplicates = [];
+    for (const { code } of I18n.LANGUAGES) {
+      I18n.setLang(code);
+      const names = new Map();
+      for (const widget of widgets) {
+        const name = I18n.widgetName(widget.type, widget.name).normalize('NFKC').trim().toLowerCase();
+        if (names.has(name)) duplicates.push({ code, name, types: [names.get(name), widget.type] });
+        names.set(name, widget.type);
+      }
+    }
+    return { widgets: widgets.length, missing, duplicates };
   });
 
   expect(out.widgets).toBeGreaterThan(0);
+  expect(out.duplicates).toEqual([]);
   expect(out.missing, `catalog entries missing for:\n${out.missing.join('\n')}`).toEqual([]);
 });
 

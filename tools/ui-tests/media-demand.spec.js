@@ -15,8 +15,8 @@ async function open(page) {
   await page.goto('/panel/');
   await page.evaluate((pages) => {
     const cfg = JSON.parse(localStorage.getItem('pb-demo-config') || 'null') || {};
-    // no rule may move the panel to another page during the test
-    localStorage.setItem('pb-demo-config', JSON.stringify({ ...cfg, pages, rules: [], shortcuts: cfg.shortcuts || [] }));
+    // No rule or idle timer may move the panel during the two minutes on this simulated clock.
+    localStorage.setItem('pb-demo-config', JSON.stringify({ ...cfg, display: { ...cfg.display, idleReturnSec: 0 }, pages, rules: [], shortcuts: cfg.shortcuts || [] }));
   }, PAGES);
   await page.reload();
   await expect(page.locator('.w-clock').first()).toBeVisible();

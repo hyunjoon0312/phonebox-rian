@@ -66,7 +66,7 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
   },
   "ko": {
     "strings": {"panel.phoneMusic": "휴대폰 음악"},
-    "catalog": {"Source": "소스", "Auto (computer first)": "자동 (컴퓨터 우선)", "Auto (phone first)": "자동 (휴대폰 우선)", "Phone only": "휴대폰만", "Computer only": "컴퓨터만", "Track, cover art, controls and volume of what the PC plays, or of the phone's own music.": "PC에서 재생 중인 항목 또는 휴대폰 자체 음악의 트랙, 커버 아트, 컨트롤 및 볼륨."}
+    "catalog": {"Source": "소스", "Auto (computer first)": "자동 (컴퓨터 우선)", "Auto (phone first)": "자동 (휴대폰 우선)", "Phone only": "휴대폰만", "Computer only": "컴퓨터만", "Track, cover art, controls and volume of what the PC plays, or of the phone's own music.": "컴퓨터나 휴대폰에서 재생 중인 곡과 앨범 표지를 보고 재생과 음량을 조절합니다."}
   },
   "id": {
     "strings": {"panel.phoneMusic": "Musik ponsel"},

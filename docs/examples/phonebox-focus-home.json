@@ -1,0 +1,106 @@
+{
+  "phonebox": "pages",
+  "version": 1,
+  "pages": [
+    {
+      "id": "focus-home",
+      "title": "집중 대시보드",
+      "upright": true,
+      "widgets": [
+        {
+          "id": "focus-home-clock",
+          "type": "clock",
+          "x": 0,
+          "y": 0,
+          "w": 5,
+          "h": 2,
+          "upright": {
+            "x": 0,
+            "y": 0,
+            "w": 6,
+            "h": 2
+          },
+          "options": {
+            "status": false,
+            "weather": false,
+            "date": true
+          }
+        },
+        {
+          "id": "focus-home-focus-gap",
+          "type": "focus-gap",
+          "x": 0,
+          "y": 2,
+          "w": 5,
+          "h": 2,
+          "upright": {
+            "x": 0,
+            "y": 6,
+            "w": 6,
+            "h": 2
+          },
+          "options": {
+            "minutes": 25,
+            "buffer": 5
+          }
+        },
+        {
+          "id": "focus-home-quotas",
+          "type": "quotas",
+          "x": 0,
+          "y": 4,
+          "w": 5,
+          "h": 2,
+          "upright": {
+            "x": 0,
+            "y": 8,
+            "w": 6,
+            "h": 2
+          },
+          "options": {
+            "providers": [
+              "claude",
+              "codex"
+            ]
+          }
+        },
+        {
+          "id": "focus-home-orca-sessions",
+          "type": "orca-sessions",
+          "x": 5,
+          "y": 0,
+          "w": 7,
+          "h": 4,
+          "upright": {
+            "x": 0,
+            "y": 2,
+            "w": 6,
+            "h": 4
+          },
+          "options": {
+            "homeAlerts": true
+          }
+        },
+        {
+          "id": "focus-home-shortcuts",
+          "type": "shortcuts",
+          "x": 5,
+          "y": 4,
+          "w": 7,
+          "h": 2,
+          "upright": {
+            "x": 0,
+            "y": 10,
+            "w": 6,
+            "h": 2
+          },
+          "options": {
+            "grouped": false,
+            "columns": 6,
+            "ids": []
+          }
+        }
+      ]
+    }
+  ]
+}

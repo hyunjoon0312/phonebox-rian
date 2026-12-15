@@ -303,7 +303,7 @@ window.PhoneBoxLocaleData = Object.assign(pbClipboardMerge(window.PhoneBoxLocale
   "ko": {
     "catalog": {
       "Clipboard history": "클립보드 기록",
-      "The last 10 texts copied on the computer (Windows), kept in memory only; copies Windows marks as private are skipped. Tap one to copy it again. Nothing is recorded until you switch it on.": "컴퓨터에서 최근 복사한 텍스트 10개(Windows), 메모리에만 보관; Windows가 비공개로 표시한 복사본은 건너뜁니다. 하나를 탭하면 다시 복사합니다. 켜기 전까지는 아무것도 기록하지 않습니다.",
+      "The last 10 texts copied on the computer (Windows), kept in memory only; copies Windows marks as private are skipped. Tap one to copy it again. Nothing is recorded until you switch it on.": "Windows에서 켜면 최근 복사한 텍스트 10개를 메모리에만 보관합니다. 비공개 항목은 제외하고, 누른 항목은 다시 복사합니다.",
       "Remember what is copied on the computer and show it on the phone, including passwords from apps that don't mark them private (in memory only, until you turn this off)": "컴퓨터에서 복사한 내용을 기억해 휴대폰에 표시(비공개로 표시하지 않는 앱의 비밀번호 포함, 메모리에만, 끌 때까지)",
       "Also paste it into the window in front after a tap": "탭한 뒤 앞에 있는 창에도 붙여넣기"
     },

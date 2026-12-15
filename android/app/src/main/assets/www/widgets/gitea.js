@@ -1,4 +1,4 @@
-import { api, h, rich, shortDur, t, tp } from '../main.js';
+import { api, h, prRowBudget, rich, shortDur, t, tp } from '../main.js';
 import { W } from '../registry.js';
 import { every } from './helpers.js';
 
@@ -83,11 +83,9 @@ W.gitea = {
       const myPrs = s.myPrs || [];
       rc.textContent = reviews.length;
       mc.textContent = myPrs.length;
-      // the notifications get up to half the rows, and only the rows the two pull request lists leave over
-      const withNotes = Math.floor((box.clientHeight - 118) / 25);
-      const nNotes = items.length ? Math.max(0, Math.min(items.length, Math.floor(withNotes / 2), withNotes - 2)) : 0;
+      // the notifications get half the rows (rounded up), and only the rows the two pull request lists leave over
+      const { nNotes, rows } = prRowBudget(rev, items.length);
       noteSec.style.display = notes.style.display = nNotes ? '' : 'none';
-      const rows = nNotes ? withNotes - nNotes : Math.max(1, Math.floor((box.clientHeight - 90) / 25));
       notes.replaceChildren(...items.slice(0, nNotes).map(noteRow));
       const nRev = Math.min(reviews.length || 1, Math.max(1, Math.floor(rows / 2)));
       rev.replaceChildren(...(reviews.length ? reviews.slice(0, nRev).map((p) => prRow(p, false)) : [h('div', 'gh-pr', t('w.noReviews'))]));

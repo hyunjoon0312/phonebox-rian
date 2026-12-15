@@ -50,7 +50,7 @@ for (const language of ['ko', 'en', 'ar']) {
       await expect(item).toBeFocused();
       await expect(item).toHaveAttribute('aria-pressed', 'true');
     }
-    expect(await page.locator('#pageTabs').evaluate(el => el.scrollHeight > el.clientHeight)).toBeTruthy();
+    expect(await page.locator('#pageTabs').evaluate(el => el.scrollWidth > el.clientWidth)).toBeTruthy();
     const widget = page.locator('#canvas .wb').first();
     await widget.press('Space');
     await expect(widget).toHaveAttribute('aria-pressed', 'true');
@@ -78,6 +78,7 @@ test('a cancelled clear keeps every widget and the page editor can expand its in
   const widgets = page.locator('#canvas .wb');
   await expect(widgets.first()).toBeVisible();
   const count = await widgets.count();
+  await page.locator('#peHead .page-more summary').click();
   const clear = page.locator('#peHead').getByRole('button', { name: 'Clear', exact: true });
   page.once('dialog', dialog => dialog.dismiss());
   await clear.click();

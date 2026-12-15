@@ -144,6 +144,7 @@ test('the card settings offer "Only when it asks for attention" for Custom HTML 
   await page.setViewportSize({ width: 1280, height: 860 });
   await page.goto('/settings/#general');
   await expect(page.locator('#save')).toBeVisible();
+  await page.waitForFunction(() => !!localStorage.getItem('pb-demo-config'));
   await page.evaluate(() => {
     const c = JSON.parse(localStorage.getItem('pb-demo-config'));
     c.pages = [{ id: 'sp', title: 'Stack', enabled: true, widgets: [{ id: 'st', type: 'stack', x: 0, y: 0, w: 6, h: 4,

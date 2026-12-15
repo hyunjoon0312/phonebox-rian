@@ -63,7 +63,7 @@ W.websites = {
     const canHide = o.autoHide === true && !!reflow && !PREVIEW;
     const hide = (v) => { if (!destroyed && box.hidden !== v) { box.hidden = v; reflow?.(); } };
     if (canHide) { box.hidden = true; queueMicrotask(() => { if (!destroyed) reflow(); }); }
-    const title = h('div', 'w-title', t('w.websites.title'), h('span', 'w-sub', ''));
+    const title = h('div', 'w-title', h('span', null, t('w.websites.title')), h('span', 'w-sub', ''));
     const body = h('div', 'ws-body');
     const check=h('button','desk-recheck',word('check'));
     check.hidden=PREVIEW;

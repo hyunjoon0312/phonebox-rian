@@ -21,6 +21,36 @@ public sealed class MonitorAuditTests : IDisposable
         return new ConfigStore(path);
     }
 
+    [Fact]
+    public async Task RemovingTheLastCalendarDiffersFromRefreshingAnEmptyFeed()
+    {
+        using var server = TestPorts.Listen();
+        var cfg = Config(new { calendars = new[] { new { url = server.Prefixes.Single() } } });
+        using var monitor = new CalendarMonitor(cfg, NullLogger<CalendarMonitor>.Instance);
+        var refresh = typeof(CalendarMonitor).GetMethod("Refresh", BindingFlags.Instance | BindingFlags.NonPublic)!;
+        Task Refresh(List<CalendarSource> sources) =>
+            (Task)refresh.Invoke(monitor, [sources, CancellationToken.None])!;
+
+        await Refresh([]);
+        Assert.Equal(0, monitor.Snapshot().Updated);
+        var pending = server.GetContextAsync();
+        var request = Refresh(cfg.Get().Calendars);
+        var response = (await pending.WaitAsync(TimeSpan.FromSeconds(10))).Response;
+        response.ContentType = "text/calendar";
+        await response.OutputStream.WriteAsync(Encoding.UTF8.GetBytes("BEGIN:VCALENDAR\r\nVERSION:2.0\r\nEND:VCALENDAR\r\n"));
+        response.Close();
+        await request;
+        Assert.Empty(monitor.Snapshot().Events);
+        Assert.Empty(monitor.Snapshot().Errors);
+        Assert.True(monitor.Snapshot().Updated > 0);
+
+        await Refresh([]);
+        var removed = monitor.Snapshot();
+        Assert.Equal(0, removed.Updated);
+        Assert.Empty(removed.Events);
+        Assert.Empty(removed.Errors);
+    }
+
     // ------------------------------------------------------------------ 1. calendars sharing a name
     [Fact]
     public async Task CalendarsWithTheSameNameDoNotMultiplyEventsWhileAFeedFails()

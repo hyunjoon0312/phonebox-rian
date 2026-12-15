@@ -387,6 +387,25 @@ export function en(text) {
   return e;
 }
 
+// The editor includes English defaults in a new widget's saved options. Translate
+// only a known default for that exact widget. User labels, note content, IDs and
+// the saved configuration stay untouched, including explicit blank headings.
+const defaultHeadings = {
+  agenda: 'Agenda', apps: 'Apps', batteries: 'Batteries', checklist: 'Today',
+  clipboard: 'Clipboard', command: 'Command', docker: 'Docker', feeds: 'News',
+  ha: 'Home', 'ha-voice': 'Home Assistant voice', nextup: 'Next up', pcswitch: 'Computers',
+  rules: 'Rules', timer: 'Timer', onair: 'ON AIR',
+};
+export function panelOptions(w) {
+  const o = w.options || {};
+  const key = w.type === 'timer' ? 'label' : w.type === 'onair' ? 'text' : 'title';
+  const heading = defaultHeadings[w.type];
+  if (!heading || o[key] !== heading) return o;
+  const local = tp(heading);
+  const text = local !== heading ? local : w.type === 'rules' ? t('s.nav.rules') : I18n?.tc(heading);
+  return text && text !== heading ? { ...o, [key]: text } : o;
+}
+
 /* Interface icons: Lucide (https://lucide.dev), ISC license — a small inline set keeps the
    panel's chrome consistent across platforms and works fully offline. Icons are decorative
    (aria-hidden); the controls they sit in carry the accessible names.
@@ -1603,6 +1622,9 @@ function clearMediaRetry() { clearTimeout(mediaRetryTimer); mediaRetryTimer = 0;
 function invalidateMediaFlight() { mediaEpoch++; clearMediaRetry(); }
 async function watchMedia(now = false, retry = false) {
   if (!online || idle() || nightOn || !pageOf('media')) { clearMediaRetry(); return; }
+  // Waking and rebuilding the layout can both request the same reading. A scheduled
+  // retry already covers them and must keep its delay even across a layout change.
+  if (mediaRetryTimer && !retry) return;
   if (mediaInflight) {
     if (now) {
       if (mediaInflightEpoch !== mediaEpoch) mediaRefreshAfter = true;
@@ -1706,12 +1728,12 @@ export const Q_STYLE = {
   vibe: { color: '#9b59b6', light: '#6c3483', logo: '◇' },
 };
 
-export function fmtReset(ts) {
+export function fmtReset(ts, separator = ' · ') {
   if (!ts) return '';
   const d = new Date(ts);
   const hm = fmtHM(d);
   const day = d.toDateString() === new Date().toDateString() ? hm : d.toLocaleDateString(LOCALE, { weekday: 'short' }) + ' ' + hm;
-  return `${day} · ${t('time.inDur', { dur: fmtDur(ts - Date.now()) })}`;
+  return `${day}${separator}${t('time.inDur', { dur: fmtDur(ts - Date.now()) })}`;
 }
 
 /** Compares the share of the quota used with the share of the window elapsed. */
@@ -1815,6 +1837,15 @@ export function notifyTransitions(sessions, changes = null) {
   workLoaded = true;
 }
 
+// The row pitch includes the list gap and changes in a large dashboard tile.
+export function prRowBudget(list, count) {
+  const step = parseFloat(getComputedStyle(list).getPropertyValue('--gh-row-step')) || 33;
+  const height = list.parentElement.clientHeight;
+  const withNotes = Math.floor((height - 118) / step);
+  const nNotes = Math.max(0, Math.min(count, Math.ceil(withNotes / 2), withNotes - 2));
+  return { nNotes, rows: nNotes ? withNotes - nNotes : Math.max(2, Math.floor((height - 90) / step)) };
+}
+
 export function prRow(p, mine) {
   const row = h('div', 'gh-pr' + (p.draft ? ' draft' : ''));
   if (mine) {
@@ -1897,37 +1928,56 @@ export let sheet = null;   // { group, detail, canKill }
 
 /** Two-tap confirmation: the first tap arms the button, the second one runs the action. */
 export function armButton(btn, armedText, action) {
+  btn._disarm = () => {
+    clearTimeout(btn._t);
+    if (btn.classList.contains('armed')) {
+      btn.classList.remove('armed');
+      btn.textContent = btn.dataset.text;
+    }
+  };
   btn.addEventListener('click', (ev) => {
     ev.stopPropagation();
     if (btn.disabled) return;
     if (!btn.classList.contains('armed')) {
+      for (const other of $('pSheet').querySelectorAll('.armed')) other._disarm?.();
       haptic();
       btn.dataset.text = btn.textContent;
-      btn.textContent = armedText;
+      btn.textContent = typeof armedText === 'function' ? armedText() : armedText;
       btn.classList.add('armed');
       clearTimeout(btn._t);
-      btn._t = setTimeout(() => { btn.classList.remove('armed'); btn.textContent = btn.dataset.text; }, 3500);
+      btn._t = setTimeout(btn._disarm, 3500);
       return;
     }
-    clearTimeout(btn._t);
-    btn.classList.remove('armed');
+    btn._disarm();
     action();
   });
 }
 
+function clearProcessActions() {
+  for (const btn of $('pSheet').querySelectorAll('.armed')) btn._disarm?.();
+  $('psAll').disabled = true;
+  $('psAll').textContent = t('panel.endAll');
+  $('psList').replaceChildren();
+}
+
 export function openSheet(g, canKill) {
-  sheet = { group: g, detail: null, canKill };
+  clearProcessActions();
+  sheet = { group: g, detail: null, canKill, opener: document.activeElement };
   fillIcon($('psIco'), g);
   $('psTitle').textContent = g.title;
   $('psSub').textContent = t('w.loading');
-  $('psList').replaceChildren();
-  $('pSheet').hidden = false;
+  $('psList').scrollTop = 0;
+  $('processShade').hidden = $('pSheet').hidden = false;
+  if ($('approval').hidden) $('psClose').focus({ preventScroll: true });
   loadSheet();
 }
 
 export function closeSheet() {
+  const opener = sheet?.opener;
+  if (sheet) clearProcessActions();
   sheet = null;
-  $('pSheet').hidden = true;
+  $('processShade').hidden = $('pSheet').hidden = true;
+  if (opener?.isConnected && $('approval').hidden) opener.focus({ preventScroll: true });
   closeSessionDetails();
 }
 
@@ -1945,41 +1995,84 @@ function closeCameraView() {
 }
 
 export async function loadSheet() {
-  if (!sheet) return;
+  const current = sheet;
+  if (!current || current.loading) return;
+  current.loading = true;
   try {
-    const d = await api('/procs/detail?name=' + encodeURIComponent(sheet.group.name));
-    if (!sheet || d.name !== sheet.group.name) return;
-    sheet.detail = d;
-    renderSheet();
-  } catch (_) {}
+    const d = await api('/procs/detail?name=' + encodeURIComponent(current.group.name));
+    if (sheet !== current) return;
+    if (d?.name !== current.group.name || !Array.isArray(d.instances)) throw new Error();
+    // Confirming a group applies only to the set the user saw on the first tap.
+    const members = d.instances.map(i => i.pid + '/' + (i.startedAt || '')).sort().join(',');
+    if (current.members !== members) $('psAll')._disarm?.();
+    current.members = members;
+    current.detail = d;
+  } catch (_) {
+    if (sheet !== current) return;
+    current.detail = null;
+    // Keep the retry control (and its keyboard focus) through repeated failed polls.
+    if (current.retry?.isConnected) return;
+    const wasInside = $('pSheet').contains(document.activeElement);
+    clearProcessActions();
+    if (wasInside) $('psClose').focus({ preventScroll: true });
+    $('psSub').textContent = t('panel.pcUnreachable');
+    const retry = h('button', 'ps-btn', t('desk.check'));
+    current.retry = retry;
+    retry.addEventListener('click', loadSheet);
+    $('psList').append(retry);
+    return;
+  } finally {
+    current.loading = false;
+  }
+  renderSheet();
 }
 
 export function renderSheet() {
   const d = sheet.detail, canKill = sheet.canKill;
   const totalCpu = d.instances.reduce((a, i) => a + i.cpu, 0), totalMem = d.instances.reduce((a, i) => a + i.memMb, 0);
   const instLabel = t(d.instances.length === 1 ? 'panel.instanceOne' : 'panel.instanceMany', { n: d.instances.length });
-  $('psSub').textContent = `${instLabel} · CPU ${totalCpu.toFixed(1)}% · ${fmtMem(totalMem)}` +
+  $('psSub').textContent = [instLabel, 'CPU ' + totalCpu.toFixed(1) + '%', fmtMem(totalMem).replace(' ', '\u00a0')].join(' · ') +
     (d.locked ? ` · ${t('panel.systemProcess')}` : !canKill ? ` · ${t('panel.endingDisabled')}` : '');
   const all = $('psAll');
-  if (!all.classList.contains('armed')) all.textContent = t('desk.allInstances')+' · '+g.title;
   if (!all.classList.contains('armed')) all.textContent = d.instances.length > 1 ? t('panel.endAllN', { n: d.instances.length }) : t('panel.end');
   all.disabled = d.locked || !canKill || !d.instances.length;
+  if (all.disabled) all._disarm?.();
 
   const list = $('psList');
+  const focused = document.activeElement;
+  const rowFocused = list.contains(focused);
+  if (focused === all && all.disabled) $('psClose').focus({ preventScroll: true });
+  const buttons = new Map([...list.querySelectorAll('button[data-pid]')].map(btn => [btn.dataset.pid, btn]));
+  const previousTop = list.scrollTop;
   list.replaceChildren();
-  if (!d.instances.length) { list.appendChild(h('div', 'empty', t('panel.noInstances'))); return; }
+  if (!d.instances.length) {
+    list.appendChild(h('div', 'empty', t('panel.noInstances')));
+    if (rowFocused || focused === all) $('psClose').focus({ preventScroll: true });
+    return;
+  }
   for (const i of d.instances) {
     const primary = i.session ? '✳ ' + i.session : i.window || i.args || d.title;
     const secondary = [i.session ? i.args : i.window ? i.args : null,
       i.startedAt ? (Date.now() - i.startedAt < 60_000 ? t('panel.justStarted') : t('panel.startedAgo', { dur: shortDur(Date.now() - i.startedAt) })) : null]
       .filter(Boolean).join(' · ');
-    const btn = h('button', 'ps-btn danger', t('panel.end'));
-    btn.disabled = i.locked || !canKill;
-    armButton(btn, t('panel.confirm')+' · PID '+i.pid, () => killInstance(i, primary));
+    // Keep a confirmation and focus across a sample only for the same instance.
+    const identity = i.pid + '/' + (i.startedAt || '');
+    let btn = buttons.get(identity);
+    if (!btn) {
+      btn = h('button', 'ps-btn danger', t('panel.end'));
+      btn.dataset.pid = identity;
+      armButton(btn, t('panel.confirm') + ' · PID ' + i.pid, () => killInstance(i, primary));
+    }
+    btn.disabled = d.locked || i.locked || !canKill;
+    if (btn.disabled) btn._disarm();
+    btn.setAttribute('aria-describedby', 'instance-' + i.pid);
     list.appendChild(h('div', 'pi', h('span', 'pid', 'PID ' + i.pid),
       h('div', 'lbl', h('b', i.session ? 'sess' : '', primary), h('small', null, secondary)),
       h('div', 'num', h('b', null, i.cpu.toFixed(1) + '%'), h('br'), fmtMem(i.memMb)), btn));
+    list.lastElementChild.querySelector('.pid').id = 'instance-' + i.pid;
   }
+  list.scrollTop = previousTop;
+  if (rowFocused) (focused?.isConnected && !focused.disabled ? focused : $('psClose')).focus({ preventScroll: true });
 }
 
 export async function postKill(query) {
@@ -1995,17 +2088,30 @@ export async function killInstance(i, label) {
   setTimeout(() => { loadSheet(); loadProcs(); }, 500);
 }
 
-armButton($('psAll'), t('panel.tapToConfirm'), async () => {
-  const g = sheet?.group;
-  if (!g) return;
+armButton($('psAll'), () => t('panel.tapToConfirm'), async () => {
+  const current = sheet, g = current?.group;
+  if (!g || !current.canKill || !current.detail || current.detail.locked) return;
   try {
     const { ok, body } = await postKill('name=' + encodeURIComponent(g.name));
-    if (ok) { toast(t('panel.endedGroup', { killed: body.killed, title: g.title }) + (body.failed ? t('panel.failedCount', { n: body.failed }) : ''), 'ok'); closeSheet(); }
+    if (ok) { toast(t('panel.endedGroup', { killed: body.killed, title: g.title }) + (body.failed ? t('panel.failedCount', { n: body.failed }) : ''), 'ok'); if (sheet === current) closeSheet(); }
     else toast(body.error || t('panel.couldNotEndThem'), 'err');
   } catch (_) { toast(t('panel.pcUnreachable'), 'err'); }
   setTimeout(loadProcs, 500);
 });
 $('psClose').addEventListener('click', () => { haptic(); closeSheet(); });
+$('processShade').addEventListener('click', closeSheet);
+$('pSheet').addEventListener('keydown', event => {
+  if (!sheet || !$('approval').hidden) return;
+  if (event.key === 'Tab') {
+    const targets = [...$('pSheet').querySelectorAll('button:enabled')];
+    const i = targets.indexOf(document.activeElement);
+    if (event.shiftKey ? i <= 0 : i === targets.length - 1) {
+      event.preventDefault();
+      targets[event.shiftKey ? targets.length - 1 : 0]?.focus();
+    }
+  }
+  if (['ArrowRight', 'ArrowLeft', 'o'].includes(event.key)) event.stopPropagation();
+});
 
 // The optional Orca adapter publishes snapshots, even on pages without a sessions widget.
 // Establish a baseline after startup or a gap. Reviewing an old completion is not a new event.
@@ -2564,10 +2670,43 @@ export function handleEvent(e) {
   else if (e.kind === 'reload') location.reload();
 }
 
-export const WIDGET_ICONS = { 'orca-sessions': '🖥️', 'work-alert': '🔔', 'screen-lock': '🔒', equalizer: '🎚️', phoneapps: '📱', camera: '📹', dictate: '🎙️', spectrum: '📶', 'app-console': '🎛️', discord: '💬', 'discord-bar': '🔊', 'discord-chat': '🗨️', 'discord-pings': '📣', steam: '👥', 'steam-activity': '🔔', slack: '💼', bambu: '🖨️', klipper: '🖨️', octoprint: '🖨️', websites: '🌐', trello: '🗂️', mail: '✉️', jellyfin: '🎬', rules: '⚡', chargecare: '🔋', nextup: '⏭️', moon: '🌙', wordclock: '🔤', clock: '🕒', weather: '⛅', forecast: '🌦️', media: '🎵', clipboard: '📋', 'computer-time': '⌛', lyrics: '🎤', stat: '📈', gauge: '⏲️', chart: '📊', meters: '💾', gpu: '🎮', quotas: '✳️', sessions: '🤖', 'llama-swap': '🦙', 'hermes-office': '☿',
-  github: '🐙', gitea: '🍵', 'github-stars': '⭐', processes: '⚙️', shortcuts: '🎛️', button: '🔘', worldclock: '🌍', calendar: '📅', pomodoro: '🍅', focushistory: '📈', countdown: '⏳', note: '📝', command: '💻', 'ha-voice': '🎙️',
-  push: '📡', mqtt: '🛰️', inbox: '📬', label: '🔤', analog: '🕰️', progress: '📆', stopwatch: '⏱️', timer: '⏲️', alarm: '⏰', counter: '🔢', pet: '💧', breathe: '🫁', quote: '💬',
-  checklist: '✅', battery: '🔋', topprocs: '🔥', quotaring: '🎯', volume: '🔊', sun: '🌅', air: '🍃', 'prayer-times': '🕌', hackernews: '📰', hadash: '🏡', feeds: '🗞️', photos: '🖼️', exchange: '💱', crypto: '🪙', image: '🖼️', pcswitch: '🖥️', pagebuttons: '🧭', 'plex-queue': '🎛️', 'plex-playlists': '🎶', 'spotify-library': '🎶' };
+// Offline page picker and stack metadata, kept in sync with the widget catalog.
+export const WIDGET_ICONS = {
+  "focus-gap": "🎯", "orca-sessions": "🖥️", "work-alert": "🔔", "screen-lock": "🔒", "equalizer": "🎚️",
+  "phoneapps": "📱", "camera": "📹", "dictate": "🎙️", "spectrum": "📶", "app-console": "🎛️",
+  "discord": "💬", "discord-bar": "🔊", "discord-chat": "🗨️", "discord-pings": "📣", "steam": "👥",
+  "steam-activity": "🔔", "slack": "💼", "bambu": "🖨️", "klipper": "🖨️", "octoprint": "🖨️",
+  "websites": "🌐", "trello": "🗂️", "mail": "✉️", "jellyfin": "🎬", "rules": "⚡",
+  "chargecare": "🔋", "nextup": "⏭️", "moon": "🌙", "wordclock": "🔤", "clock": "🕒",
+  "weather": "⛅", "forecast": "🌦️", "media": "🎵", "clipboard": "📋", "computer-time": "⌛",
+  "lyrics": "🎤", "stat": "📈", "gauge": "⏲️", "chart": "📊", "meters": "💾",
+  "gpu": "🎮", "quotas": "✳️", "sessions": "🤖", "llama-swap": "🦙", "hermes-office": "☿",
+  "github": "🐙", "gitea": "🍵", "github-stars": "⭐", "processes": "⚙️", "shortcuts": "🎛️",
+  "button": "🔘", "worldclock": "🌍", "calendar": "📅", "pomodoro": "🍅", "focushistory": "📈",
+  "countdown": "⏳", "note": "📝", "command": "💻", "ha-voice": "🎙️", "push": "📡",
+  "mqtt": "🛰️", "inbox": "📬", "label": "🔤", "analog": "🕰️", "progress": "📆",
+  "stopwatch": "⏱️", "timer": "⏲️", "alarm": "⏰", "counter": "🔢", "pet": "💧",
+  "breathe": "🫁", "quote": "💬", "checklist": "✅", "battery": "🔋", "topprocs": "🔥",
+  "quotaring": "🎯", "volume": "🔊", "sun": "🌅", "air": "🍃", "prayer-times": "🕌",
+  "hackernews": "📰", "hadash": "🏡", "feeds": "🗞️", "photos": "🖼️", "exchange": "💱",
+  "crypto": "🪙", "image": "🖼️", "pcswitch": "🖥️", "pagebuttons": "🧭", "plex-queue": "🎛️",
+  "plex-playlists": "🎶", "spotify-library": "🎶", "stocks": "📈", "guba": "💬", "agenda": "📆",
+  "water-intake": "💧", "trackpad": "🖱️", "docker": "🐳", "steam-library": "🎮", "apps": "🧩",
+  "obs": "🎬", "html": "🧩", "codexbar": "🧭", "git-tree": "📂", "link-check": "🔗",
+  "market-calendar": "📅", "batteries": "🎧", "ha": "🏠", "onair": "🔴", "stack": "🗂️",
+  "audio-mixer": "🎚️", "app-volume": "🎚️", "device-volume": "🔊", "audio-balance": "↔️", "audio-meter": "📶",
+  "panic-mute": "🔇", "mics-camera-off": "🚫", "microphone": "🎙️", "audio-inputs": "🎙️", "audio-outputs": "🎧",
+  "push-to-talk": "🎙️", "audio-profiles": "🎛️", "audio-ducking": "🔉", "media-sources": "🎵", "media-remote": "⏯️",
+  "media-seek": "⏩", "media-modes": "🔀", "media-sleep": "🌙", "brightness": "☀️", "power-plans": "⚡",
+  "desktops": "🖥️", "system-keys": "🔒", "power-controls": "⏻", "pc-listen": "🎧", "app-dock": "🚀",
+  "hotkeys": "⌨️", "macro-pad": "🧩", "window-layouts": "🪟", "project-launcher": "📂", "snippets": "📝",
+  "presentation": "📽️", "display-profiles": "🖥️", "focus-profile": "🎯", "meeting-controls": "📞", "discord-controls": "🎮",
+  "meeting-profile": "📞", "task-runner": "🛠️", "dev-servers": "💻", "services": "⚙️", "workflow-runner": "🐙",
+  "script-pad": "▶️", "soundboard": "🎵", "radio": "📻", "playlists": "🎶", "audio-routing": "🔀",
+  "external-mixer": "🎛️", "midi-pad": "🎹", "osc-pad": "🎚️", "meeting-status": "🔴", "obs-mixer": "🎛️",
+  "obs-scenes": "🎛️", "obs-sources": "🎛️", "obs-recording": "🎛️", "obs-replay": "🎛️", "obs-transition": "🎛️",
+  "obs-camera": "🎛️", "media-queue": "🎛️", "media-favorites": "🎛️", "meeting-timer": "🎛️",
+};
 
 // ================================================================= pages
 export const pager = $('pager');
@@ -2645,7 +2784,7 @@ export function buildLayout() {
       const appearance = PhoneBoxAppearance.resolve(cfg.display?.appearance, p.appearance, w.appearance);
       box.style.gridArea = `${at.y + 1} / ${at.x + 1} / span ${at.h} / span ${at.w}`;
       grid.appendChild(box);
-      const ctx = { page: p, w, o: w.options || {}, box, appearance, at, reflow: () => reflowPage(pi) };
+      const ctx = { page: p, w, o: panelOptions(w), box, appearance, at, reflow: () => reflowPage(pi) };
       let inst;
       try { inst = def.create(box, ctx) || {}; } catch (e) { box.replaceChildren(h('div', 'empty', `${w.type}: ${e.message}`)); inst = {}; }
       PhoneBoxAppearance.widget(box, appearance, w.appearance);
@@ -3054,7 +3193,11 @@ export function reflowPage(pi) {
 
 export function updateDots() {
   $('dots').querySelectorAll('i').forEach((d, i) => d.classList.toggle('on', i === curPage));
-  $('dots').querySelectorAll('.dot').forEach((d, i) => d.classList.toggle('on', i === curPage));
+  $('dots').querySelectorAll('.dot').forEach((d, i) => {
+    d.classList.toggle('on', i === curPage);
+    if (i === curPage) d.setAttribute('aria-current', 'page');
+    else d.removeAttribute('aria-current');
+  });
 }
 
 export let snapTimer = 0;
@@ -3423,6 +3566,18 @@ function showPageName(i, hold = false) {
   const p = pages[i];
   if (!p || pages.length < 2) { el.classList.remove('on'); return; }
   el.replaceChildren(rich(`${p.icon || ''} ${p.title}`.trim()));
+  // On an ordinary page change keep the first widget clear. Scrubbing
+  // still uses the full title to tell the user which page will be opened.
+  const nav = $('dots');
+  const named = !hold && nav.classList.contains('pagebar') && nav.querySelector('.dot.on .dot-nm');
+  if (named && named.clientWidth && named.scrollWidth <= named.clientWidth + 1) {
+    el.classList.remove('on');
+    return;
+  }
+  const space = !hold && !named && !barVertical() && nav.clientWidth
+    ? Math.floor((innerWidth - nav.offsetWidth) / 2) - 20 : 0;
+  el.classList.toggle('at-edge', space >= 72);
+  el.style.setProperty('--title-space', Math.max(0, space) + 'px');
   el.classList.add('on');
   if (!hold) titleTimer = setTimeout(() => el.classList.remove('on'), 900);
 }
@@ -3449,7 +3604,8 @@ export function onScroll() {
   setActive();
   if (sheet) closeSheet();
   if (pageOf('procs')) loadProcs();
-  watchMedia(true);
+  // A rebuild uses prev = -1 even if the visible page stayed the same.
+  watchMedia(prev >= 0);
 }
 pager.addEventListener('scroll', onScroll, { passive: true });
 
@@ -3457,17 +3613,53 @@ let overviewOpener;
 
 // Describe the widget, never copy live content, controls or private data into the picker.
 const overviewNames = {
-  'orca-sessions': 'Orca sessions', 'work-alert': 'Work alerts', quotas: 'AI quotas', sessions: 'AI sessions', meters: 'Memory & disks', html: 'HTML',
-  worldclock: 'World clocks', analog: 'Analog clock', topprocs: 'Top processes',
-  pagebuttons: 'Page buttons', stat: 'Metric tile', gpu: 'GPU',
+  "focus-gap": "Focus gap", "orca-sessions": "Orca sessions", "work-alert": "Work alerts",
+  "quotas": "AI quotas", "sessions": "AI sessions", "meters": "Memory & disks",
+  "html": "HTML", "worldclock": "World clocks", "analog": "Analog clock",
+  "topprocs": "Top processes", "pagebuttons": "Page buttons", "stat": "Metric tile",
+  "gpu": "GPU", "guba": "Stock forum", "progress": "Time progress",
+  "focushistory": "Focus history", "timer": "Quick timer", "alarm": "Next alarm",
+  "sun": "Sun & moon", "air": "Air quality", "media": "Now playing",
+  "lyrics": "Synced lyrics", "spectrum": "Spectrum bars", "shortcuts": "Shortcut grid",
+  "button": "Big button", "discord-bar": "Discord current channel", "discord-chat": "Discord quick view",
+  "discord-pings": "Discord ping ticker", "clipboard": "Clipboard history", "steam": "Steam friends",
+  "steam-activity": "Steam friend activity", "steam-library": "Game library", "apps": "All apps",
+  "obs": "OBS Studio", "dictate": "Dictation", "codexbar": "CodexBar",
+  "llama-swap": "llama-swap", "quotaring": "Quota ring", "git-tree": "Git working tree",
+  "link-check": "Connection check", "github": "GitHub", "trello": "Task board",
+  "github-stars": "GitHub stars", "label": "Title", "battery": "Phone battery",
+  "phoneapps": "Apps (this device)", "pcswitch": "Computers", "batteries": "Device batteries",
+  "ha": "Home Assistant", "ha-voice": "Home Assistant voice", "hadash": "Home Assistant dashboard",
+  "push": "Pushed value", "klipper": "Klipper printer", "bambu": "Bambu Lab printer",
+  "octoprint": "OctoPrint printer", "websites": "Website status", "mqtt": "MQTT",
+  "inbox": "Notifications", "feeds": "News feeds", "hackernews": "Hacker News",
+  "exchange": "Exchange rates", "crypto": "Crypto prices", "photos": "Photo frame",
+  "onair": "On air", "wordclock": "Word clock", "nextup": "Next up",
+  "chargecare": "Battery care", "stack": "Smart Stack", "audio-mixer": "Application mixer",
+  "app-volume": "Application volume", "audio-balance": "Channel balance", "audio-meter": "Audio levels",
+  "panic-mute": "Emergency mute", "mics-camera-off": "Mics off, camera off", "audio-inputs": "Microphone selection",
+  "audio-outputs": "Output selection", "media-seek": "Playback position", "media-modes": "Shuffle and repeat",
+  "media-sleep": "Music sleep timer", "brightness": "Display brightness", "desktops": "Virtual desktops",
+  "system-keys": "Lock and displays", "pc-listen": "Listen to PC audio", "app-dock": "Application dock",
+  "hotkeys": "Keyboard shortcuts", "snippets": "Text snippets", "presentation": "Presentation remote",
+  "focus-profile": "Focus profiles", "meeting-profile": "Meeting profiles", "task-runner": "Build and test",
+  "dev-servers": "Development servers", "services": "Computer services", "workflow-runner": "GitHub workflows",
+  "radio": "Internet radio", "audio-routing": "Application routing", "midi-pad": "MIDI pad",
+  "osc-pad": "OSC pad", "obs-mixer": "OBS mixer", "obs-scenes": "OBS scenes",
+  "obs-sources": "OBS sources", "obs-recording": "OBS recording and stream", "obs-replay": "OBS replay buffer",
+  "obs-transition": "OBS transition", "obs-camera": "OBS virtual camera", "media-queue": "Spotify queue",
+  "media-favorites": "Spotify favorites",
 };
-function overviewMark({ w, at, o }) {
+export function widgetLabel(w, o = {}) {
   const metricId = w.type === 'chart' ? o.metrics?.[0] : (w.type === 'stat' || w.type === 'gauge') ? o.metric : null;
   const metric = METRICS[metricId];
   const name = overviewNames[w.type] || w.type.replace(/-/g, ' ').replace(/^./, c => c.toUpperCase());
-  const title = w.type === 'forecast' ? tp(name) : I18n?.tc(name) || name;
-  const label = metric?.label ? tp(metric.label) : title === name ? tp(name) : title;
-  const glyph = w.type === 'html' ? icon('app-window') : emo(WIDGET_ICONS[w.type] || (w.type === 'stocks' ? '📈' : '◻'));
+  const title = w.type === 'forecast' ? tp(name) : I18n?.widgetName(w.type, name) || name;
+  return { label: metric?.label ? tp(metric.label) : title === name ? tp(name) : title, metric };
+}
+function overviewMark({ w, at, o }) {
+  const { label, metric } = widgetLabel(w, o);
+  const glyph = w.type === 'html' ? icon('app-window') : emo(WIDGET_ICONS[w.type] || '◻');
   const mark = h('span', metric?.label ? 'ov-metric' : null, h('i', null, glyph), h('small', null, label));
   mark.style.gridArea = `${at.y + 1} / ${at.x + 1} / span ${at.h} / span ${at.w}`;
   if (metric?.color) mark.style.setProperty('--ov-ink', `var(${metric.color})`);

@@ -451,12 +451,17 @@ test('a Codex permission prompt shows the Codex mark, project and working direct
 
 test('the page dots and the Allow / Deny buttons can sit at the top (#181)', async ({ page }) => {
   await page.goto('/panel/');
+  // The demo creates the multi-page default asynchronously, after its catalog arrives.
+  // Saving only controlsTop before that would leave the test with a single-page fallback.
+  await expect(page.locator('#dots .dot').nth(1)).toBeAttached();
   await page.evaluate(() => {
-    const cfg = JSON.parse(localStorage.getItem('pb-demo-config') || '{}');
-    localStorage.setItem('pb-demo-config', JSON.stringify({ ...cfg, night: { enabled: false }, display: { ...(cfg.display || {}), controlsTop: true } }));
+    const cfg = JSON.parse(localStorage.getItem('pb-demo-config'));
+    localStorage.setItem('pb-demo-config', JSON.stringify({ ...cfg, night: { enabled: false }, display: { ...cfg.display, controlsTop: true } }));
   });
   await page.reload();
   await expect(page.locator('body')).toHaveClass(/controls-top/);
+  // The display preference is applied before the page buttons have been mounted.
+  await expect(page.locator('#dots .dot').first()).toBeVisible();
   const dots = await page.locator('#dots').boundingBox();
   expect(dots.y).toBeLessThan(40);
   await page.evaluate(() => window.PhoneBoxDemo.ask({ tool: 'Edit a file', project: 'demo', detail: 'README.md' }));
@@ -593,7 +598,7 @@ test('the settings page loads and its sections open', async ({ page }) => {
   expect(errors).toEqual([]);
 });
 
-test('pairing over Wi-Fi shows both QR codes and cancels the code when closed', async ({ page }) => {
+test('pairing over Wi-Fi prioritizes pairing, offers app download and cancels the code when closed', async ({ page }) => {
   const errors = watchErrors(page);
   await page.setViewportSize({ width: 1280, height: 860 });
   await page.goto('/settings/#general');
@@ -607,10 +612,14 @@ test('pairing over Wi-Fi shows both QR codes and cancels the code when closed', 
   await expect(page.locator('#modal')).toBeVisible();
   await expect(page.locator('#modalBody h3')).toHaveText('Pair a phone with DEMO-PC');
   await expect(page.locator('#modalBody .pair-qr img')).toHaveCount(2);
-  await expect(page.locator('#modalBody .pair-qr').nth(1)).toContainText(/Expires in [45]:\d\d/);
+  await expect(page.locator('#modalBody .pair-main')).toContainText(/Expires in [45]:\d\d/);
   await expect(page.locator('#modalBody')).toContainText('192.168.1.20, 100.101.102.103');
-  await expect(page.locator('#modalBody .pair-qr').nth(1)).toContainText('confirm the code DE40 0001');
+  await expect(page.locator('#modalBody .pair-main')).toContainText('confirm the code DE40 0001');
+  await expect(page.locator('#modalBody .pair-main img')).toBeVisible();
+  await expect(page.locator('#modalBody .pair-download img')).toBeHidden();
   await page.screenshot({ path: 'test-results/pair-dialog.png' });
+  await page.locator('#modalBody .pair-download summary').click();
+  await expect(page.locator('#modalBody .pair-download img')).toBeVisible();
   await page.locator('#modalClose').click();
   await expect.poll(() => page.evaluate(() => window.__calls)).toContain('POST /api/pair/cancel?attempt=1');
   await expect(page.locator('#modal')).toBeHidden();

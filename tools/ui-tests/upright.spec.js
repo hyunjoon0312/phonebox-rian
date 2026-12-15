@@ -293,6 +293,7 @@ test('a widget that runs past row 12 when the page\'s own layout starts is short
 test('Replace widgets from a template and Clear drop the page\'s own upright layout', async ({ page }) => {
   await openUpright(page, [OWN]);
   await expect(page.locator('#uprightReset')).toBeVisible();
+  await page.locator('#peHead .page-more summary').click();
   await page.locator('#peHead button', { hasText: 'Replace' }).click();
   await page.locator('#modalBody .tpl').nth(1).click();
   const replaced = await saved(page);
@@ -307,6 +308,7 @@ test('Replace widgets from a template and Clear drop the page\'s own upright lay
   // give it a layout of its own again, then clear the page
   await page.evaluate(() => { const p = cfg.pages[0]; p.upright = true; p.widgets[0].upright = { x: 0, y: 0, w: 2, h: 2 }; });
   page.once('dialog', dialog => dialog.accept());
+  await page.locator('#peHead .page-more summary').click();
   await page.locator('#peHead button', { hasText: 'Clear' }).click();
   expect(await saved(page)).toEqual({ upright: null, places: [] });
 });
@@ -502,11 +504,16 @@ test('page export and import keep both arrangements and the preview works withou
   expect(exported.pages[1].widgets[1]).toMatchObject({ landscapeHidden: true, upright: { x: 0, y: 4, w: 6, h: 8 } });
 
   // gone before the import, so the checks below see the import put them back
-  await page.evaluate(() => { delete cfg.pages[1].widgets[1].upright; delete cfg.pages[1].widgets[1].landscapeHidden; });
+  await page.evaluate(() => { delete cfg.pages[1].widgets[1].upright; delete cfg.pages[1].widgets[1].landscapeHidden; changed(); });
+  // Save the changed layout first. Replacing an unsaved edit with the original
+  // export preserves its IDs, so that would leave nothing to save.
+  await page.locator('#save').click();
+  await expect(page.locator('#save')).toBeDisabled();
   const chooser = page.waitForEvent('filechooser');
   await sidebar.getByRole('button', { name: 'Import', exact: true }).click();
-  page.once('dialog', (dialog) => dialog.accept());
   await (await chooser).setFiles({ name: 'pages.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(exported)) });
+  page.once('dialog', (dialog) => dialog.accept());
+  await page.locator('#replacePages').click();
   await expect(page.locator('#save')).toBeEnabled();
   expect(await page.evaluate(() => cfg.pages[1].widgets[1].upright)).toEqual(mixed.widgets[1].upright);
   expect(await page.evaluate(() => cfg.pages[1].widgets[1].landscapeHidden)).toBe(true);

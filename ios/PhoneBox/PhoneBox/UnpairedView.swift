@@ -4,6 +4,8 @@ import PhoneBoxKit
 struct UnpairedView: View {
     @EnvironmentObject private var pairing: PairingStore
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
+    @Environment(\.sizeCategory) private var sizeCategory
+    @State private var pasteInvalid = false
     @State private var pendingLink: PairLink?
     @State private var showScanner = false
     @State private var showPaste = false
@@ -36,19 +38,26 @@ struct UnpairedView: View {
     private var welcome: some View {
         ZStack {
             background
-            ScrollView {
-                VStack(alignment: .leading, spacing: 22) {
-                    header
-                    steps
-                    if let message = pairing.errorMessage { errorBox(message) }
-                    if let message = pairing.linkErrorMessage { errorBox(message) }
-                    buttons
-                    footer
+            GeometryReader { proxy in
+                let wide = proxy.size.width >= 820 && !sizeCategory.isAccessibilityCategory
+                ScrollView {
+                    VStack(alignment: .leading, spacing: wide ? 28 : 18) {
+                        header
+                        if wide {
+                            HStack(alignment: .top, spacing: 28) {
+                                steps
+                                connection
+                            }
+                        } else {
+                            steps
+                            connection
+                        }
+                    }
+                    .padding(.horizontal, horizontalSizeClass == .compact ? 16 : 24)
+                    .padding(.vertical, 24)
+                    .frame(maxWidth: wide ? 970 : 620, alignment: .leading)
+                    .frame(maxWidth: .infinity, minHeight: proxy.size.height)
                 }
-                .padding(.horizontal, horizontalSizeClass == .compact ? 16 : 24)
-                .padding(.vertical, 24)
-                .frame(maxWidth: 620, alignment: .leading)
-                .frame(maxWidth: .infinity)
             }
         }
         .sheet(isPresented: $showScanner) {
@@ -60,7 +69,10 @@ struct UnpairedView: View {
                 onCancel: { showScanner = false }
             )
         }
-        .sheet(isPresented: $showPaste) { pasteSheet }
+        .sheet(isPresented: $showPaste, onDismiss: {
+            pastedLink = ""
+            pasteInvalid = false
+        }) { pasteSheet }
     }
 
     private var background: some View {
@@ -70,6 +82,16 @@ struct UnpairedView: View {
             endPoint: .bottom
         )
         .ignoresSafeArea()
+    }
+
+    private var connection: some View {
+        VStack(alignment: .leading, spacing: 16) {
+            if let message = pairing.errorMessage { errorBox(message) }
+            if let message = pairing.linkErrorMessage { errorBox(message) }
+            buttons
+            footer
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 
     private var header: some View {
@@ -83,27 +105,33 @@ struct UnpairedView: View {
                     .font(.system(.largeTitle, design: .rounded).bold())
                     .accessibilityAddTraits(.isHeader)
             }
-            Text(addingAnother ? "Pair another computer." : "This iPhone is not paired with a computer yet.")
-                .font(.title3.weight(.medium))
-            Text(addingAnother
-                 ? "Another PC, or the other operating system of a dual-boot PC. The panel switches to whichever paired computer answers."
-                 : "Pair a computer to show its PhoneBox panel here, full screen.")
-                .foregroundStyle(.secondary)
+            if addingAnother {
+                Text("Pair another computer")
+                    .font(.title3.weight(.semibold))
+                Text("You can switch between paired computers from the panel.")
+                    .foregroundStyle(.secondary)
+            } else {
+                Text("Connect a computer to see your panel here.")
+                    .font(.title3.weight(.medium))
+            }
         }
     }
 
     private var steps: some View {
         VStack(alignment: .leading, spacing: 12) {
-            step(1, "On the computer, open PhoneBox settings → Wi-Fi & Tailscale and switch on “Let the phone connect without the USB cable”.")
-            step(2, "Choose “Pair a phone over Wi-Fi”. The settings page shows a QR code and a short check code.")
-            step(3, "Scan the QR code with this iPhone and confirm that the check code matches the one on the computer.")
+            Text("On your computer")
+                .font(.headline)
+                .accessibilityAddTraits(.isHeader)
+            step(1, "Open PhoneBox settings and choose Wi-Fi & Tailscale.")
+            step(2, "Allow connections without a USB cable. Save and restart if prompted.")
+            step(3, "Choose “Pair a phone over Wi-Fi”. Scan the pairing QR code here and compare the check codes.")
         }
         .padding(16)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(RoundedRectangle(cornerRadius: 16).fill(Color.white.opacity(0.06)))
     }
 
-    private func step(_ number: Int, _ text: String) -> some View {
+    private func step(_ number: Int, _ text: LocalizedStringKey) -> some View {
         HStack(alignment: .firstTextBaseline, spacing: 12) {
             Text("\(number)")
                 .font(.caption.bold())
@@ -135,6 +163,8 @@ struct UnpairedView: View {
                 showScanner = true
             } label: {
                 Label("Scan the pairing QR code", systemImage: "qrcode.viewfinder")
+                    .font(.headline)
+                    .foregroundStyle(.black)
                     .frame(maxWidth: .infinity)
                     .padding(.vertical, 4)
             }
@@ -164,11 +194,11 @@ struct UnpairedView: View {
 
     private var footer: some View {
         VStack(alignment: .leading, spacing: 10) {
-            Text("The iPhone must be on the same Wi-Fi or Tailscale network as the computer. iOS may ask for Local Network access the first time; allow it.")
-            Text("Pair over Wi-Fi or Tailscale. After pairing, an iPhone can also connect over USB through a desktop agent with iOS USB support. Android-only panel features (light and proximity sensors, phone battery, dictation, haptics, volume-key paging and forced landscape) are not implemented.")
+            Text("Use the same Wi-Fi or Tailscale network as the computer. Allow Local Network access when asked.")
+            Text("After pairing, you can also use a USB cable if the desktop app supports iOS USB.")
         }
         .font(.footnote)
-        .foregroundStyle(.secondary)
+        .foregroundStyle(.white.opacity(0.75))
     }
 
     @ViewBuilder
@@ -190,16 +220,21 @@ struct UnpairedView: View {
                         .textInputAutocapitalization(.never)
                         .autocorrectionDisabled()
                         .font(.system(.footnote, design: .monospaced))
+                        .accessibilityLabel("Pairing link")
+                        .onChange(of: pastedLink) { _ in pasteInvalid = false }
+                    if pasteInvalid {
+                        Label("Paste the entire PhoneBox pairing link from your computer.", systemImage: "exclamationmark.triangle")
+                            .foregroundStyle(.orange)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
                 }
                 Section {
                     Button("Use this link") {
-                        let value = pastedLink
-                        showPaste = false
-                        accept(value)
+                        accept(pastedLink)
                     }
                     .disabled(pastedLink.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
                 } footer: {
-                    Text("Scanning is easier. The link contains a one-time pairing code, so do not share it.")
+                    Text("Keep this link private. It contains a one-time pairing code.")
                 }
             }
             .navigationTitle("Paste pairing link")
@@ -216,11 +251,16 @@ struct UnpairedView: View {
     private func accept(_ value: String) {
         let trimmed = value.trimmingCharacters(in: .whitespacesAndNewlines)
         guard let link = PairLink(urlString: trimmed) else {
-            pairing.linkErrorMessage = "That is not a PhoneBox pairing link. Scan the QR code shown by the computer, or paste the whole link (it starts with phonebox://pair or https://ersinkoc.github.io/phonebox/pair/)."
+            if showPaste {
+                pasteInvalid = true
+            } else {
+                pairing.linkErrorMessage = String(localized: "Scan the pairing QR code in PhoneBox settings on your computer.")
+            }
             return
         }
         pairing.linkErrorMessage = nil
         pairing.errorMessage = nil
+        showPaste = false
         pastedLink = ""
         pendingLink = link
     }

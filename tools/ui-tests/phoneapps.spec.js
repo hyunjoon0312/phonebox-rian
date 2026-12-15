@@ -392,6 +392,7 @@ for (const { name, w, h, display } of [
 
 test('the web demo lists its made-up apps and opens nothing', async ({ page }) => {
   await page.goto('/panel/');
+  await page.waitForFunction(() => !!localStorage.getItem('pb-demo-config'));
   await page.evaluate(async () => {
     const demo = JSON.parse(localStorage.getItem('pb-demo-config'));
     demo.night = { enabled: false };

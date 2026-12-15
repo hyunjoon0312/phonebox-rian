@@ -49,7 +49,7 @@ final class ScannerViewController: UIViewController, AVCaptureMetadataOutputObje
         super.viewDidLoad()
         view.backgroundColor = .black
 
-        hint.text = "Point the camera at the pairing QR code on the computer."
+        hint.text = String(localized: "Point the camera at the pairing QR code on the computer.")
         hint.textColor = .white
         hint.font = .preferredFont(forTextStyle: .subheadline)
         hint.adjustsFontForContentSizeCategory = true
@@ -97,12 +97,12 @@ final class ScannerViewController: UIViewController, AVCaptureMetadataOutputObje
                     if granted {
                         self.startSession()
                     } else {
-                        self.showUnavailable("Camera access is off. Allow it in Settings → PhoneBox → Camera, or go back and paste the pairing link.")
+                        self.showUnavailable(String(localized: "Camera access is off. Allow it in Settings → PhoneBox → Camera, or go back and paste the pairing link."))
                     }
                 }
             }
         default:
-            showUnavailable("Camera access is off. Allow it in Settings → PhoneBox → Camera, or go back and paste the pairing link.")
+            showUnavailable(String(localized: "Camera access is off. Allow it in Settings → PhoneBox → Camera, or go back and paste the pairing link."))
         }
     }
 
@@ -111,7 +111,7 @@ final class ScannerViewController: UIViewController, AVCaptureMetadataOutputObje
         guard let device = AVCaptureDevice.default(for: .video),
               let input = try? AVCaptureDeviceInput(device: device),
               session.canAddInput(input) else {
-            showUnavailable("No camera is available here. On the Simulator, go back and paste the pairing link instead.")
+            showUnavailable(String(localized: "Camera unavailable. Go back and paste the pairing link from your computer."))
             return
         }
 

@@ -1,4 +1,4 @@
-import { h, haptic, t, tp } from '../main.js';
+import { h, haptic, t, tp, widgetLabel, panelOptions } from '../main.js';
 import { W } from '../registry.js';
 
 // Only a Custom HTML card with its own page code can ask for attention: one that shows a web address (the same test as
@@ -106,7 +106,7 @@ W.stack = {
       const subCtx = {
         page: ctx.page,
         w: subW,
-        o: subW.options,
+        o: panelOptions(subW),
         box: subBox,
         at: ctx.at,
         // a card asks to be shown while it has something to say, and lets go when it is done (#1491)
@@ -215,7 +215,8 @@ W.stack = {
         d.hidden = !on;
         if (on) {
           count++;
-          d.title = count+' · '+children[idx].item.type;
+          const item = children[idx].item;
+          d.title = count+' · '+widgetLabel(item, item.options || {}).label;
           d.setAttribute('aria-label',d.title);
           d.setAttribute('aria-current',String(idx===currentIndex));
         }
@@ -223,6 +224,8 @@ W.stack = {
         d.classList.toggle('on', idx === currentIndex);
       });
       dots.hidden = count < 2;
+      // Reserve the controls' row so the active child's text and buttons stay usable.
+      wrap.classList.toggle('has-dots', !dots.hidden);
     }
 
     const touching = new Set();

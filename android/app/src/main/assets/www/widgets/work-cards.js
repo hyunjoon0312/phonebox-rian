@@ -46,15 +46,17 @@ function button(text, content, click) {
 }
 
 export function registerWorkCards(sessionDetails) {
-  W['orca-sessions'] = { needs: ['push', 'state', 'tick'], create: (box, ctx) => create(box, ctx, false) };
+  W['orca-sessions'] = { needs: ['push', 'state', 'work', 'tick'], create: (box, ctx) => create(box, ctx, false) };
   W['work-alert'] = { needs: ['push', 'state', 'work', 'tick'], create: (box, ctx) => create(box, ctx, true) };
 
   function create(box, { w, at = w, attention }, alerts) {
-    const compact = alerts || at.w < 4 || at.h < 3;
-    const root = h('div', 'work-cards' + (compact ? ' compact' : ''));
+    const hub = !alerts && w.options?.homeAlerts === true;
+    const hasAlerts = alerts || hub;
+    const compact = hub || alerts || at.w < 4 || at.h < 3;
+    const root = h('div', 'work-cards' + (hub ? ' orca-hub' : compact ? ' compact' : ''));
     root.classList.add(alerts ? 'work-notice' : 'orca-widget');
     const list = h('div', 'work-rows');
-    const details = alerts ? sessionDetails() : null;
+    const details = hasAlerts ? sessionDetails() : null;
     // Keep acknowledgements on this panel. Store identifiers as digests, not session titles or repo names.
     const digest = text => Array.from(text).reduce((n,c)=>Math.imul(n^c.charCodeAt(0),16777619),2166136261).toString(36);
     const scope = () => 'desk-seen:'+pcKey();
@@ -83,9 +85,9 @@ export function registerWorkCards(sessionDetails) {
       undo = [];
       draw();
     }
-    if (alerts) window.addEventListener('phonebox-work-seen',onSeen);
+    if (hasAlerts) window.addEventListener('phonebox-work-seen',onSeen);
     async function checkTasks() {
-      if (!alerts || loading || PREVIEW || !online || D.state?.macSession?.locked || Date.now()<nextCheck) return;
+      if (!hasAlerts || loading || PREVIEW || !online || D.state?.macSession?.locked || Date.now()<nextCheck) return;
       if (!pages.some(p=>p.widgets?.some(w=>w.type==='task-runner'))) return;
       loading=true;
       try { tasks=(await deckState()).actions?.filter(a=>a.kind==='task' && /^(Failed|Timed out)/.test(a.state))||[]; }
@@ -94,7 +96,7 @@ export function registerWorkCards(sessionDetails) {
       if (!gone) draw();
     }
     let history = false, query = '', pending = null, timer, signature, gone = false;
-    let lastData, cachedRows = [];
+    let lastData, cachedRows = [], summary = [];
     const search = h('input');
     search.type = 'search';
     search.placeholder = label('search');
@@ -115,19 +117,63 @@ export function registerWorkCards(sessionDetails) {
       if (target && !PREVIEW && !D.state?.macSession?.locked) gotoPageRef(target.id);
     });
     expand.className = 'orca-page';
-    if (!compact) root.append(h('div', 'work-tools', tabs, search, reopen, refresh, expand));
+    const bell = hub ? button(label('showAll'), icon('bell'), openQueue) : null;
+    if (hub) {
+      bell.className = 'orca-bell';
+      bell.setAttribute('aria-haspopup', 'dialog');
+      root.append(h('div', 'orca-hub-head', expand, bell));
+    } else if (!compact) root.append(h('div', 'work-tools', tabs, search, reopen, refresh, expand));
     else if (!alerts) root.append(expand);
     root.append(list);
     box.append(root);
 
     // Render according to the actual space, including portrait reflow and stacked widgets.
     let queue = [], sheet = null, filter = 'all', undo = [], size = { width: 0, height: 0 };
-    const resize = (alerts || compact) && typeof ResizeObserver === 'function' ? new ResizeObserver(([entry]) => {
+    const cardGrid = hub || !compact;
+    const resize = typeof ResizeObserver === 'function' ? new ResizeObserver(([entry]) => {
       if (gone) return;
       size = entry.contentRect;
-      draw();
+      if (cardGrid) fitCards();
+      else draw();
     }) : null;
     resize?.observe(list);
+
+    // Measure the space left *after* the heading and safe insets. A preview can
+    // be scaled with a transform, so use layout pixels, not a screen rectangle.
+    function fitCards() {
+      const { width, height } = size;
+      if (!width || !height) return;
+      const count = list.firstElementChild?.classList.contains('work-entry') ? list.childElementCount : 0;
+      list.classList.toggle('fitted', count > 0);
+      if (!count) {
+        list.classList.remove('lead-session');
+        list.style.removeProperty('--orca-columns');
+        list.style.removeProperty('--orca-height');
+        return;
+      }
+      const style = getComputedStyle(list);
+      const gap = parseFloat(style.rowGap) || 0;
+      const scale = Math.max(1, parseFloat(style.getPropertyValue('--widget-font-scale')) || 1);
+      const wide = width >= 500 && height >= 220;
+      const fit = (available, target) => Math.max(1, Math.floor((available + gap) / (target + gap)));
+
+      // Prefer full titles. If another row would be cut off, try a narrower
+      // column before falling back to two-line tiles and whole-row scrolling.
+      const rows = fit(height, 76 * scale);
+      const maxRows = fit(height, Math.max(44, 34 * scale + 6));
+      const capacity = fit(width, Math.max(wide ? 188 : 104, 56 * scale));
+      const maxColumns = wide ? capacity : Math.min(count, capacity);
+      const preferred = fit(width, (wide ? (count > 6 ? 200 : 244) : 166) * scale);
+      const needed = Math.ceil(count / rows);
+      const required = needed <= maxColumns ? needed : Math.ceil(count / maxRows);
+      const columns = Math.min(maxColumns, Math.max(preferred, required));
+      const visible = Math.min(maxRows, Math.ceil(count / columns));
+      const limit = wide ? Math.min(112, Math.max(96, (height - 2 * gap) / 3)) : 164;
+      const cardHeight = Math.min(limit * scale, (height - (visible - 1) * gap) / visible);
+      list.style.setProperty('--orca-columns', columns);
+      list.style.setProperty('--orca-height', cardHeight + 'px');
+      list.classList.toggle('lead-session', hub && count === 3 && columns === 2 && visible === 2);
+    }
 
     function choose(item) {
       if (pending || !queue.includes(item)) return;
@@ -146,16 +192,16 @@ export function registerWorkCards(sessionDetails) {
       const time = Number(item.when);
       return time > 0 && Number.isFinite(time) ? ago(Date.now() + time - agentClock()) : '';
     }
-    function queueRow(item, expanded) {
+    function queueRow(item, expanded, tile = false) {
       const status = label(isOpening(item) ? 'opening' : item.kind);
       const source = item.sub || (item.orca ? 'Orca' : '');
       const elapsed = age(item);
       const name = [status, item.title, source, elapsed, item.orca ? label('open') : label('details')].filter(Boolean).join(' · ');
-      const meta = [source, elapsed].filter(Boolean).join(' · ');
+      const meta = tile ? source : [source, elapsed].filter(Boolean).join(' · ');
       const key = button(name, [
         h('span', 'queue-state', stateIcon(item), h('span', null, status)),
         h('span', 'queue-copy', h('strong', null, item.title), meta && h('small', null, meta)),
-        !expanded && icon('chevron-right', 'queue-go')
+        tile && elapsed ? h('span', 'queue-age', elapsed) : !expanded && icon('chevron-right', 'queue-go')
       ], () => choose(item));
       key.disabled = !!pending || PREVIEW;
       const line = h('div', 'queue-row ' + group(item), key);
@@ -188,7 +234,8 @@ export function registerWorkCards(sessionDetails) {
       open.className = slots ? 'queue-bar' : 'queue-summary';
       open.disabled = PREVIEW;
       open.setAttribute('aria-haspopup', 'dialog');
-      const rows = items.slice(0, slots).map(item => queueRow(item, false));
+      const tile = density.includes('tiles');
+      const rows = items.slice(0, slots).map(item => queueRow(item, false, tile));
       return h('div', 'queue-preview' + density, open, rows);
     }
 
@@ -198,11 +245,11 @@ export function registerWorkCards(sessionDetails) {
       sheet = null;
       undo = [];
       backdrop.remove();
-      if (!gone) list.querySelector('button')?.focus({preventScroll:true});
+      if (!gone) (bell || list.querySelector('button'))?.focus({preventScroll:true});
     }
 
     function openQueue() {
-      if (PREVIEW || sheet || !online || D.state?.macSession?.locked || !queue.length) return;
+      if (PREVIEW || sheet || !online || D.state?.macSession?.locked || (!hub && !queue.length)) return;
       filter = 'all';
       const close = button(label('close'), icon('x'), closeQueue);
       const heading = h('h2');
@@ -254,6 +301,11 @@ export function registerWorkCards(sessionDetails) {
       close.focus({preventScroll:true});
     }
 
+    function quietState() {
+      return !D.work && !lastData ? 'noData'
+        : D.work?.github?.error || (hasCommand('orca-session-select') && !lastData) ? 'noSource' : 'quiet';
+    }
+
     function paintQueue() {
       if (!sheet) return;
       const {heading,tabs,rows,footer,clear,close} = sheet;
@@ -274,7 +326,7 @@ export function registerWorkCards(sessionDetails) {
       const top = rows.scrollTop;
       const children = visible.map(item => queueRow(item, true));
       if (!children.length) {
-        const empty = h('p', 'queue-empty', label(queue.length ? 'noMatchFilter' : 'quiet'));
+        const empty = h('p', 'queue-empty', label(queue.length ? 'noMatchFilter' : quietState()));
         empty.setAttribute('role', 'status');
         children.push(empty);
       }
@@ -295,7 +347,7 @@ export function registerWorkCards(sessionDetails) {
     function finish(message) {
       if (gone || !pending) return;
       clearTimeout(timer);
-      const reviewed = !message && alerts && pending.id === 'orca-session-open-completed' &&
+      const reviewed = !message && hasAlerts && pending.id === 'orca-session-open-completed' &&
         queue.find(item => item.orca?.reviewId === pending.value && item.kind === 'done');
       pending = null;
       if (message) toast(message, 'err');
@@ -391,17 +443,35 @@ export function registerWorkCards(sessionDetails) {
       const elapsed = age(item);
       const closed = item.kind === 'closed';
       const name = [selected && label('selected'), item.sub, status, item.title, elapsed, !closed && label('open')].filter(Boolean);
-      const key = button(name.join(' · '), [
-        h('span', 'orca-line', h('span', 'work-meta', item.sub || 'Orca'), h('span', 'work-status', status)),
-        h('strong', null, item.title),
-        (selected || elapsed) && h('span','orca-extra',selected && h('span',null,label('selected')),elapsed)
-      ], () => activate(item));
+      const meta = h('span', 'work-meta', item.sub || 'Orca');
+      const state = h('span', 'work-status', status);
+      const title = h('strong', null, item.title);
+      const extra = (selected || elapsed) && h('span', 'orca-extra', selected && h('span', null, label('selected')), elapsed);
+      const content = cardGrid
+        ? [h('span', 'orca-line', state, extra), title, meta]
+        : [h('span', 'orca-line', meta, state), title, extra];
+      const key = button(name.join(' · '), content, () => activate(item));
       key.disabled = !!pending || closed || PREVIEW;
       key.setAttribute('aria-busy', String(!!busy));
       if (selected) key.setAttribute('aria-current','true');
       const line = h('div', 'work-entry ' + item.kind, key);
       line.dataset.key = String(item.orca.id);
       return line;
+    }
+
+    function drawHeader() {
+      const descriptions = [label('page')];
+      const badges = summary.map(([kind, count]) => {
+        descriptions.push(label(kind) + ' ' + count);
+        const text = summary.length === 1 ? kind : {input:'shortInput', running:'shortRunning', done:'shortDone'}[kind];
+        const glyph = {input:'message-square', running:'play', done:'circle-check'}[kind];
+        return h('span', 'orca-count ' + kind, icon(glyph), h('span', null, label(text)), h('b', null, count));
+      });
+      const heading = [icon('monitor'), h('span', 'orca-title', label('orcaTitle'))];
+      if (hub && !expand.disabled) heading.push(icon('chevron-right'));
+      expand.replaceChildren(...heading, ...badges);
+      if (!hub) expand.append(icon('chevron-right'));
+      expand.setAttribute('aria-label', descriptions.join(' · '));
     }
 
     function draw() {
@@ -417,11 +487,19 @@ export function registerWorkCards(sessionDetails) {
       if (visible !== lastData) {
         lastData = visible;
         cachedRows = visible ? orcaRows(visible) : [];
+        if (!alerts && compact) {
+          // Count all actionable sessions, even when only the top cards fit.
+          const counts = {input: 0, running: 0, done: 0};
+          for (const row of cachedRows) if (row.kind in counts) counts[row.kind]++;
+          summary = Object.entries(counts).filter(([, count]) => count > 0);
+        }
       }
       const rows = cachedRows;
       if (!alerts && locked && search.value) search.value = query = '';
       const matches = !alerts && query ? rows.filter(r => [r.title, r.sub, r.orca.workspace].join(' ').toLowerCase().includes(query)) : rows;
-      const items = locked || !online ? [] : alerts ? nextAlerts(rows) : matches.filter(r => r.history === history).sort(bySession);
+      const notices = hasAlerts && !locked && online ? nextAlerts(rows) : [];
+      const items = locked || !online ? [] : alerts ? notices
+        : matches.filter(r => r.history === history).sort(hub ? byPriority : bySession);
       const other = matches.length - items.length;
       const nav = visible?.navigation || {};
       const hasPage = !alerts && !!page() && !locked && online;
@@ -432,38 +510,47 @@ export function registerWorkCards(sessionDetails) {
       const slots = multiple && at.w > 2 && size.width >= 166 && size.height >= 96
         ? Math.min(items.length, maxRows, Math.floor((size.height - (size.height >= 152 ? 44 : 32)) / (size.height >= 200 ? (at.w >= 6 ? 54 : 42) : 32)))
         : 0;
-      const split = !alerts && compact && size.width >= 410 && items.length > 1;
+      const split = !alerts && !hub && compact && size.width >= 410 && items.length > 1;
       const smallSlots = size.width < 165 ? 1 : Math.min(3, Math.max(1, Math.floor(size.height / 34))) * (split ? 2 : 1);
       const rowHeight = slots && (size.height - (size.height >= 152 ? 44 : 32)) / slots;
-      const density = rowHeight >= 86 ? ' roomy' : rowHeight < 54 ? ' dense' : '';
-      const shown = !compact || multiple ? items : items.slice(0, smallSlots);
-      const empty = locked || !online ? reason : alerts ? !D.work && !valid ? 'noData'
-        : D.work?.github?.error || (ready && !valid) ? 'noSource' : 'quiet' : reason || (query ? 'noMatch' : 'empty');
+      const tiles = slots >= 2 && slots <= 4 && size.width >= slots * 174;
+      const density = tiles ? ' tiles' : rowHeight >= 86 ? ' roomy' : rowHeight < 54 ? ' dense' : '';
+      const shown = hub || !compact || multiple ? items : items.slice(0, smallSlots);
+      const empty = locked || !online ? reason : alerts ? quietState() : reason || (query ? 'noMatch' : 'empty');
       const canRefresh = !PREVIEW && ready && hasCommand('orca-sessions-refresh') && online && !locked;
       const next = JSON.stringify([history, query, !!pending, canRefresh, empty, items.length,
-        slots, split, density, other, hasPage, nav.currentId, previous && [previous.key, previous.title, previous.sub],
+        slots, split, density, other, hasPage, summary,
+        hub && [quietState(), notices.map(i => [i.key, i.title, i.sub, age(i)])],
+        nav.currentId, previous && [previous.key, previous.title, previous.sub],
         shown.map(i => [i.key, i.title, i.sub, i.kind, age(i)])]);
       if (next === signature) return;
       signature = next;
-      if (alerts) {
-        queue = items;
+      if (hasAlerts) {
+        queue = notices;
+        if (hub) {
+          const count = queue.length;
+          bell.hidden = locked || !online;
+          bell.disabled = PREVIEW || !!pending;
+          bell.replaceChildren(icon('bell'));
+          if (count) bell.append(h('b', null, count));
+          bell.setAttribute('aria-label', label('showAll') + ' · ' + label('count', {n:count}));
+          attention?.(count > 0);
+        }
         paintQueue();
-      } else {
+      }
+      if (!alerts) {
         tabs.forEach((tab, i) => {
           const active = history === !!i;
           const title = label(i ? 'history' : 'active');
           const count = active ? items.length : other;
-          tab.replaceChildren(title, visible && h('b', null, count));
+          tab.replaceChildren(title, ...(visible ? [h('b', null, count)] : []));
           tab.setAttribute('aria-label', visible ? title + ' ' + count : title);
           tab.setAttribute('aria-pressed', String(active));
         });
         search.disabled = !visible;
-        expand.hidden = !hasPage;
-        expand.disabled = PREVIEW;
-        if (compact && hasPage) {
-          expand.replaceChildren('Orca', visible && h('b',null,rows.length), icon('chevron-right'));
-          expand.setAttribute('aria-label', label('page') + (visible ? ' ' + rows.length : ''));
-        }
+        expand.hidden = !hasPage && (!hub || locked || !online);
+        expand.disabled = PREVIEW || !hasPage;
+        if (compact) drawHeader();
         reopen.hidden = !previous;
         reopen.disabled = !!pending || PREVIEW;
         reopen.title = previous ? [label('reopen'), previous.sub, previous.title].filter(Boolean).join(' · ') : label('reopen');
@@ -514,6 +601,7 @@ export function registerWorkCards(sessionDetails) {
         nodes.push(message);
       }
       list.replaceChildren(...nodes);
+      if (cardGrid) fitCards();
       if (alerts) attention?.(shown.length>0);
       list.scrollTop = scroll;
       if (focused) {

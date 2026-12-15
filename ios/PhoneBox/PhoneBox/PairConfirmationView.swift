@@ -23,19 +23,6 @@ struct PairConfirmationView: View {
                     Text(link.computerName)
                         .font(.title2.weight(.semibold))
 
-                    if let errorMessage {
-                        Label(errorMessage, systemImage: "exclamationmark.triangle.fill")
-                            .font(.footnote)
-                            .foregroundStyle(Color(red: 1.0, green: 0.74, blue: 0.36))
-                            .fixedSize(horizontal: false, vertical: true)
-                    }
-
-                    Group {
-                        InfoRow("Addresses", value: link.hosts.joined(separator: ", "))
-                        InfoRow("Port", value: String(link.port))
-                    }
-                    .font(.subheadline)
-
                     VStack(alignment: .leading, spacing: 6) {
                         Text("Check code")
                             .font(.caption)
@@ -44,7 +31,7 @@ struct PairConfirmationView: View {
                             .font(.system(.largeTitle, design: .monospaced).bold())
                             .lineLimit(1)
                             .minimumScaleFactor(0.5)
-                        Text("This must match the code shown next to the QR code on the computer. If it does not, cancel: the link did not come from your computer.")
+                        Text("Only pair if this code matches the one next to the QR code on your computer. Otherwise, cancel.")
                             .font(.footnote)
                             .foregroundStyle(.secondary)
                             .fixedSize(horizontal: false, vertical: true)
@@ -52,6 +39,12 @@ struct PairConfirmationView: View {
                     .padding(14)
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .background(RoundedRectangle(cornerRadius: 14).fill(Color.white.opacity(0.06)))
+
+                    Group {
+                        InfoRow("Addresses", value: link.hosts.joined(separator: ", "))
+                        InfoRow("Port", value: String(link.port))
+                    }
+                    .font(.subheadline)
 
                     VStack(alignment: .leading, spacing: 6) {
                         Text("Certificate fingerprint (SHA-256)")
@@ -62,6 +55,12 @@ struct PairConfirmationView: View {
                             .textSelection(.enabled)
                     }
 
+                    if let errorMessage {
+                        Label(errorMessage, systemImage: "exclamationmark.triangle.fill")
+                            .font(.callout)
+                            .foregroundStyle(Color(red: 1.0, green: 0.74, blue: 0.36))
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
                     if sizeCategory.isAccessibilityCategory {
                         VStack(spacing: 12) { actions }
                     } else {
@@ -75,6 +74,9 @@ struct PairConfirmationView: View {
             }
 
             .accessibilityHidden(busy)
+            .onChange(of: errorMessage) { message in
+                if let message { UIAccessibility.post(notification: .announcement, argument: message) }
+            }
             if busy {
                 Color.black.opacity(0.55).ignoresSafeArea()
                 VStack(spacing: 12) {
@@ -94,7 +96,9 @@ struct PairConfirmationView: View {
             .controlSize(.large)
             .disabled(busy)
         Button(action: onConfirm) {
-            Text(busy ? "Pairing…" : "Pair")
+            Text(busy ? LocalizedStringKey("Pairing…") : LocalizedStringKey("Pair"))
+                .foregroundStyle(.black)
+                .font(.headline)
                 .frame(maxWidth: .infinity)
         }
         .buttonStyle(.borderedProminent)

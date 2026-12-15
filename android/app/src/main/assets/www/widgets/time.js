@@ -1,4 +1,5 @@
-import { $, I18n, LOCALE, PREVIEW, alarmWake, api, bridge, buildLayout, buzz, cfg, cfgVersion, chime, clockPeriod, configMark, configReadSince, eInk, fmtClock, fmtDur, fmtTime, h, en, haptic, icon, idle, labelled, loadConfig, localWriteStored, pad, r1, rich, store, t, tick, toast, tp } from '../main.js';
+import { pcKey } from './desk.js';
+import { $, D, agentClock, dimmed, fmtHM, nightOn, online, tpv, I18n, LOCALE, PREVIEW, alarmWake, api, bridge, buildLayout, buzz, cfg, cfgVersion, chime, clockPeriod, configMark, configReadSince, eInk, fmtClock, fmtDur, fmtTime, h, en, haptic, icon, idle, labelled, loadConfig, localWriteStored, pad, r1, rich, store, t, tick, toast, tp } from '../main.js';
 import { W } from '../registry.js';
 import { dialEl, lines } from './helpers.js';
 const tr = (...args) => t(...args); // some widgets below name a local `t` (a timer element), which hides the translator
@@ -55,7 +56,7 @@ W.progress = {
       const row = h('div', 'pr-row', h('div', 'm-row', h('span', null, tp(n)), pct), h('div', 'track', bar));
       return { pct, bar, row };
     });
-    box.append(h('div', 'w-title', en('Time')), h('div', 'pr-list', rows.map((r) => r.row)));
+    box.append(h('div', 'w-title', I18n?.tc('Time progress') || en('Time')), h('div', 'pr-list', rows.map((r) => r.row)));
     let shown;
     return {
       update() {
@@ -114,6 +115,154 @@ W.stopwatch = {
   },
 };
 
+// Focus gap uses only the time bounds of the most recent calendar snapshot.
+// It never extends a session when the calendar refreshes under the user's hand.
+const minute = 60000;
+function gapOptions(value, fallback, min, max) {
+  const n = Number.parseInt(value, 10);
+  return Number.isFinite(n) ? Math.min(max, Math.max(min, n)) : fallback;
+}
+export function focusSuggestion(cal, now, options = {}) {
+  const minutes = gapOptions(options.minutes, 25, 1, 120);
+  const buffer = gapOptions(options.buffer, 5, 0, 30);
+  // CalendarMonitor polls every ten minutes. A failed feed can contain cached events.
+  if (!cal || !Array.isArray(cal.events) || cal.errors?.length || !Number.isFinite(cal.updated)
+      || !cal.updated || now - cal.updated > 15 * minute || cal.updated > now + minute)
+    return { mode: 'manual', minutes };
+  let busyUntil = 0, next = Infinity;
+  for (const e of cal.events) {
+    if (!e || e.allDay || !Number.isFinite(e.start) || !Number.isFinite(e.end) || e.start >= e.end || e.end <= now) continue;
+    if (e.start <= now) busyUntil = Math.max(busyUntil, e.end);
+    else next = Math.min(next, e.start);
+  }
+  if (busyUntil) return { mode: 'busy', minutes, until: busyUntil };
+  if (!Number.isFinite(next) || next > now + (minutes + buffer + 60) * minute) return { mode: 'full', minutes };
+  const available = Math.floor((next - now) / minute) - buffer;
+  if (available < 1) return { mode: 'soon', minutes, next };
+  return { mode: 'gap', minutes: Math.min(available, minutes), next };
+}
+
+W['focus-gap'] = {
+  needs: ['tick', 'calendar', 'state'],
+  always: true,
+  create(box, { page, w, o, attention }) {
+    const title = h('div', 'w-title', icon('target'), en('Focus gap'));
+    const amount = h('strong', 'gap-amount'), note = h('div', 'gap-note');
+    const detail = h('div', 'gap-detail'), fill = h('i'), track = h('div', 'track gap-track', fill);
+    const start = h('button', 'gap-action');
+    const body = h('div', 'gap-body', h('div', 'gap-main', amount, note), start);
+    const panel = h('div', 'gap-layout', title, body, track, detail);
+    amount.dir = 'auto';
+    amount.setAttribute('role', 'timer');
+    start.type = 'button';
+    note.setAttribute('role', 'status');
+    box.append(panel);
+    const duration = n => tpv('{n} min', { n });
+    const at = (pattern, time) => tpv(pattern, { time: fmtHM(new Date(time)) });
+    const sessionKey = () => 'gap:' + JSON.stringify([pcKey(), page.id, w.id]);
+    let key, host, run, finished = false, painted = '', advice, snapshot, lastCheck = 0;
+    function restore() {
+      key = sessionKey();
+      host = D.state?.host;
+      const saved = PREVIEW ? null : store.get(key, null);
+      run = saved && Number.isFinite(saved.end) && Number.isFinite(saved.start) && saved.end > Date.now()
+        && saved.start <= Date.now() && saved.end - saved.start <= 120 * minute ? saved : null;
+    }
+    function save() { if (!PREVIEW) store.set(key, run); }
+    function paint(mode, value, status, caption, label, name) {
+      if (amount.textContent !== value) amount.textContent = value;
+      const id = [mode, status, caption, label, name].join('|');
+      if (id === painted) return;
+      painted = id;
+      panel.dataset.state = mode;
+      note.textContent = status;
+      detail.hidden = !caption;
+      detail.textContent = caption;
+      track.hidden = mode !== 'running';
+      start.textContent = label;
+      start.setAttribute('aria-label', name);
+    }
+    function suggest(force) {
+      const now = agentClock();
+      const cal = online === false ? null : D.calendar;
+      if (force || !advice || cal !== snapshot || Math.abs(now - lastCheck) >= 1000) {
+        snapshot = cal;
+        lastCheck = now;
+        advice = focusSuggestion(cal, now, o);
+      }
+      return advice;
+    }
+    function render(kind, background) {
+      if (!PREVIEW && kind === 'state' && !host && D.state?.host && run) {
+        // A local timer may have started before the first state arrived over USB.
+        store.set(key, null);
+        host = D.state.host;
+        key = sessionKey();
+        save();
+      }
+      if (!key || (kind === 'state' && host !== D.state?.host && sessionKey() !== key)) {
+        restore();
+        finished = false;
+        attention?.(false);
+      }
+      if (run) {
+        const left = run.end - Date.now();
+        if (left > 0) {
+          if (background) return;
+          const value = fmtTime(Math.ceil(left / 1000) * 1000);
+          paint('running', value, at('Ends at {time}', run.end), at('Started at {time}', run.start),
+            tp('Finish early'), tp('Finish early'));
+          fill.style.width = (100 * Math.max(0, 1 - left / (run.end - run.start))) + '%';
+          return;
+        }
+        finished = left > -minute && Math.round((run.end - run.start) / minute);
+        run = null;
+        save();
+        if (finished && !PREVIEW && !idle() && !nightOn && !dimmed && !D.state?.macSession?.locked) {
+          attention?.(true);
+          if (cfg.display?.finishToast !== false) toast(tp('Done focusing'), 'ok');
+        }
+      }
+      if (background) return;
+      if (finished) {
+        paint('complete', duration(finished), tp('Focus complete'), '', tp('Reset timer'), tp('Return to the suggested time'));
+        return;
+      }
+      const { mode, minutes, next, until } = suggest(kind === 'calendar');
+      const manual = mode === 'busy' || mode === 'soon' || mode === 'manual';
+      const now = lastCheck;
+      const status = mode === 'busy' ? at('Event until {time}', until)
+        : mode === 'manual' ? tp('Manual timer')
+        : next ? at(new Date(next).toDateString() !== new Date(now).toDateString() ? 'Tomorrow at {time}' : 'Next event at {time}', next)
+        : tp('Full session');
+      const caption = mode === 'manual' ? tp('Check calendar') : mode === 'soon' ? tp('Event soon')
+        : mode === 'gap' ? tpv('{n} min before your event', { n: Math.max(0, Math.floor((next - now) / minute) - minutes) })
+        : mode === 'full' ? at('Focus until {time}', now + minutes * minute) : '';
+      paint(mode, duration(minutes), status, caption, manual ? tp('Start manually') : tr('w.a.start'),
+        tpv(manual ? 'Start {n} min manually' : 'Start {n} min of focus', { n: minutes }));
+    }
+    // In the editor the timer is interactive, but cannot write to storage or notify.
+    start.onclick = () => {
+      if (finished || run) {
+        run = null;
+        finished = false;
+        attention?.(false);
+      } else {
+        const displayed = advice;
+        const current = suggest(true);
+        // If the next event just moved closer, show the changed offer for confirmation.
+        if (!displayed || current.mode !== displayed.mode || current.minutes !== displayed.minutes) { render(); return; }
+        const now = Date.now();
+        run = { start: now, end: now + current.minutes * minute };
+      }
+      save();
+      render();
+    };
+    render();
+    return { update: render };
+  },
+};
+
 W.timer = {
   needs: ['tick'],
   always: true, // the alarm goes off on whatever page is showing
@@ -130,7 +279,7 @@ W.timer = {
     const renderBtns = () => {
       btns.classList.toggle('presets', !st.total);
       if (!st.total) {
-        btns.replaceChildren(...presets.map((m) => { const b = h('button', 'chip-btn', m + 'm'); b.addEventListener('click', () => { haptic(); st = { endsAt: Date.now() + m * 60000, left: m * 60000, total: m * 60000 }; save(); renderBtns(); render(); }); return b; }));
+        btns.replaceChildren(...presets.map((m) => { const b = h('button', 'chip-btn', tpv('{m}m', { m })); b.addEventListener('click', () => { haptic(); st = { endsAt: Date.now() + m * 60000, left: m * 60000, total: m * 60000 }; save(); renderBtns(); render(); }); return b; }));
       } else {
         const p = labelled(h('button', 'pb main', icon(st.endsAt ? 'pause' : 'play')), tr(st.endsAt ? 'w.a.pause' : 'w.a.start')), x = labelled(h('button', 'pb', icon('x')), tr('w.a.clear'));
         p.addEventListener('click', () => {
@@ -228,7 +377,7 @@ W.counter = {
     const step = Number(o.step) || 1;
     const num = h('div', 'ct-n'), minus = h('button', 'pb', '−'), plus = h('button', 'pb main', '+'), reset = h('button', 'mini-btn', tp('Reset'));
     box.style.setProperty('--q', o.color || 'var(--gpuclock)');
-    box.append(h('div', 'timer-layout', h('div', 'w-title', o.label || en('Counter'), reset), num, h('div', 'pomo-btns', minus, plus)));
+    box.append(h('div', 'timer-layout', h('div', 'w-title', h('span', null, o.label || en('Counter')), reset), num, h('div', 'pomo-btns', minus, plus)));
     // "Start from zero every day" also when the panel stays open over midnight (it is never rebuilt then)
     const fresh = () => { const today = new Date().toDateString(); if (o.daily !== false && st.day !== today) { st = { n: 0, day: today }; num.textContent = st.n; } };
     const set = (n) => { st.n = n; st.day = new Date().toDateString(); store.set(key, st); num.textContent = st.n; };
@@ -464,7 +613,7 @@ W.checklist = {
     const fresh = () => { if (o.daily !== false && st.day !== day()) st = { day: day(), done: [], items: [...items] }; };
     const head = h('span', 'w-sub');
     const list = h('div', 'cl-list');
-    const title = h('div', 'w-title', o.title || t('time.today'), head);
+    const title = h('div', 'w-title', h('span', null, o.title || t('time.today')), head);
     box.append(title, list);
     const render = () => {
       fresh();

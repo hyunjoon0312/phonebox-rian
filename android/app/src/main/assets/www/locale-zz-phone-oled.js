@@ -419,8 +419,8 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
   "ko": {
     "strings": {
       "s.oled.perDeviceHint": "설정 › 기기에서 기기별로 픽셀 이동을 켜거나 끄고, 화면을 어둡게 하기까지의 대기 시간을 바꿀 수 있습니다.",
-      "s.phones.idleDim": "유휴 시 어둡게(분)",
-      "s.phones.idleDimHint": "0 = 안 함; 비워 둠 = 모든 기기와 동일",
+      "s.phones.idleDim": "조작이 없을 때 화면 어둡게 하기(분)",
+      "s.phones.idleDimHint": "0을 입력하면 밝기를 유지합니다. 비워 두면 공통 설정을 따릅니다.",
       "s.phones.pixelShift": "픽셀 이동",
       "s.phones.on": "켜기",
       "s.phones.off": "끄기"

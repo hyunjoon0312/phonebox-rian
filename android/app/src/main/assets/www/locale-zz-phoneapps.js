@@ -221,9 +221,9 @@ window.PhoneBoxLocaleData = Object.assign(pbPhoneAppsMerge(window.PhoneBoxLocale
       "phoneapps.updateApp": "앱을 보려면 이 기기의 PhoneBox 앱을 업데이트하세요"
     },
     "catalog": {
-      "Apps (this device)": "앱 (이 기기)",
+      "Apps (this device)": "이 기기의 앱",
       "Apps to show, by name or part of it, separated by commas (empty = all)": "표시할 앱, 이름 또는 이름의 일부, 쉼표로 구분 (비우면 = 모두)",
-      "Launchable apps on this device, with search; tap one to open it. The list and icons come from the device and stay on it.": "이 기기에서 실행할 수 있는 앱, 검색 가능; 탭하면 열립니다. 목록과 아이콘은 기기에서 가져오며 기기 밖으로 나가지 않습니다.",
+      "Launchable apps on this device, with search; tap one to open it. The list and icons come from the device and stay on it.": "이 기기에서 실행할 앱을 검색하고 엽니다. 앱 목록과 아이콘은 기기 안에만 보관합니다.",
       "Apps": "앱",
       "Launchable apps on this device, tap to open. A good first page when the panel is the home screen.": "이 기기의 앱, 탭하면 열립니다. 패널이 홈 화면일 때 첫 페이지로 좋습니다."
     }

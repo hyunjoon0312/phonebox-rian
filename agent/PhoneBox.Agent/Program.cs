@@ -522,6 +522,7 @@ app.MapGet("/api/settings", (HttpRequest req, ConfigStore cfg, HttpResponse res)
     GiteaConfig.Redact(settings); // and the Gitea access token: "tokenSet" instead
     MailConfig.Redact(settings); // and each mail account's password: "passwordSet" instead
     JellyfinConfig.Redact(settings); // and the Jellyfin API key: "apiKeySet" instead
+    res.Headers["X-PhoneBox-OS"] = AppPaths.Os;
     res.Headers["X-Config-Version"] = version.ToString(CultureInfo.InvariantCulture);
     return Results.Text(settings.ToJsonString(ConfigStore.WriteOpts), "application/json; charset=utf-8");
 });
@@ -647,16 +648,13 @@ app.MapPost("/api/widget/{pageId}/{widgetId}/discord-favorite", (string pageId, 
     };
 });
 
-// The Android proxy forwards the query only. Require the version displayed by the editor.
-app.MapPost("/api/widget/{pageId}/{widgetId}/shortcuts", (string pageId, string widgetId, long version, string items,
-    int columns, ConfigStore cfg, HttpRequest req, AppCatalog apps) =>
+// Resolve only the selected app or site for the local editor. This endpoint never runs or saves a command.
+app.MapPost("/api/settings/shortcut-draft", (ShortcutGridEdit.Draft draft, HttpRequest req, AppCatalog apps) =>
 {
-    var mac = OperatingSystem.IsMacOS();
-    if (mac && MacSessionLock.IsLocked() != false) return Results.StatusCode(403);
-    ShortcutGridEdit.Result result;
-    lock (IconCommit) result = ShortcutGridEdit.Apply(cfg, req.Headers["X-PhoneBox-Device"].ToString(),
-        pageId, widgetId, version, items, columns, apps.Find, mac);
-    return result.Status == 200 ? Results.Ok(new { version = result.Version }) : Results.StatusCode(result.Status);
+    if (!SettingsSecrets.IsSettingsPage(req.HttpContext.Connection.LocalPort == Port, req.Headers)) return Results.NotFound();
+    var key = ShortcutGridEdit.Create(draft, apps.Find, OperatingSystem.IsMacOS());
+    if (key is null) return Results.BadRequest();
+    return Results.Json(new { key.Cmd, key.Label, key.Icon, key.Color, key.SiteIcon });
 });
 
 // Checklist edit: one item of a Checklist widget added, renamed or removed (ChecklistEdit), only into that

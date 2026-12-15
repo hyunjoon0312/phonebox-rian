@@ -1,19 +1,33 @@
-import { gridEditor } from './shortcut-grid.js';
 import { lightEdges, previousPage } from '../main.js';
 import { desktop, word, pinnedApps, pcKey } from './desk.js';
 import { registerWorkCards } from './work-cards.js';
-import { $, API, D, LEVEL_COLOR, alarmWake, isWorkBuddyApproval, approvals, lightOf, phoneMediaArt, phoneMediaControl, phoneAudio, phoneMute, phoneVolume, resolveMedia, setMediaChoice, LOCALE, mediaHtml, METRICS, PANEL_HEADERS, PREVIEW, Q_STYLE, S_ORDER, agentClock, ago, api, bridge, averageColor, buildLayout, buzz, cfg, chime, cfgVersion, chart, whiteChartDash, color, cssVar, currentProcessesSort, emit, fillIcon, fmtClock, clockPeriod, fmtDur, fmtHM, fmtMem, fmtReset, fmtTime, fmtValue, gotoProcesses, gpuMem, gpusOf, h, en, haptic, hasProcessesPage, hist, hour12, icon, keyButton, setKeyFace, labelled, levelOf, mediaPosMs, metricText, online, openSheet, paceInfo, pad, prRow, pushView, quotaProviders, quotaWanted, r1, swapGb, registerProcessesSorter, renderStatus, ringSvg, setArtColor, configMark, configReadSince, localWriteStored, setMediaState, setVolDragging, shortDur, shortGpu, store, t, tick, toast, volDragging, wxBlock, wxDeg, wxIcon, emo, rich, tp, tpv, quotaText, providersFor, pages, curPage, gotoPageRef, tapPlayPause, endPlayHold, seekMedia } from '../main.js';
+import { $, API, D, LEVEL_COLOR, alarmWake, isWorkBuddyApproval, approvals, lightOf, phoneMediaArt, phoneMediaControl, phoneAudio, phoneMute, phoneVolume, resolveMedia, setMediaChoice, LOCALE, mediaHtml, METRICS, PANEL_HEADERS, PREVIEW, Q_STYLE, S_ORDER, agentClock, ago, api, bridge, averageColor, buildLayout, buzz, cfg, chime, cfgVersion, chart, whiteChartDash, color, cssVar, currentProcessesSort, emit, fillIcon, fmtClock, clockPeriod, fmtDur, fmtHM, fmtMem, fmtReset, fmtTime, fmtValue, gotoProcesses, gpuMem, gpusOf, h, en, haptic, hasProcessesPage, hist, hour12, icon, keyButton, setKeyFace, labelled, levelOf, mediaPosMs, metricText, online, openSheet, paceInfo, pad, prRow, prRowBudget, pushView, quotaProviders, quotaWanted, r1, swapGb, registerProcessesSorter, renderStatus, ringSvg, setArtColor, configMark, configReadSince, localWriteStored, setMediaState, setVolDragging, shortDur, shortGpu, store, t, tick, toast, volDragging, wxBlock, wxDeg, wxIcon, emo, rich, tp, tpv, quotaText, providersFor, pages, curPage, gotoPageRef, tapPlayPause, endPlayHold, seekMedia } from '../main.js';
 import { W } from '../registry.js';
 import { weekStartDay } from './time.js';
 import { invalidateDeckState } from './controls.js';
 import { parseWidgets } from './stack.js';
 import { every } from './helpers.js';
 
+function bindMetricKeys(target, handler) {
+  target.tabIndex = 0;
+  target.setAttribute('role', 'button');
+  target.addEventListener('keydown', event => {
+    if (event.target !== target || event.repeat || !['Enter', ' '].includes(event.key)) return;
+    event.preventDefault();
+    event.stopPropagation();
+    handler(event);
+  });
+}
+
 function bindProcessLink(box, sortTarget) {
   if (!hasProcessesPage()) return;
   box.style.cursor = 'pointer';
-  box.addEventListener('click', () => {
-    if (!hasProcessesPage()) return;
+  // A GPU selector is independent of the process link inside the meters widget.
+  const target = box.querySelector('.meters') || box;
+  target.title = t('w.processes');
+  bindMetricKeys(target, () => target.click());
+  box.addEventListener('click', (event) => {
+    if (event.target.closest('button, select, input, a[href]') || !hasProcessesPage()) return;
     haptic();
     gotoProcesses(sortTarget);
   });
@@ -22,7 +36,8 @@ function bindProcessLink(box, sortTarget) {
 function bindCpuDetails(box) {
   box.style.cursor = 'zoom-in';
   box.title = tp('Double-click for CPU hardware details');
-  box.addEventListener('dblclick', (event) => {
+  box.setAttribute('aria-haspopup', 'dialog');
+  const showDetails = (event) => {
     event.preventDefault();
     event.stopPropagation();
     const pc = D.state?.pc;
@@ -32,14 +47,19 @@ function bindCpuDetails(box) {
     const panel = h('div', 'session-panel');
     panel.setAttribute('role', 'dialog');
     panel.setAttribute('aria-modal', 'true');
+    panel.setAttribute('aria-label', tp('CPU hardware'));
     const close = h('button', 'session-close', icon('x'));
     close.setAttribute('aria-label', tp('Close CPU details'));
     const dismiss = () => {
       backdrop.remove();
       document.removeEventListener('keydown', onKey);
       window.removeEventListener('phonebox-state', onState);
+      if (box.isConnected) box.focus({ preventScroll: true });
     };
-    const onKey = (e) => { if (e.key === 'Escape') dismiss(); };
+    const onKey = (e) => {
+      if (e.key === 'Escape') dismiss();
+      if (e.key === 'Tab') { e.preventDefault(); close.focus(); }
+    };
     close.addEventListener('click', dismiss);
     backdrop.addEventListener('click', (e) => { if (e.target === backdrop) dismiss(); });
     const heading = h('h2', null);
@@ -76,7 +96,9 @@ function bindCpuDetails(box) {
     document.body.append(backdrop);
     close.focus();
     document.addEventListener('keydown', onKey);
-  });
+  };
+  box.addEventListener('dblclick', showDetails);
+  bindMetricKeys(box, showDetails);
 }
 
 // ================================================================= widgets
@@ -92,9 +114,21 @@ W.clock = {
     const wx = o.weather !== false ? wxBlock() : null;
     box.dataset.face = cfg.display?.lockClockStyle || 'classic';
     box.classList.toggle('clock-centered', o.align === 'center');
-    box.append(status || '', h('div', 'clock', hh, colon, mm, ss, ap), date || '', wx || '');
+    // Keep all the digits visible when large text, a custom face or the AM/PM suffix
+    // makes the line wider than its tile. Measure only on size changes, never each tick.
+    const digits = h('div', 'clock-digits', hh, colon, mm, ss, ap);
+    const clock = h('div', 'clock', digits);
+    box.append(status || '', clock, date || '', wx || '');
+    const fit = typeof ResizeObserver === 'function' ? new ResizeObserver(() => {
+      if (!digits.offsetWidth || !digits.offsetHeight) return;
+      const scale = Math.min(1, clock.clientWidth / digits.offsetWidth, clock.clientHeight / digits.offsetHeight);
+      digits.style.transform = scale > 0 && scale < 1 ? 'scale(' + scale + ')' : '';
+    }) : null;
+    fit?.observe(clock);
+    fit?.observe(digits);
     box.style.setProperty('--tf', (0.84 - (status ? 0.1 : 0) - (date ? 0.11 : 0) - (wx ? 0.2 : 0)).toFixed(2));
     return {
+      destroy() { fit?.disconnect(); },
       // without the weather line the clock must not make the panel fetch the weather
       needs: wx ? W.clock.needs : W.clock.needs.filter((k) => k !== 'weather'),
       update(kind) {
@@ -238,6 +272,7 @@ W.media = {
     const resolved = () => resolveMedia(source, widgetKey);
     const current = () => resolved().media;
     const img = q('.art'), vol = q('.volr');
+    vol.setAttribute('aria-label', tp('Volume'));
     const sourceIcon = q('.m-source-icon');
     const sourceIcons = {
       YouTube: '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="1" y="4" width="22" height="16" rx="5" fill="#ff0033"/><path d="m10 8 6 4-6 4z" fill="#fff"/></svg>',
@@ -885,11 +920,15 @@ W.quotas = {
       if (!D.quotas) return;
       const want = getProviders();
       const list = getItems();
+      const focusedDot = grid.querySelector('.q-dot:focus');
+      const focusedRing = [...grid.querySelectorAll('.q-dial')].indexOf(document.activeElement);
       grid.replaceChildren();
+      grid.classList.remove('q-paged');
       if (!list.length) { grid.appendChild(h('div', 'empty', want.length ? tp('Quota data is unavailable for the selected providers') : tp('No quota providers enabled'))); return; }
 
       const ps = getPageSize();
       const needsPaging = isRotateEnabled() && ps > 0 && list.length > ps;
+      grid.classList.toggle('q-paged', needsPaging);
       if (offset >= list.length) offset = 0;
 
       let visible = list;
@@ -930,12 +969,19 @@ W.quotas = {
           dial.onclick=e=>{ e.stopPropagation(); toast(detail); };
           dial.onkeydown=e=>{ if (e.key==='Enter'||e.key===' ') {e.preventDefault();dial.click();} };
           dial.innerHTML = ringSvg(l.percent, pace?.elapsed); // numbers only
+          const period = (l.label || '').replace(/^(\d+-hour) session$/, '$1').replace(/^Weekly · /, '');
+          const short = h('span', 'q-period', quotaText(period));
+          short.setAttribute('aria-hidden', 'true');
+          dial.appendChild(short);
           dial.appendChild(h('div', 'q-pct', String(Math.round(l.percent)), h('small', null, '%')));
-          rings.appendChild(h('div', 'q-ring', dial, h('div', 'q-meta', h('div', 'q-label', quotaText(l.label)), ['codex','claude'].includes(p.id.split('@')[0]) ? h('div', 'q-left', tpv('{n}% left', { n: Math.max(0, Math.round(100 - l.percent)) })) : null, h('div', 'q-reset', l.resetsAt ? word('reset')+' '+fmtHM(new Date(l.resetsAt))+' · '+fmtReset(l.resetsAt) : quotaText(l.resetDescription) || '—'),
+          rings.appendChild(h('div', 'q-ring', dial, h('div', 'q-meta', h('div', 'q-label', quotaText(l.label)), ['codex','claude'].includes(p.id.split('@')[0]) ? h('div', 'q-left', tpv('{n}% left', { n: Math.max(0, Math.round(100 - l.percent)) })) : null, h('div', 'q-reset', l.resetsAt ? word('reset')+' '+fmtReset(l.resetsAt, '\n').replace(/ 후$/, '\u00a0후') : quotaText(l.resetDescription) || '—'),
             pace ? h('div', 'q-pace ' + pace.cls, pace.text) : null)));
         }
         if (p.error || !p.limits.length) rings.prepend(h('div','q-state',word(p.error?'updateError':'missing')));
-        card.querySelector('.q-name').append(h('small',null,' · '+(p.id==='codex'?'GPT · ':'')+word('used')));
+        // Keep the provider name distinct from the metric. A balance-only card has no usage percentage.
+        const metric = p.limits.some(l => Number.isFinite(l.percent)) ? word('used') : '';
+        const heading = [p.id === 'codex' ? 'GPT' : '', metric].filter(Boolean).join(' · ');
+        if (heading) card.querySelector('.q-name').after(h('small', 'q-metric', heading));
         card.append(rings);
         if (p.id === 'codex' && p.codex && isSessionDetailsEnabled()) {
           const c = p.codex;
@@ -954,7 +1000,10 @@ W.quotas = {
       if (needsPaging) {
         const dots = h('div', 'q-dots');
         for (let i = 0; i < list.length; i++) {
-          const dot = h('span', 'q-dot' + (i === offset ? ' active' : ''));
+          const dot = h('button', 'q-dot' + (i === offset ? ' active' : ''));
+          dot.type = 'button';
+          dot.setAttribute('aria-label', list[i].name || tp('Overview'));
+          dot.setAttribute('aria-current', String(i === offset));
           dot.onclick = (e) => {
             e.stopPropagation();
             offset = i;
@@ -965,13 +1014,15 @@ W.quotas = {
           dots.appendChild(dot);
         }
         grid.appendChild(dots);
+        if (focusedDot) dots.children[offset]?.focus({ preventScroll: true });
       }
+      if (focusedRing >= 0) grid.querySelectorAll('.q-dial')[focusedRing]?.focus({ preventScroll: true });
     };
 
     grid.onclick = () => {
       const ps = getPageSize();
       const list = getItems();
-      if (ps > 0 && list.length > ps) {
+      if (isRotateEnabled() && ps > 0 && list.length > ps) {
         offset = (offset + 1) % list.length;
         lastRotate = Date.now();
         render();
@@ -991,7 +1042,7 @@ W.quotas = {
       update(kind) {
         if (kind === 'tick') {
           const sec = getRotateInterval();
-          if (isStackPaused()) {
+          if (isStackPaused() || grid.contains(document.activeElement)) {
             lastRotate = Date.now();
           } else if (sec > 0 && Date.now() - lastRotate >= sec * 1000) {
             const ps = getPageSize();
@@ -1563,12 +1614,10 @@ W.github = {
         if (!g) return;
         // the list is the widget's own option (off by default); the agent sends no titles while no widget asks for them
         const items = o?.notifications === true ? g.notificationItems || [] : [];
-        // notifications get up to half the rows, and only rows the two pull request lists (one row each at least) leave
+        // notifications get half the rows (rounded up), and only rows the two pull request lists (one row each at least) leave
         // over: a short widget shows no notification rows rather than clipping its pull requests
-        const withNotes = Math.floor((box.clientHeight - 118) / 25);
-        const nNotes = items.length ? Math.max(0, Math.min(items.length, Math.floor(withNotes / 2), withNotes - 2)) : 0;
+        const { nNotes, rows } = prRowBudget(rev, items.length);
         noteSec.style.display = notes.style.display = nNotes ? '' : 'none';
-        const rows = nNotes ? withNotes - nNotes : Math.max(1, Math.floor((box.clientHeight - 90) / 25));
         nc.textContent = g.notifications >= 50 ? '50+' : g.notifications;
         notes.replaceChildren(...items.slice(0, nNotes).map(noteRow));
         user.textContent = g.user ? '@' + g.user : '';
@@ -1611,11 +1660,8 @@ W.processes = {
       const data = D.procs;
       if (!data) return;
       if (!data.groups.length) { sum.textContent = ''; grid.replaceChildren(h('div', 'empty', t('w.measuring'))); return; }
-      const cols = box.clientWidth > 460 ? 2 : 1;
-      const rows = Math.max(1, Math.floor((box.clientHeight - 46) / 40));
-      grid.style.gridTemplateColumns = `repeat(${cols}, minmax(0, 1fr))`;
-      grid.style.gridTemplateRows = `repeat(${rows}, 1fr)`;
-      const list = [...data.groups].sort((a, b) => (sort === 'cpu' ? b.cpu - a.cpu || b.memMb - a.memMb : b.memMb - a.memMb)).slice(0, cols * rows);
+      // Keep a bounded, scrollable list when the available height changes.
+      const list = [...data.groups].sort((a, b) => (sort === 'cpu' ? b.cpu - a.cpu || b.memMb - a.memMb : b.memMb - a.memMb)).slice(0, 60);
       const max = Math.max(0.1, ...list.map((g) => (sort === 'cpu' ? g.cpu : g.memMb)));
       const pc = D.state?.pc;
       const cpuPct = pc && pc.cpu != null ? Math.round(pc.cpu) : null;
@@ -1630,6 +1676,7 @@ W.processes = {
       if (grid.querySelector('.empty')) grid.replaceChildren();
       const keep = new Set(list.map((g) => g.name));
       for (const [n, e] of els) if (!keep.has(n)) { e.remove(); els.delete(n); }
+      let position = 0;
       for (const g of list) {
         const e = rowEl(g);
         e._g = g;
@@ -1639,12 +1686,23 @@ W.processes = {
         e.querySelector('.p-bar i').style.width = ((sort === 'cpu' ? g.cpu : g.memMb) / max) * 100 + '%';
         e.querySelector('.p-nums b').textContent = sort === 'cpu' ? g.cpu.toFixed(1) + '%' : fmtMem(g.memMb);
         e.querySelector('.p-nums small').textContent = sort === 'cpu' ? fmtMem(g.memMb) : g.cpu.toFixed(1) + '%';
-        grid.appendChild(e); // keeps the order
+        // Re-inserting every button on each sample drops keyboard focus.
+        const next = grid.children[position++];
+        if (next !== e) {
+          const focused = document.activeElement === e;
+          grid.insertBefore(e, next || null);
+          if (focused) e.focus({ preventScroll: true });
+        }
       }
     };
     const setSort = (s) => {
       sort = s === 'mem' ? 'mem' : 'cpu';
-      [...seg.children].forEach((x, i) => x.classList.toggle('on', (i === 0 ? 'cpu' : 'mem') === sort));
+      [...seg.children].forEach((x, i) => {
+        const selected = (i === 0 ? 'cpu' : 'mem') === sort;
+        x.classList.toggle('on', selected);
+        x.setAttribute('aria-pressed', String(selected));
+      });
+      grid.scrollTop = 0;
       render();
     };
     registerProcessesSorter(setSort);
@@ -1659,7 +1717,12 @@ W.processes = {
 // On / off keys light up from the agent's state (D.state.toggles: { id: true | false }).
 export function applyToggles(root) {
   const t = D.state?.toggles || {};
-  root.querySelectorAll('.key.toggle').forEach((b) => b.classList.toggle('on', t[b.dataset.id] === true));
+  root.querySelectorAll('.key.toggle').forEach((b) => {
+    const value = t[b.dataset.id];
+    b.classList.toggle('on', value === true);
+    if (typeof value === 'boolean') b.setAttribute('aria-pressed', String(value));
+    else b.removeAttribute('aria-pressed');
+  });
   applyCycles(root);
 }
 
@@ -1680,16 +1743,25 @@ function applyCycles(root) {
 
 W.shortcuts = {
   needs: ['state'],
-  create(box, { o, page, w }) {
+  create(box, { o }) {
     const all = cfg.shortcuts || [];
     const ids = Array.isArray(o.ids) && (o.ids.length || o.emptyGrid) ? o.ids : null;
-    const list = ids ? ids.map((id) => all.find((s) => s.id === id)).filter(Boolean) : all;
+    // Session actions require a value supplied by the Orca card. Keep saved, explicit lists intact.
+    const list = ids ? ids.map((id) => all.find((s) => s.id === id)).filter(Boolean)
+      : all.filter(s => !/^orca-session-(?:select|review|open-completed)$/.test(s.id));
     const cols = Math.min(8, Math.max(1, o.columns || 4));
     const grid = h('div','deck-grid'), tabs = h('div','desk-tabs');
-    const editor = gridEditor(page,w,list,cols);
-    if (o.grouped) box.append(h('div','deck-top',tabs,editor.trigger),grid);
-    else box.append(h('div','deck-content',grid,editor.trigger));
-    let filter='all', last;
+    if (o.grouped) box.append(h('div','deck-top',tabs),grid);
+    else box.append(h('div','deck-content',grid));
+    let filter='all', last, count=0;
+    function fitKeys() {
+      // The saved column count is a maximum. A narrower panel wraps in the same order.
+      const available = grid.parentElement.clientWidth || box.clientWidth;
+      const fit = available ? Math.max(1, Math.floor((available + 8) / 52)) : cols;
+      const used = Math.max(1, Math.min(cols, count, fit));
+      grid.style.setProperty('--deck-cols', used);
+      grid.style.setProperty('--deck-rows', Math.max(1, Math.ceil(count / used)));
+    }
     function pinned(app) {
       const img = h('img','ap-ico');
       img.alt = '';
@@ -1703,6 +1775,16 @@ W.shortcuts = {
         finally { b.disabled=false; }
       };
       return b;
+    }
+    function gridKey(s) {
+      const key = keyButton(s);
+      // The installer's long default label truncates to "Orca …" on a phone.
+      // Keep user-selected icons and the complete accessible name.
+      if (s.id === 'orca-sessions-refresh' && s.icon === '🖥️' && !s.iconRev && s.label === 'Orca 목록 새로고침') {
+        key.querySelector('.k-icon').replaceChildren(icon('rotate-ccw'));
+        key.title = s.label;
+      }
+      return key;
     }
     function draw() {
       last=pcKey();
@@ -1719,21 +1801,19 @@ W.shortcuts = {
         }));
       }
       const shown = entries.filter(e=>filter==='all'||filter===e.category);
-      grid.style.gridTemplateColumns = 'repeat('+Math.max(1,Math.min(cols,shown.length))+',1fr)';
-      grid.style.gridTemplateRows = 'repeat('+Math.max(1,Math.ceil(shown.length/cols))+',1fr)';
-      grid.replaceChildren(...shown.map(e=>e.app?pinned(e.app):keyButton(e.shortcut)));
-      if (!shown.length) {
-        const add=h('button','grid-start',icon('plus'),t('gridEdit.add'));
-        add.onclick=()=>editor.trigger.click();
-        grid.append(add);
-      }
+      count = shown.length;
+      fitKeys();
+      grid.replaceChildren(...shown.map(e=>e.app?pinned(e.app):gridKey(e.shortcut)));
+      if (!shown.length) grid.append(h('div','empty',t('gridEdit.empty')));
       applyToggles(box);
     }
     draw();
+    const size = typeof ResizeObserver === 'function' ? new ResizeObserver(fitKeys) : null;
+    if (size) size.observe(box);
     window.addEventListener('desk-pins',draw);
     return {
-      update(){ editor.sync(); if (last!==pcKey()) draw(); else applyToggles(box); },
-      destroy(){ editor.destroy(); window.removeEventListener('desk-pins',draw); }
+      update(){ if (last!==pcKey()) draw(); else applyToggles(box); },
+      destroy(){ if (size) size.disconnect(); window.removeEventListener('desk-pins',draw); }
     };
   },
 };
@@ -2086,7 +2166,8 @@ W.focushistory = {
     guide.hidden = tip.hidden = true;
     line.setAttribute('role', 'img');
     line.append(plot, guide, tip);
-    box.append(h('div', 'w-title', h('span', 'fh-name', t('w.focusHistTitle')), total), line, days);
+    const weekView = h('div', 'fh-chart', line, days);
+    box.append(h('div', 'w-title', h('span', 'fh-name', t('w.focusHistTitle')), total), weekView);
     let shown = '', week = [], mins = [], sel = -1, timer = null;
     const weekday = (d) => new Intl.DateTimeFormat(LOCALE, { weekday: 'short' }).format(d);
     /** Marks one day with a line through its point and its minutes on top; -1 clears the mark. */
@@ -2346,7 +2427,13 @@ W.pagebuttons = {
           return b;
         }));
       }
-      list.querySelectorAll('.pgb-b').forEach((b) => b.classList.toggle('on', +b.dataset.i === curPage));
+      list.querySelectorAll('.pgb-b').forEach((b) => {
+        const current = +b.dataset.i === curPage;
+        if (current === b.classList.contains('on')) return;
+        b.classList.toggle('on', current);
+        if (current) b.setAttribute('aria-current', 'page');
+        else b.removeAttribute('aria-current');
+      });
       fit();
     };
     // columns for the widget's shape: buttons about twice as wide as tall, with few empty cells
@@ -2355,9 +2442,12 @@ W.pagebuttons = {
       const n = list.children.length, W = list.clientWidth, H = list.clientHeight;
       if (!n || !W || !H) return;
       let best = 1, score = Infinity;
-      for (let cols = 1; cols <= n; cols++) {
+      // On busy panels keep targets usable. Extra rows scroll inside the widget.
+      const maxCols = Math.max(1, Math.floor((W + 6) / 64));
+      for (let cols = 1; cols <= Math.min(n, maxCols); cols++) {
         const rows = Math.ceil(n / cols);
-        const s = Math.abs(Math.log((W / cols) / (H / rows) / 2)) + 0.15 * (cols * rows - n);
+        const s = Math.abs(Math.log((W / cols) / (H / rows) / 2)) + 0.15 * (cols * rows - n)
+          + Math.max(0, rows - Math.floor((H + 6) / 54));
         if (s < score) { score = s; best = cols; }
       }
       const value = `repeat(${best}, minmax(0, 1fr))`;

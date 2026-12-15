@@ -6,6 +6,9 @@ test.use({ hasTouch: true });
 // panel is busy, and a rule's hold and back stay intact.
 async function demo(page) {
   await page.goto('/panel/');
+  // The panel can still be showing its single bootstrap page while /config resolves.
+  // Set the rotation preferences on the loaded demo, before testing the first step.
+  await expect.poll(() => page.locator('#pager > .page').count()).toBeGreaterThanOrEqual(3);
   return page.evaluate(async () => {
     const M = await import('/panel/main.js');
     M.cfg.display.rotationEnabled = true;
@@ -136,6 +139,10 @@ test('a rule hold pauses rotation and its back lands', async ({ page }) => {
   const foreign = await page.evaluate(async () => (await import('/panel/main.js')).navQueue.filter((r) => !r.rule || r.rule !== 'spectest').length);
   expect(foreign).toBe(0);
   await page.evaluate(async () => (await import('/panel/main.js')).requestBack('spectest'));
-  await waitFor(page, async () => (await state(page)).cur === from);
+  // The page index updates at the start of the return transition. The hold clears once it lands.
+  await waitFor(page, async () => {
+    const s = await state(page);
+    return s.cur === from && !s.hold;
+  });
   expect((await state(page)).hold).toBe(false);
 });

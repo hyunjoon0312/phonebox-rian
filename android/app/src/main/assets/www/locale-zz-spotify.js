@@ -437,7 +437,7 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
     },
     "catalog": {
       "Spotify library": "Spotify 보관함",
-      "Your Spotify playlists and liked songs; tap a track to play it inside its playlist. Reconnect Spotify once after adding it.": "Spotify 플레이리스트와 좋아요 표시한 곡. 곡을 탭하면 해당 플레이리스트 안에서 재생합니다. 추가한 뒤 Spotify를 한 번 다시 연결하세요.",
+      "Your Spotify playlists and liked songs; tap a track to play it inside its playlist. Reconnect Spotify once after adding it.": "내 재생목록과 좋아요 표시한 곡을 찾아 재생합니다. 위젯을 추가한 뒤 Spotify를 한 번 다시 연결하세요.",
       "Player buttons": "플레이어 버튼"
     },
     "panel": {

@@ -11,15 +11,15 @@ enum PairingError: LocalizedError, Equatable {
     var errorDescription: String? {
         switch self {
         case let .unreachable(computer, hosts):
-            return "Could not reach \(computer) at \(hosts.joined(separator: ", ")). Check that the computer is on the same Wi-Fi or Tailscale network, that Wi-Fi pairing is switched on, and that iOS allowed PhoneBox to use the local network."
+            return String(format: String(localized: "Could not reach %1$@ at %2$@. Check that Wi-Fi pairing is on, both devices use the same network or Tailscale and Local Network access is allowed."), computer, hosts.joined(separator: ", "))
         case let .codeRejected(computer):
-            return "\(computer) refused the one-time pairing code. A code works once and expires after five minutes; start pairing again on the computer."
+            return String(format: String(localized: "%1$@ rejected the code. Start pairing again on the computer. Codes work once and expire after five minutes."), computer)
         case let .badAnswer(computer, status):
-            return "\(computer) answered with an unexpected status (\(status))."
-        case let .wrongCertificate(computer):
-            return "The computer's certificate does not match the fingerprint in the pairing link, so PhoneBox did not trust it and did not save a token. Start again from the computer's QR code."
+            return String(format: String(localized: "%1$@ returned an unexpected status (%2$@)."), computer, String(status))
+        case .wrongCertificate:
+            return String(localized: "The certificate does not match the link. No token was saved. Start again from your computer’s QR code.")
         case let .malformedAnswer(computer):
-            return "\(computer) sent an incomplete pairing answer, so nothing was saved."
+            return String(format: String(localized: "%1$@ sent an incomplete answer. Nothing was saved."), computer)
         }
     }
 }

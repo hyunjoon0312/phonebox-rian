@@ -150,10 +150,15 @@ body[data-theme="white"] {
   }
   body:is([data-theme="default"], [data-theme="white"]) :is(
     .w.card:not([data-widget-surface], .bare-html, .w-note, .w-image, .w-discord-bar, .w-processes, .w-shortcuts, .w-quotas),
-    .w:not([data-widget-surface]) :is(.proc, .key:not(.k-cover), .q-card),
+    .w:not([data-widget-surface]) :is(.proc, .key:not(.k-cover, [data-id]), .q-card),
     #overview .ov-tile, #overview .ov-pc:not(.on), #dots.pagebar, #ptitle) {
     background-image: linear-gradient(142deg, var(--pb-shine), transparent 52%, #ffffff06);
     border-color: var(--pb-rim); box-shadow: var(--pb-depth);
+  }
+  /* Shortcut buttons already paint their own gradient and rim from --k. Only add depth. */
+  body:is([data-theme="default"], [data-theme="white"]):not(.no-shadows)
+    .w:not([data-widget-surface], [data-widget-shadow="false"]) .key[data-id]:not(.k-cover) {
+    box-shadow: var(--pb-depth);
   }
   body:is([data-theme="default"], [data-theme="white"]) .w.card:not([data-widget-surface], .has-widget-radius, .bare-html, .w-note, .w-image) {
     border-radius: clamp(14px, 2.8vmin, 26px);

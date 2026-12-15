@@ -197,7 +197,12 @@
       // iconRev / iconUpload: the agent sets them when a shortcut has a picture (and when the user uploaded it). The demo
       // has no uploads and serves no /agent/api/shortcuts/icon, so a config that sets them also needs that image mocked
       // (see button-cover.spec.js); without one the key keeps its emoji.
-      shortcuts: (c.shortcuts || []).map(({ id, label, icon, color, toggle, cmd, longPress, cycle, iconRev, iconUpload, iconSize }) => ({ id, label, icon, color, iconSize: typeof iconSize === 'string' && ['m', 'l', 'max'].includes(iconSize.trim().toLowerCase()) ? iconSize.trim().toLowerCase() : undefined, toggle: !!toggle || cmd === 'builtin:mute', cycle: cmd === 'builtin:cycle' && (cycle || []).length > 0, hold: !!longPress && longPress !== id && (c.shortcuts || []).some((x) => x.id === longPress), iconRev: iconRev ?? null, iconUpload: iconUpload === true })),
+      // Match Config.ToPublic. The grid filters on category without exposing the command or arguments.
+      shortcuts: (c.shortcuts || []).map(({ id, label, icon, color, toggle, cmd, args, longPress, cycle, iconRev, iconUpload, iconSize }) => ({ id, label, icon, color,
+        category: /^https?:\/\//i.test(cmd) ? 'web'
+          : cmd === 'open' || cmd === '/usr/bin/open' ? (String(args).startsWith('-a') ? 'apps' : 'project')
+          : /\.app$/i.test(cmd) ? 'apps' : 'keys',
+        iconSize: typeof iconSize === 'string' && ['m', 'l', 'max'].includes(iconSize.trim().toLowerCase()) ? iconSize.trim().toLowerCase() : undefined, toggle: !!toggle || cmd === 'builtin:mute', cycle: cmd === 'builtin:cycle' && (cycle || []).length > 0, hold: !!longPress && longPress !== id && (c.shortcuts || []).some((x) => x.id === longPress), iconRev: iconRev ?? null, iconUpload: iconUpload === true })),
       rules: (c.rules || []).map(({ id, name, enabled, when }) => ({ id, name, enabled: enabled !== false, when })),
       // like AgentConfig.ToPublic: each camera's rate, and whether it is this computer's screen; never its name or address
       cameras: (c.cameras?.sources || []).map((s) => ({ id: s.id, fps: s.fps || 5, screen: s.kind === 'desktop' || s.kind === 'tab' })),
@@ -1644,6 +1649,18 @@
     if (path === '/api/refresh' && method === 'POST') return json(emit('refresh'));
     // settings page
     if (path === '/api/catalog') return json(await loadCatalog());
+    if (path === '/api/settings/shortcut-draft' && method === 'POST') {
+      const draft = parse(body);
+      if (draft.app) {
+        const app = DEMO_APPS.find(a => a.id === draft.app);
+        return app ? json({ cmd: '/Applications/' + app.name + '.app', label: app.name, icon: '🖥️', color: '#467cb0' }) : json({}, 400);
+      }
+      try {
+        const site = new URL(draft.url);
+        if (site.protocol !== 'https:' || site.port || site.username || site.password || !site.hostname.includes('.')) return json({}, 400);
+        return json({ cmd: site.href, label: draft.label || site.hostname, icon: '🌐', color: '#168379', siteIcon: true });
+      } catch { return json({}, 400); }
+    }
     if (path === '/api/settings') {
       if (method === 'PUT') {
         const old = (await config()).jellyfin || {}; // read first: nothing is waited for between the version check and the save
@@ -1669,7 +1686,7 @@
       }
       const shown = JSON.parse(JSON.stringify(await config()));
       if (shown.jellyfin) { shown.jellyfin.apiKeySet = !!shown.jellyfin.apiKey; delete shown.jellyfin.apiKey; }
-      return json(shown, 200, { 'X-Config-Version': String(cfgVersion()) });
+      return json(shown, 200, { 'X-PhoneBox-OS': window.__demoOs || 'windows', 'X-Config-Version': String(cfgVersion()) });
     }
     if (path === '/api/info') return json({ version: VERSION, os: window.__demoOs || 'windows', sensors: { lhm: 'connected' }, configPath: 'browser storage (demo)', logPath: '—', adb: 'demo', connected: true, devices: ['DEMO0001'], appMissing: [], usbProblem: null, webviewProblem: null });
     // Pairing over Wi-Fi: a placeholder pattern instead of real QR codes (the demo has no agent to pair with)

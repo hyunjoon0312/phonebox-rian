@@ -538,8 +538,8 @@ window.PhoneBoxLocaleData = Object.assign(pbPrayerMerge(window.PhoneBoxLocaleDat
       "Invalid coordinates in Weather or widget options": "날씨 또는 위젯 옵션의 좌표가 올바르지 않습니다"
     },
     "catalog": {
-      "Prayer times": "예배 시간",
-      "Daily Islamic prayer times calculated offline with a live countdown to the next prayer.": "오프라인으로 매일 이슬람 예배 시간을 계산하고 다음 예배까지 실시간 카운트다운을 표시합니다.",
+      "Prayer times": "이슬람 기도 시간",
+      "Daily Islamic prayer times calculated offline with a live countdown to the next prayer.": "인터넷 없이 오늘의 기도 시각을 계산하고 다음 기도까지 남은 시간을 표시합니다.",
       "Calculation method": "계산 방식",
       "Muslim World League": "세계무슬림연맹",
       "ISNA": "ISNA",

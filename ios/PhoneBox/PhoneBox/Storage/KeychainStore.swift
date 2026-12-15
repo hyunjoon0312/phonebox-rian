@@ -8,7 +8,7 @@ enum KeychainError: LocalizedError {
     var errorDescription: String? {
         switch self {
         case let .unexpectedStatus(status):
-            return "The iOS Keychain refused to store the pairing (status \(status))."
+            return String(format: String(localized: "Keychain could not save the pairing (status %@)."), String(status))
         }
     }
 }

@@ -91,7 +91,7 @@ test('spectrum bars in a hidden Smart Stack card do not keep the agent capturing
   const stack = { id: 's', type: 'stack', x: 0, y: 0, w: 12, h: 6, options: { interval: 0, widgets: [{ type: 'clock' }, { type: 'spectrum' }] } };
   expect(await asks(page, [{ id: 'one', title: 'One', widgets: [stack] }])).toBe(0);
   // shown once its card is chosen
-  await page.getByRole('button', { name: 'spectrum', exact: true }).click();
+  await page.getByRole('button', { name: '2 · Spectrum bars', exact: true }).click();
   await expect.poll(() => page.evaluate(() => window.__asks)).toBeGreaterThan(0);
 });
 
@@ -203,8 +203,11 @@ test('a Wi-Fi reconnect does not drop the bars', async ({ page }) => {
   expect(await lit(page)).toBe(0);
 });
 test('spectrum bars climb to a new frame instead of jumping to it', async ({ page }) => {
-  await page.clock.install();
+  await page.clock.install({ time: new Date('2026-01-01T12:00:00Z') });
   await show(page);
+  // Only runFor may advance the animation. Reading the pixels on a busy worker
+  // must not add frames between dispatch, the 40 ms sample and the settled bar.
+  await page.clock.pauseAt(new Date('2026-01-01T12:01:00Z'));
   await page.clock.runFor(1500);
   expect(await lit(page)).toBeGreaterThan(500);
   // no more frames until the bars are at rest, so the climb below starts from nothing
@@ -216,7 +219,7 @@ test('spectrum bars climb to a new frame instead of jumping to it', async ({ pag
   const early = await lit(page);
   await page.clock.runFor(400);
   const settled = await lit(page);
-  // one frame in, the bars are on their way and not there yet
+  // At 40 ms the bars are on their way and not there yet.
   expect(early).toBeGreaterThan(0);
   expect(settled).toBeGreaterThan(early * 1.5);
 });

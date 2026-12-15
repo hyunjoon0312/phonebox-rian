@@ -442,8 +442,8 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
       "w.trello.openFailed": "카드를 열 수 없습니다"
     },
     "catalog": {
-      "Task board": "작업 보드",
-      "Your Trello cards by due date: overdue, today and next, with their board, list and labels (read-only; needs a Trello API key and token, see docs/TRELLO.md).": "마감일순 Trello 카드: 기한 지남, 오늘, 다가오는 카드를 보드·목록·라벨과 함께 표시 (읽기 전용, Trello API 키와 토큰 필요, docs/TRELLO.md 참고).",
+      "Task board": "Trello 작업 보드",
+      "Your Trello cards by due date: overdue, today and next, with their board, list and labels (read-only; needs a Trello API key and token, see docs/TRELLO.md).": "기한이 지난 카드부터 오늘과 다음 할 일을 보드, 목록, 라벨과 함께 확인합니다. 읽기 전용입니다.",
       "Boards to show, by name, separated by commas (empty = all)": "표시할 보드, 이름으로, 쉼표로 구분 (비우면 전체)",
       "Show cards marked done": "완료로 표시된 카드 표시",
       "Show cards without a due date": "마감일 없는 카드 표시",

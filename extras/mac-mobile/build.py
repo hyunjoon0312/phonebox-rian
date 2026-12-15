@@ -108,6 +108,7 @@ def build(args):
         for name in ('1-Mac.command', '2-Android.command', '3-Orca.command', 'common.sh'):
             copy(HERE / name, root / name)
         copy(HERE / 'guide.md', root / 'START-HERE.txt')
+        copy(ROOT / 'docs/examples/phonebox-focus-home.json', root / 'phonebox-focus-home.json')
         copy(ROOT / 'LICENSE', root / 'LICENSE')
         copy(ROOT / 'agent/PhoneBox.Agent/THIRD-PARTY-NOTICES.txt', root / 'THIRD-PARTY-NOTICES.txt')
         for arch, binary in [('arm64', args.arm64), ('x86_64', args.intel)]:

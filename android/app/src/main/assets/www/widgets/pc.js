@@ -1,4 +1,4 @@
-import { word, desktop, togglePin, pinnedApps } from './desk.js';
+import { word, desktop, unpinApp, pinnedApps } from './desk.js';
 import { $, API, D, curPage, pages, PANEL_HEADERS, PREVIEW, LOCALE, Q_STYLE, agentClock, ago, api, bridge, cfg, cfgVersion, configMark, configReadSince, localWriteStored, loadConfig, noteFrameTouch, frameSwipe, color, cssVar, rulesPaused, toggleRulesPause, fillIcon, fmtDur, fmtHM, fmtMem, fmtReset, gotoPageRef, gpuMem, gpusOf, h, en, haptic, icon, openSheet, paceInfo, pad, pairedPcs, quotaProviders, r1, shortDur, shortGpu, store, switchPc, t, tick, toast, transport, emo, labelled, rich, tp, tpv, quotaText } from '../main.js';
 import { W } from '../registry.js';
 import { canKillAnywhere, dialEl, every } from './helpers.js';
@@ -2221,10 +2221,11 @@ W.apps = {
     const confirm = o.confirm !== false; // first tap selects, a second tap within a few seconds opens
     let data = null, q = '', busy = null, armed = null, armTimer = 0, lastKey = '';
     const disarm = () => { clearTimeout(armTimer); if (armed) { armed = null; render(true); } };
-    const head = h('div', 'w-title', o.title || (D.state?.os==='macos'?'Mac · ':'')+en('Apps'), h('span', 'ap-count'));
+    const head = h('div', 'w-title', o.title || [D.state?.os === 'macos' ? 'Mac · ' : '', en('Apps')], h('span', 'ap-count'));
     const search = h('input', 'ap-search');
     search.type = 'search';
     search.placeholder = tp('Search apps');
+    search.setAttribute('aria-label', search.placeholder);
     search.autocomplete = 'off';
     search.spellcheck = false;
     search.addEventListener('input', () => { q = search.value.trim().toLowerCase(); render(true); });
@@ -2270,18 +2271,19 @@ W.apps = {
       const hint = () => {
         const pinned = pinnedApps().some(p=>p.id===a.id);
         t.classList.toggle('is-pinned', pinned);
-        t.title = a.name+' · '+word(pinned?'unpin':'pin');
-        t.setAttribute('aria-keyshortcuts','Shift+Enter');
+        t.title = pinned ? a.name+' · '+word('unpin') : a.name;
+        if (pinned) t.setAttribute('aria-keyshortcuts','Shift+Enter');
+        else t.removeAttribute('aria-keyshortcuts');
       };
-      const hold = () => { clearTimeout(timer); held=true; clearTimeout(armTimer); armed=null; togglePin(a); hint(); };
+      const hold = () => { clearTimeout(timer); held=true; clearTimeout(armTimer); armed=null; unpinApp(a); hint(); };
       hint();
       t.onpointerdown = e => {
         held=false;
-        if (e.button===0) timer=setTimeout(hold,600);
+        if (e.button===0 && t.classList.contains('is-pinned')) timer=setTimeout(hold,600);
       };
       for (const event of ['pointerup','pointerleave','pointercancel']) t.addEventListener(event,()=>clearTimeout(timer));
-      t.oncontextmenu = e=>{e.preventDefault(); if (!held) hold();};
-      t.onkeydown = e=>{if(e.shiftKey && e.key==='Enter'){e.preventDefault();if(!e.repeat) hold();}};
+      t.oncontextmenu = e=>{e.preventDefault(); if (!held && t.classList.contains('is-pinned')) hold();};
+      t.onkeydown = e=>{if(e.shiftKey && e.key==='Enter'){e.preventDefault();if(!e.repeat && t.classList.contains('is-pinned')) hold();}};
       t.addEventListener('click', () => {
         if (held || busy) {held=false;return;}
         if (!confirm || armed === a.id) { clearTimeout(armTimer); armed = null; open(a); return; }
@@ -2316,6 +2318,7 @@ W.apps = {
 W.agenda = {
   needs: ['calendar', 'tick'],
   create(box, { o }) {
+    const meetings = new WeakMap();
     const days = Math.max(1, Math.min(14, +o.days || 7));
     const only = String(o.calendars || '').split(',').map((s) => s.trim().toLowerCase()).filter(Boolean);
     let lastKey = '';
@@ -2340,7 +2343,8 @@ W.agenda = {
       const until = new Date(today.getFullYear(), today.getMonth(), today.getDate() + wholeDays).getTime() + (days - wholeDays) * 864e5;
       const list = (cal?.events || []).filter((e) => e.end > now && e.start < until && (!only.length || only.includes(e.calendar.toLowerCase())));
       const small = box.clientHeight < 110;
-      const key = JSON.stringify([list, cal?.errors, !!cal?.updated, Math.floor(now / 30000), small, box.clientHeight]);
+      const narrow = box.clientWidth < 340;
+      const key = JSON.stringify([list, cal?.errors, !!cal?.updated, Math.floor(now / 30000), small, narrow, box.clientHeight]);
       if (key === lastKey) return;
       lastKey = key;
       box.classList.toggle('small', small);
@@ -2349,6 +2353,7 @@ W.agenda = {
       const join = (row,e) => {
         if (!e.linkId || !e.canJoin || D.state?.os!=='macos') return;
         const b = h('button','desk-join',word('joined'));
+        meetings.set(b, e.linkId);
         b.onclick = () => desktop('meeting',e.linkId);
         row.append(b);
       };
@@ -2378,19 +2383,29 @@ W.agenda = {
           h('span', 'ag-dot'),
           h('span', 'ag-time', e.allDay ? tp('all day') : hm(e.start)),
           h('span', 'ag-title', e.title, o.location !== false && e.location ? h('small', null, ' · ' + e.location) : null),
-          h('span', 'ag-when', isNow ? `until ${hm(e.end)}` : e === next ? inMin(e.start) : ''));
+          h('span', 'ag-when', isNow ? tpv('Now · until {time}', { time: hm(e.end) }) : e === next ? inMin(e.start) : ''));
         row.style.setProperty('--c', e.color);
         join(row,e);
         if (isNow) row.style.setProperty('--p', Math.min(1, (now - e.start) / Math.max(1, e.end - e.start)));
         rows.push(row);
       }
-      const body = h('div', 'ag-list', ...(rows.length ? rows : [h('div', 'empty', tpv('Nothing in the next {n} days', { n: days }))]));
-      box.replaceChildren(h('div', 'w-title', o.title || en('Agenda'), cal.errors?.length ? h('span', 'ag-err', ' ', icon('warn')) : null), body);
-      // drop rows that do not fit, keeping the day headers tidy
-      while (body.scrollHeight > body.clientHeight + 2 && body.childElementCount > 1) {
-        body.lastElementChild.remove();
-        if (body.lastElementChild?.classList.contains('ag-day')) body.lastElementChild.remove();
+      // Keep the whole requested window reachable. Reuse the scroll region so
+      // the half-minute clock refresh doesn't take readers back to the top.
+      let body = box.querySelector('.ag-list');
+      const top = body?.scrollTop || 0;
+      const joined = meetings.get(document.activeElement);
+      if (!body) {
+        body = h('div', 'ag-list');
+        body.setAttribute('role', 'region');
+        body.setAttribute('aria-label', o.title || tp('Agenda'));
+        box.replaceChildren(h('div', 'w-title'), body);
       }
+      body.previousElementSibling.replaceChildren(o.title || en('Agenda'), ...(cal.errors?.length ? [h('span', 'ag-err', ' ', icon('warn'))] : []));
+      body.classList.toggle('ag-narrow', narrow);
+      body.replaceChildren(...(rows.length ? rows : [h('div', 'empty', tpv('Nothing in the next {n} days', { n: days }))]));
+      body.tabIndex = body.scrollHeight > body.clientHeight + 2 ? 0 : -1;
+      body.scrollTop = top;
+      if (joined) Array.from(body.querySelectorAll('.desk-join')).find(b => meetings.get(b) === joined)?.focus({ preventScroll: true });
     };
     return { update: render };
   },
@@ -2557,6 +2572,12 @@ W.volume = {
     const fill = h('i'), bar = h('div', 'vb', fill), pct = h('div', 'vb-v', '--');
     const mute = labelled(h('button', 'pb', icon('volume-x')), t('w.a.mute')), down = h('button', 'pb', '−'), up = h('button', 'pb', '+');
     box.append(h('div', 'w-title', en('Volume')), h('div', 'vb-row', bar, pct), h('div', 'pomo-btns', mute, down, up));
+    down.setAttribute('aria-label', tp('Decrease volume'));
+    up.setAttribute('aria-label', tp('Increase volume'));
+    bar.setAttribute('role', 'slider');
+    bar.setAttribute('aria-label', tp('Volume'));
+    bar.setAttribute('aria-valuemin', '0');
+    bar.setAttribute('aria-valuemax', '100');
     let dragging = false, timer = 0, dragEndTimer = 0, level = 0;
     const vertical = () => box.clientHeight > box.clientWidth * 1.15;
     const paint = (v, muted) => {
@@ -2564,18 +2585,32 @@ W.volume = {
       box.classList.toggle('vert', vertical());
       fill.style[vertical() ? 'height' : 'width'] = v + '%';
       fill.style[vertical() ? 'width' : 'height'] = '100%';
-      pct.textContent = muted ? 'muted' : v + '%';
+      pct.textContent = muted ? tp('Muted') : v + '%';
+      bar.setAttribute('aria-orientation', vertical() ? 'vertical' : 'horizontal');
+      bar.setAttribute('aria-valuenow', String(v));
+      bar.setAttribute('aria-valuetext', pct.textContent);
+      mute.setAttribute('aria-pressed', String(!!muted));
       box.classList.toggle('muted', !!muted);
     };
-    const fromPointer = (e) => {
-      if ((!D.state?.audio || D.state.audio.canControl === false)) return;
-      const r = bar.getBoundingClientRect();
-      const f = vertical() ? 1 - (e.clientY - r.top) / r.height : (e.clientX - r.left) / r.width;
-      const v = Math.round(Math.max(0, Math.min(1, f)) * 100);
+    const setLevel = (value) => {
+      if (!D.state?.audio || D.state.audio.canControl === false || !Number.isFinite(value)) return;
+      const v = Math.round(Math.max(0, Math.min(100, value)));
       paint(v, false);
       clearTimeout(timer);
       timer = setTimeout(() => api('/volume?level=' + v, 'POST').catch(() => {}), 80);
     };
+    const fromPointer = (e) => {
+      const r = bar.getBoundingClientRect();
+      setLevel(100 * (vertical() ? 1 - (e.clientY - r.top) / r.height : (e.clientX - r.left) / r.width));
+    };
+    bar.addEventListener('keydown', event => {
+      const values = { ArrowUp: level + 1, ArrowRight: level + 1, ArrowDown: level - 1, ArrowLeft: level - 1,
+        PageUp: level + 5, PageDown: level - 5, Home: 0, End: 100 };
+      if (!Object.prototype.hasOwnProperty.call(values, event.key)) return;
+      event.preventDefault();
+      event.stopPropagation();
+      setLevel(values[event.key]);
+    });
     bar.addEventListener('pointerdown', (e) => { clearTimeout(dragEndTimer); dragEndTimer = 0; dragging = true; try { bar.setPointerCapture(e.pointerId); } catch (_) {} fromPointer(e); });
     bar.addEventListener('pointermove', (e) => { if (dragging) fromPointer(e); });
     bar.addEventListener('pointerup', () => { clearTimeout(dragEndTimer); dragEndTimer = setTimeout(() => { dragEndTimer = 0; dragging = false; }, 400); });
@@ -2590,9 +2625,17 @@ W.volume = {
       const a = D.state?.audio;
       box.classList.toggle('unavailable', (!a || a.canControl === false));
       mute.disabled = down.disabled = up.disabled = (!a || a.canControl === false);
+      bar.tabIndex = mute.disabled ? -1 : 0;
+      bar.setAttribute('aria-disabled', String(mute.disabled));
       if (a && !dragging) paint(a.volume, a.muted);
-      else if (!a) { pct.textContent = 'n/a'; fill.style.width = fill.style.height = '0'; }
-    } };
+      else if (!a) {
+        pct.textContent = '—';
+        bar.removeAttribute('aria-valuenow');
+        bar.setAttribute('aria-valuetext', tp('Unavailable'));
+        mute.removeAttribute('aria-pressed');
+        fill.style.width = fill.style.height = '0';
+      }
+    }, destroy: cancelDrag };
   },
 };
 
@@ -2680,14 +2723,14 @@ W.nextup = {
         const evs = (cal?.events || []).filter((e) => !e.allDay && e.end > now && (!only.length || only.includes(e.calendar.toLowerCase()))).sort((a, b) => a.start - b.start);
         const cur = evs.find((e) => e.start <= now), next = evs.find((e) => e.start > now);
         const ev = cur || next;
-        const k = JSON.stringify([ev?.start, ev?.title, Math.floor(now / 15000), !!cal]);
+        const k = JSON.stringify([ev, next?.start, next?.title, !!cur, Math.floor(now / 15000), !!cal, !!cal?.updated, !!cal?.errors?.length]);
         if (k === key) return;
         key = k;
         box.classList.toggle('now', !!cur);
         track.hidden = !cur;
         if (!ev) {
           when.textContent = ''; meta.textContent = '';
-          title.textContent = !cal ? t('w.loading') : cal.updated || evs.length ? t('w.noEvents') : tp('Add a calendar in Settings › General');
+          title.textContent = !cal ? t('w.loading') : cal.errors?.length ? word('updateError') : cal.updated || evs.length ? t('w.noEvents') : tp('Add a calendar in Settings › General');
           return;
         }
         const left = Math.round(((cur ? ev.end : ev.start) - now) / 60000);
@@ -2695,8 +2738,8 @@ W.nextup = {
         const sameDay = new Date(ev.start).toDateString() === new Date().toDateString();
         when.textContent = cur ? t('w.nowLeft', { dur }) : sameDay || left < 12 * 60 ? t('time.inDur', { dur }) : new Date(ev.start).toLocaleDateString(LOCALE, { weekday: 'long' });
         title.textContent = ev.title;
-        meta.textContent = [`${hm(ev.start)}–${hm(ev.end)}`, ev.location,
-          cur && next ? tpv('then {title} at {time}', { title: next.title, time: hm(next.start) }) : ''].filter(Boolean).join(' · ');
+        meta.replaceChildren(h('span', null, [hm(ev.start) + '–' + hm(ev.end), ev.location].filter(Boolean).join(' · ')));
+        if (cur && next) meta.append(h('span', null, tpv('then {title} at {time}', { title: next.title, time: hm(next.start) })));
         if (cur) bar.style.width = Math.min(100, ((now - ev.start) / (ev.end - ev.start)) * 100) + '%';
         box.style.setProperty('--nu', ev.color || 'rgb(var(--ambient))');
       },

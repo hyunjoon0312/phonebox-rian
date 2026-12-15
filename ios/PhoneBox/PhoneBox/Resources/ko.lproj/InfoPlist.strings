@@ -1,0 +1,2 @@
+"NSCameraUsageDescription" = "컴퓨터의 PhoneBox 설정에 표시된 페어링 QR 코드를 스캔합니다.";
+"NSLocalNetworkUsageDescription" = "로컬 네트워크 또는 Tailscale을 통해 페어링한 컴퓨터에 연결합니다.";

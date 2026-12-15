@@ -592,7 +592,7 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
       "s.mail.title": "메일",
       "s.mail.enable": "읽지 않은 메일 세기 (메일 위젯과 \"읽지 않은 메일이 있음\" 규칙용)",
       "s.mail.hint": "개수만: 에이전트는 메일 위젯이나 켜진 규칙이 계정을 사용하는 동안에만 각 IMAP 계정에 TLS로 로그인해 폴더마다 읽지 않은 메시지가 몇 개인지 서버에 묻습니다. 폴더를 열거나 메시지를 읽거나 읽음으로 표시하는 일은 없습니다. Gmail과 대부분의 제공업체는 앱 비밀번호를 만들어야 합니다. 서버, 사용자 이름, 비밀번호는 이 컴퓨터에만 남고 휴대폰이나 로그로 절대 가지 않으며, 비밀번호는 쓰기 전용입니다. docs/MAIL.md 참고.",
-      "s.mail.every": "세는 간격 (초, 최소 60)",
+      "s.mail.every": "메일 확인 주기(초, 최소 60초)",
       "s.mail.add": "＋ 계정 추가",
       "s.mail.name": "이름",
       "s.mail.host": "IMAP 서버",
@@ -616,8 +616,8 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
       "s.mail.retype": "연결이 바뀌었습니다. 비밀번호를 다시 입력하세요"
     },
     "catalog": {
-      "Mail": "메일",
-      "Unread mail in your IMAP accounts: a count for each account and folder, read by the computer without opening or marking anything (counts only; set the accounts up in Settings › General › Mail, see docs/MAIL.md).": "IMAP 계정의 읽지 않은 메일: 계정과 폴더별 개수를 컴퓨터가 아무것도 열거나 표시하지 않고 읽어 옵니다 (개수만, 설정 › 일반 › 메일에서 계정 설정, docs/MAIL.md 참고).",
+      "Mail": "읽지 않은 메일",
+      "Unread mail in your IMAP accounts: a count for each account and folder, read by the computer without opening or marking anything (counts only; set the accounts up in Settings › General › Mail, see docs/MAIL.md).": "IMAP 계정과 폴더별로 읽지 않은 메일 수를 확인합니다. 메일을 열거나 읽음으로 표시하지 않습니다.",
       "Accounts to show, by name, separated by commas (empty = all)": "표시할 계정, 이름으로, 쉼표로 구분 (비우면 전체)",
       "Show each folder's count": "폴더별 개수 표시",
       "there is unread mail": "읽지 않은 메일이 있음",

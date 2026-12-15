@@ -645,7 +645,7 @@ class MainActivity : Activity(), SensorEventListener {
     /** Dialog buttons as written: the default all-caps follows the phone's language ("PAİR" on a Turkish phone). */
     private fun AlertDialog.pairingButtons(context: Context): AlertDialog = apply {
         window?.decorView?.layoutDirection = context.resources.configuration.layoutDirection
-        listOf(AlertDialog.BUTTON_POSITIVE, AlertDialog.BUTTON_NEGATIVE).forEach { getButton(it)?.isAllCaps = false }
+        listOf(AlertDialog.BUTTON_POSITIVE, AlertDialog.BUTTON_NEGATIVE, AlertDialog.BUTTON_NEUTRAL).forEach { getButton(it)?.isAllCaps = false }
     }
 
     /**
@@ -671,37 +671,35 @@ class MainActivity : Activity(), SensorEventListener {
         val input = android.widget.EditText(this).apply {
             setText(info.manual.joinToString(", "))
             hint = context.getString(R.string.conn_hint)
+            minHeight = (48 * resources.displayMetrics.density).toInt()
             isSingleLine = true
             inputType = android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_VARIATION_URI
         }
+        val automatic = android.widget.CheckBox(this).apply {
+            text = context.getString(R.string.conn_auto)
+            minHeight = (48 * resources.displayMetrics.density).toInt()
+            isChecked = link.autoSearch
+        }
         val body = android.widget.LinearLayout(this).apply {
             orientation = android.widget.LinearLayout.VERTICAL
-            setPadding(pad, pad / 2, pad, 0)
+            setPadding(pad, pad / 2, pad, pad / 2)
             addView(TextView(context).apply {
                 text = context.getString(R.string.conn_message, info.name.ifBlank { "PC" }, info.paired.joinToString().ifBlank { none },
                     info.found ?: none, via)
             })
             addView(input)
             // off by default: searching every address of a network can trip alarms on office and school networks
-            addView(android.widget.CheckBox(this@MainActivity).apply {
-                text = context.getString(R.string.conn_auto)
-                isChecked = link.autoSearch
-                setOnCheckedChangeListener { _, on -> link.autoSearch = on }
-            })
+            addView(automatic)
             addView(TextView(context).apply {
                 text = context.getString(R.string.conn_auto_hint)
                 alpha = 0.7f
             })
         }
         val reconnect = { stream.stop(); if (resumed) stream.start() }
-        AlertDialog.Builder(this)
+        val dialog = AlertDialog.Builder(this)
             .setTitle(context.getString(R.string.conn_title))
             .setView(android.widget.ScrollView(this).apply { addView(body) })
-            .setPositiveButton(context.getString(R.string.conn_save)) { _, _ ->
-                val saved = link.setManualHosts(info.id, input.text.toString())
-                Toast.makeText(context, context.getString(if (saved == null) R.string.conn_invalid else R.string.conn_saved), Toast.LENGTH_LONG).show()
-                if (saved != null) reconnect()
-            }
+            .setPositiveButton(context.getString(R.string.conn_save), null)
             .setNeutralButton(context.getString(R.string.conn_search)) { _, _ ->
                 Toast.makeText(context, context.getString(R.string.conn_searching), Toast.LENGTH_LONG).show()
                 Thread {
@@ -718,7 +716,19 @@ class MainActivity : Activity(), SensorEventListener {
             .setOnDismissListener { hideSystemUi() }
             .show()
             .pairingButtons(context)
-            .also { it.getButton(AlertDialog.BUTTON_NEUTRAL)?.isAllCaps = false }
+        // The builder's own positive listener closes even on invalid input. Keep the
+        // draft visible until the addresses validate, and let Cancel discard both edits.
+        dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
+            if (link.setManualHosts(info.id, input.text.toString()) == null) {
+                input.requestFocus()
+                input.error = context.getString(R.string.conn_invalid)
+                return@setOnClickListener
+            }
+            link.autoSearch = automatic.isChecked
+            dialog.dismiss()
+            Toast.makeText(context, context.getString(R.string.conn_saved), Toast.LENGTH_LONG).show()
+            reconnect()
+        }
     }
 
     private fun pair(pairing: AgentLink.PairLink, context: Context) {

@@ -115,7 +115,7 @@ for (const viewport of [{ width: 780, height: 360 }, { width: 360, height: 780 }
     await layout(page, [widget('stack', { widgets: [{ type: 'clock' }, { type: 'stat', options: { metric: 'cpu' } }, { type: 'weather', enabled: false }] })]);
     await expect(page.locator('.stack-dot')).toHaveCount(2);
     await expect(page.locator('.stack-item.active .w-clock')).toHaveCount(1);
-    await page.getByRole('button', { name: 'stat', exact: true }).click();
+    await page.getByRole('button', { name: '2 · CPU', exact: true }).click();
     await expect(page.locator('.stack-item.active .w-stat')).toHaveCount(1);
     await expect(page.locator('.stack-item.active .t-label')).toHaveText('CPU');
     await expect(page.locator('.stack-item.active .t-val')).not.toContainText('—');
@@ -131,7 +131,7 @@ test('a stack with rotation interval 0 changes only when swiped (#171)', async (
   await expect(page.locator('.stack-item.active .w-clock')).toHaveCount(1);
   await page.clock.runFor(5 * 60_000);
   await expect(page.locator('.stack-item.active .w-clock')).toHaveCount(1);
-  await page.getByRole('button', { name: 'weather', exact: true }).click();
+  await page.getByRole('button', { name: '2 · Weather', exact: true }).click();
   await expect(page.locator('.stack-item.active .w-weather')).toHaveCount(1);
 });
 
@@ -942,7 +942,7 @@ test('a photo frame on a hidden Smart Stack card fetches nothing', async ({ page
   });
   await page.clock.fastForward(30_000);
   expect(await page.evaluate(() => window.__photoFetches)).toBe(0);
-  await page.getByRole('button', { name: 'photos', exact: true }).click();
+  await page.getByRole('button', { name: '2 · Photo frame', exact: true }).click();
   await expect(page.locator('.stack-item.active .w-photos .pf-img.on')).toHaveCount(1);
 });
 

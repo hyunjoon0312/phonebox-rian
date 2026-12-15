@@ -56,7 +56,7 @@ final class PairingStore: ObservableObject {
     /// Handles phonebox:// and the pairing website's HTTPS link when iOS opens it.
     func open(_ url: URL) {
         guard let link = PairLink(url: url) else {
-            linkErrorMessage = "That is not a PhoneBox pairing link."
+            linkErrorMessage = String(localized: "That is not a PhoneBox pairing link.")
             return
         }
         linkErrorMessage = nil
@@ -87,7 +87,7 @@ final class PairingStore: ObservableObject {
         } catch let error as PairingError {
             errorMessage = error.errorDescription
         } catch {
-            errorMessage = "Pairing failed: \(error.localizedDescription)"
+            errorMessage = String(format: String(localized: "Pairing failed. %@"), error.localizedDescription)
         }
     }
 
@@ -123,7 +123,7 @@ final class PairingStore: ObservableObject {
         do {
             try keychain.save(next)
         } catch {
-            errorMessage = (error as? KeychainError)?.errorDescription ?? "Could not forget the computer: \(error.localizedDescription)"
+            errorMessage = (error as? KeychainError)?.errorDescription ?? String(format: String(localized: "Could not forget the computer. %@"), error.localizedDescription)
             return
         }
         computers = next

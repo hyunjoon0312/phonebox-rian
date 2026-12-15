@@ -1,103 +1,219 @@
 const { test, expect } = require('@playwright/test');
 
-async function openGrid(page) {
+async function start(page, desktop = true) {
+  if (desktop) await page.setViewportSize({width:1440,height:960});
+  await page.addInitScript(() => { window.__demoOs = 'macos'; });
   await page.goto('/panel/style.css');
   await page.evaluate(() => {
     const grid=(id,y,ids)=>({id,type:'shortcuts',x:0,y,w:7,h:2,options:{columns:3,ids}});
     localStorage.setItem('pb-demo-config',JSON.stringify({
       display:{language:'ko'},night:{enabled:false},rules:[],
-      shortcuts:['Mail','Safari','Calendar','Photos'].map(label=>({id:label,label,icon:'🌐'})),
-      pages:[{id:'home',title:'Home',widgets:[grid('one',0,['Mail','Safari','Calendar']),grid('two',2,['Calendar'])]}]
+      shortcuts:['Mail','Safari','Calendar','Photos'].map(label=>({id:label,label,icon:'🌐',cmd:'builtin:mute'})),
+      pages:[{id:'home',title:'Home',widgets:[grid('one',0,['Mail','Safari','Calendar']),grid('two',2,[])]}]
     }));
   });
-  await page.goto('/panel/');
-  await expect(page.locator('.grid-edit')).toHaveCount(2);
-  await page.evaluate(async()=>{
-    const m=window.m=await import('/panel/main.js');
-    window.onAppPause(true);
-    m.setOnline(true);
-    m.D.state={...m.D.state,os:'macos'};
-    m.setCfgVersion('987654321012345678');
-    m.emit('state');
-    const old=window.fetch;
-    window.writes=[];
-    window.runs=[];
-    window.fetch=(url,init)=>{
-      const u=new URL(url,location.href);
-      if(u.pathname.endsWith('/apps')) return Promise.resolve(Response.json({supported:true,apps:[{id:'pages42',name:'Pages'}]}));
-      if(u.pathname.includes('/run/')||u.pathname.endsWith('/apps/open')) window.runs.push(url);
-      if(u.pathname.endsWith('/shortcuts')){
-        const items=JSON.parse(u.searchParams.get('items'));
-        window.writes.push({path:u.pathname,method:init.method,items,columns:u.searchParams.get('columns'),version:u.searchParams.get('version')});
-        if(window.failure) return Promise.resolve(Response.json({},{status:window.failure}));
-        const next=structuredClone(m.cfg);
-        const ids=items.map((x,i)=>{
-          if(x.id) return x.id;
-          next.shortcuts.push({id:'new'+i,label:x.label||'Pages'});
-          return 'new'+i;
-        });
-        Object.assign(next.pages[0].widgets[0].options,{ids,columns:Number(u.searchParams.get('columns')),emptyGrid:!ids.length});
-        window.next=next;
-        return Promise.resolve(Response.json({version:'999'}));
-      }
-      if(u.pathname.endsWith('/config')) return Promise.resolve(Response.json({version:'999',config:window.next||m.cfg}));
-      return old(url,init);
-    };
-  });
-  await page.locator('.grid-edit').first().click();
-  return page.getByRole('dialog',{name:'단축키 편집'});
+  await page.goto(desktop ? '/settings/#pages' : '/panel/');
+  await expect(page.locator(desktop ? '.sg-tile' : '.w-shortcuts')).toHaveCount(2);
+}
+const saved = page => page.evaluate(()=>JSON.parse(localStorage.getItem('pb-demo-config')));
+async function save(page) {
+  await page.locator('#save').click();
+  await expect(page.locator('#revert')).toBeDisabled();
+  return saved(page);
 }
 
-test('pick, reorder, add website and Mac app, save just one widget without running anything',async({page})=>{
-  const panel=await openGrid(page);
-  await panel.getByRole('button',{name:'뒤로 이동 · Mail'}).click();
-  await panel.getByRole('button',{name:'위젯에서 빼기 · Calendar'}).click();
-  await panel.getByRole('combobox').selectOption('4');
-  await panel.getByRole('button',{name:'등록된 단축키'}).click();
-  await panel.getByRole('searchbox').fill('photo');
-  await panel.getByRole('button',{name:'위젯에 추가 · Photos'}).click();
-  await panel.getByRole('button',{name:'웹사이트'}).click();
-  await panel.getByLabel('웹사이트 주소').fill('file:///tmp/example');
-  await panel.getByRole('button',{name:'위젯에 추가'}).click();
-  await expect(panel.getByRole('status')).toContainText('HTTPS');
-  await panel.getByLabel('웹사이트 주소').fill('example.com/docs?a=one&b=two');
-  await panel.getByLabel('단축키 이름').fill('문서');
-  await panel.getByRole('button',{name:'위젯에 추가'}).click();
-  await panel.getByRole('button',{name:'Mac 앱'}).click();
-  await panel.getByRole('button',{name:'위젯에 추가 · Pages'}).click();
-  await panel.getByRole('button',{name:'저장'}).click();
-  await expect(panel).toHaveCount(0);
-  expect(await page.evaluate(()=>window.writes)).toEqual([{method:'POST',path:'/agent/api/widget/home/one/shortcuts',
-    version:'987654321012345678',columns:'4',items:[{id:'Safari'},{id:'Mail'},{id:'Photos'},{url:'https://example.com/docs?a=one&b=two',label:'문서'},{app:'pages42'}]}]);
-  await expect(page.locator('.deck-grid').first().locator('.k-label')).toHaveText(['Safari','Mail','Photos','문서','Pages']);
-  await expect(page.locator('.deck-grid').last().locator('.k-label')).toHaveText(['Calendar']);
-  expect(await page.evaluate(()=>window.runs)).toEqual([]);
+test('add from layout, reorder by keyboard and drag, remove only from this widget',async({page})=>{
+  await start(page);
+  await page.locator('.sg-tile').first().click();
+  const picker=page.locator('.sg-picker'), rows=page.locator('.sg-row');
+  await expect(picker.locator('button:disabled')).toHaveCount(3);
+  await picker.locator('input').fill('zzz');
+  await expect(picker).toContainText('검색 결과가 없습니다');
+  await picker.locator('input').fill('photos');
+  await picker.getByText('Photos').click();
+  await expect(rows).toHaveCount(4);
+  await rows.last().locator('[data-act=up]').press('Enter');
+  await expect(rows.nth(2)).toContainText('Photos');
+  await rows.first().dragTo(rows.last());
+  await expect(rows.last()).toContainText('Mail');
+  await rows.first().locator('[data-act=remove]').click();
+  expect((await saved(page)).pages[0].widgets[0].options.ids).toEqual(['Mail','Safari','Calendar']);
+  const data=await save(page);
+  expect(data.shortcuts).toHaveLength(4);
+  expect(data.pages[0].widgets[0].options.ids).toEqual(['Photos','Calendar','Mail']);
+  expect(data.pages[0].widgets[1].options.ids).toEqual([]);
 });
 
-test('drag by position, cancel, keyboard, lock, conflict and failed saves retain the original',async({page})=>{
-  const panel=await openGrid(page);
-  const rows=panel.locator('.grid-row');
-  await rows.first().locator('.grid-grip').dragTo(rows.last());
-  await expect(rows.last()).toContainText('Mail');
-  await panel.getByRole('button',{name:'취소'}).click();
-  await expect(page.locator('.grid-edit').first()).toBeFocused();
-  await page.keyboard.press('Enter');
-  await expect(rows.first()).toContainText('Mail');
+test('website validation, Mac picker, duplicates and Revert share the desktop draft',async({page})=>{
+  await start(page);
+  await page.locator('.sg-tile').first().click();
+  const picker=page.locator('.sg-picker');
+  await picker.locator('[data-mode=web]').click();
+  await picker.locator('input').first().fill('http://example.org');
+  await picker.locator('button[type=submit]').click();
+  await expect(picker).toContainText('HTTPS');
+  await picker.locator('input').first().fill('example.org');
+  await picker.locator('button[type=submit]').click();
+  await expect(page.locator('.sg-row').last()).toContainText('example.org');
+  await page.locator('.grid-new').click();
+  await picker.locator('[data-mode=web]').click();
+  await picker.locator('input').first().fill('https://example.org/');
+  await picker.locator('button[type=submit]').click();
+  await expect(picker).toContainText('이미 추가한');
+  await picker.locator('[data-mode=app]').click();
+  await picker.locator('input').fill('Finder');
+  await picker.getByText('Finder').click();
+  await expect(page.locator('.sg-row')).toHaveCount(5);
+  expect((await saved(page)).shortcuts).toHaveLength(4);
+  await page.locator('#revert').click();
+  await page.locator('.sg-tile').first().click();
+  await expect(picker.locator('.sg-results button')).toHaveCount(4);
   await page.keyboard.press('Escape');
-  await expect(panel).toHaveCount(0);
-  await page.locator('.grid-edit').first().click();
-  await page.evaluate(()=>{m.D.state.macSession={locked:true};m.emit('state');});
-  await expect(panel).toHaveCount(0);
-  await expect(page.locator('.grid-edit').first()).toBeDisabled();
-  await page.evaluate(()=>{m.D.state.macSession.locked=false;m.emit('state');window.failure=400;});
-  await page.locator('.grid-edit').first().click();
-  await panel.getByRole('button',{name:'앞으로 이동 · Calendar'}).click();
-  await panel.getByRole('button',{name:'저장'}).click();
-  await expect(panel.getByRole('status')).toContainText('확인하세요');
-  await page.evaluate(()=>window.failure=409);
-  await panel.getByRole('button',{name:'저장'}).click();
-  await expect(panel).toHaveCount(0);
-  await expect(page.locator('.deck-grid').first().locator('.k-label')).toHaveText(['Mail','Safari','Calendar']);
-  expect(await page.evaluate(()=>window.runs)).toEqual([]);
-  expect(await page.evaluate(()=>window.writes.length)).toBe(2);
+  await expect(picker).toHaveCount(0);
+  await expect(page.locator('#save')).toBeDisabled();
+});
+
+test('new sites and apps join the library and appear in automatic grids on save',async({page})=>{
+  await start(page);
+  await page.locator('.sg-tile').last().click();
+  await page.locator('[data-mode=web]').click();
+  await page.locator('.sg-body input').first().fill('example.org');
+  await page.locator('.sg-body input').last().fill('Docs');
+  await page.locator('.sg-body button[type=submit]').click();
+  await expect(page.locator('.sg-row')).toHaveCount(5);
+  await page.locator('.grid-new').click();
+  await page.locator('[data-mode=app]').click();
+  await page.locator('.sg-results').getByText('Finder').click();
+  await expect(page.locator('.sg-row')).toHaveCount(6);
+  const data=await save(page);
+  expect(data.shortcuts[4]).toMatchObject({cmd:'https://example.org/',label:'Docs',siteIcon:true});
+  expect(data.shortcuts[5]).toMatchObject({cmd:'/Applications/Finder.app'});
+  expect(data.pages[0].widgets[1].options.ids).toEqual([]);
+  await page.goto('/panel/');
+  await expect(page.locator('.w-shortcuts').last().locator('.key')).toHaveCount(6);
+  await expect(page.locator('.w-shortcuts').first().locator('.key')).toHaveCount(3);
+});
+
+test('switching from all to custom and removing the last shortcut keeps the grid empty',async({page})=>{
+  await start(page);
+  await page.locator('.wb').last().click();
+  await page.locator('.sg-reset').click();
+  await page.locator('.grid-new').click();
+  await page.locator('.sg-results').getByText('Mail').click();
+  await page.locator('.sg-row [data-act=remove]').click();
+  const data=await save(page);
+  expect(data.pages[0].widgets[1].options).toMatchObject({emptyGrid:true,ids:[],columns:3});
+  await page.goto('/panel/');
+  await expect(page.locator('.w-shortcuts').last()).toContainText('컴퓨터의 PhoneBox 설정');
+  await expect(page.locator('.w-shortcuts').last().locator('button')).toHaveCount(0);
+});
+
+test('tablet and phone grids only show launch keys and keep the selected columns',async({page})=>{
+  await page.setViewportSize({width:1194,height:834});
+  await start(page,false);
+  const keys=page.locator('.w-shortcuts').first().locator('.key');
+  for(const size of [{width:1194,height:834},{width:834,height:1194}]){
+    await page.setViewportSize(size);
+    await expect(keys).toHaveCount(3);
+    await expect(keys.first()).toHaveCSS('width','120px');
+    await expect(keys.first()).toHaveCSS('height','76px');
+    await expect(keys.first().locator('.k-label')).toHaveCSS('font-size','13px');
+    expect(await keys.evaluateAll(nodes=>new Set(nodes.map(k=>k.offsetTop)).size)).toEqual(1);
+    await expect(page.locator('.w-shortcuts button:not(.key),.grid-edit,.grid-dialog')).toHaveCount(0);
+  }
+  await page.setViewportSize({width:760,height:360});
+  await expect(keys.first().locator('.k-label')).toHaveCSS('font-size','10px');
+  await expect(page.locator('.w-shortcuts button:not(.key),.grid-edit,.grid-dialog')).toHaveCount(0);
+});
+
+test('many tablet shortcuts scroll without shrinking buttons',async({page})=>{
+  await page.setViewportSize({width:1194,height:834});
+  await page.addInitScript(()=>localStorage.setItem('pb-demo-config',JSON.stringify({
+    night:{enabled:false},rules:[],
+    shortcuts:Array.from({length:24},(_,i)=>({id:'s'+i,icon:'🔒',label:'화면 잠금 '+i})),
+    pages:[{id:'home',title:'Home',widgets:[{id:'deck',type:'shortcuts',x:0,y:0,w:7,h:2,options:{columns:4}}]}]
+  })));
+  await page.goto('/panel/');
+  const keys=page.locator('.deck-grid .key');
+  await expect(keys).toHaveCount(24);
+  await expect(keys.first()).toHaveCSS('height','60px');
+  await keys.last().scrollIntoViewIfNeeded();
+  await expect(keys.last()).toBeInViewport({ratio:0.95});
+});
+
+test('a newly created grid starts empty and the picker never runs a shortcut',async({page})=>{
+  await start(page);
+  await page.evaluate(()=>{
+    window.requests=[];
+    const base=window.fetch;
+    window.fetch=(url,opts)=>{
+      const path=String(url);
+      if(path.includes('/run/') || path.includes('/apps/open') || path.includes('/api/widget/')) window.requests.push(path);
+      return base(url,opts);
+    };
+    const d=widgetDef('shortcuts');
+    addWidget({...d,w:4,h:2});
+  });
+  await expect(page.locator('.sg-tile')).toHaveCount(3);
+  await expect(page.locator('.sg-row')).toHaveCount(0);
+  await page.locator('.sg-tile').last().click();
+  await page.locator('.sg-results').getByText('Photos').click();
+  await expect(page.locator('.sg-row')).toHaveCount(1);
+  await page.locator('.sg-editor input').check();
+  await expect(page.locator('.sg-row')).toHaveCount(4);
+  await page.locator('.sg-row').first().locator('[data-act=down]').click();
+  await expect(page.locator('.sg-editor input')).not.toBeChecked();
+  const data=await save(page);
+  expect(data.pages[0].widgets[2].options.ids).toEqual(['Safari','Mail','Calendar','Photos']);
+  expect(await page.evaluate(()=>window.requests)).toEqual([]);
+});
+
+test('Mac app list retries a failed request and cancels without modifying the widget',async({page})=>{
+  await start(page);
+  await page.evaluate(()=>{
+    const base=window.fetch;
+    let fail=true;
+    window.fetch=(url,opts)=>{
+      if(fail && String(url)==='/api/apps') { fail=false; return Promise.resolve(new Response(null,{status:503})); }
+      return base(url,opts);
+    };
+  });
+  await page.locator('.sg-tile').first().click();
+  await page.locator('[data-mode=app]').click();
+  await page.locator('.sg-message button').click();
+  await expect(page.locator('.sg-results').getByText('Finder')).toBeVisible();
+  await page.locator('.sg-picker .sg-head button').click();
+  await expect(page.locator('#save')).toBeDisabled();
+});
+
+test('Mac apps are available immediately even with a slow info request',async({page})=>{
+  await page.addInitScript(()=>{
+    const fetch=window.fetch;
+    Object.defineProperty(window,'fetch',{
+      configurable:true, get(){return this.currentFetch || fetch;},
+      set(next){this.currentFetch=(url,opts)=>String(url)==='/api/info'?new Promise(()=>{}):next(url,opts);}
+    });
+  });
+  await start(page);
+  await page.locator('.sg-tile').first().click();
+  await expect(page.locator('.sg-tabs [data-mode=app]')).toBeVisible();
+});
+
+test('automatic desktop and panel grids omit value-only Orca commands and keep explicit keys',async({page})=>{
+  await start(page);
+  const data=await saved(page);
+  const keys=['orca-session-select','orca-session-review','orca-session-open-completed','orca-sessions-refresh'];
+  data.shortcuts.push(...keys.map(id=>({id,label:id,icon:'🖥️'})));
+  data.pages[0].widgets[0].options.ids=[keys[0],'Calendar'];
+  await page.evaluate(value=>localStorage.setItem('pb-demo-config',JSON.stringify(value)),data);
+  await page.reload();
+  await page.locator('.sg-tile').last().click();
+  await expect(page.locator('.sg-row')).toHaveCount(5);
+  await expect(page.locator('.sg-picker .sg-results button')).toHaveCount(5);
+  await expect(page.locator('.sg-row').last()).toContainText(keys[3]);
+  await page.goto('/panel/');
+  const grids=page.locator('.w-shortcuts');
+  await expect(grids.first().locator('.key')).toHaveText([/orca-session-select/,/Calendar/]);
+  await expect(grids.last().locator('.key')).toHaveCount(5);
+  await expect(grids.last().locator('.key').last()).toHaveAttribute('data-id',keys[3]);
 });

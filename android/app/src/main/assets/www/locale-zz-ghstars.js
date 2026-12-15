@@ -331,7 +331,7 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
     },
     "catalog": {
       "GitHub stars": "GitHub 스타",
-      "The star counts of the public GitHub repositories you list, with the change since yesterday and over the last week.": "입력한 공개 GitHub 저장소의 스타 수와 어제 및 지난 한 주 동안의 변화.",
+      "The star counts of the public GitHub repositories you list, with the change since yesterday and over the last week.": "등록한 공개 저장소의 스타 수와 하루·일주일 동안의 변화를 비교합니다.",
       "Repositories (owner/name, one per line; up to 8)": "저장소(소유자/이름, 한 줄에 하나; 최대 8개)",
       "Show the changes": "변화 표시"
     }

@@ -121,16 +121,23 @@ test('a phone-sized widget stacks the two sides and keeps the buttons named', as
 test('a redraw keeps the scrolled place on the right side', async ({ page }) => {
   // a short widget, so the channel keys and the notification scroll
   await show(page, { size: { w: 12, h: 2 }, viewport: { width: 780, height: 360 } });
-  const right = page.locator('.dcf-right');
   await expect(page.locator('.dcf-chan').first()).toBeVisible();
-  const max = await right.evaluate((el) => el.scrollHeight - el.clientHeight);
-  expect(max).toBeGreaterThan(10);
-  await right.evaluate((el) => { el.scrollTop = el.scrollHeight; });
-  const before = await right.evaluate((el) => el.scrollTop);
+  // Initial updates replace this column. Find the live element and test its
+  // scroll range in the same frame, then verify an actual scroll before muting.
+  let before;
+  await expect.poll(async () => {
+    before = await page.evaluate(() => {
+      const el = document.querySelector('.dcf-right');
+      if (!el || el.scrollHeight - el.clientHeight <= 10) return 0;
+      el.scrollTop = el.scrollHeight;
+      return el.scrollTop;
+    });
+    return before;
+  }).toBeGreaterThan(10);
   // a change that redraws the widget (the mic): the place stays
   await page.locator('.dcf-call.mute').click();
   await expect(page.locator('.dcf-call.mute')).toHaveClass(/\bon\b/);
-  expect(await page.locator('.dcf-right').evaluate((el) => el.scrollTop)).toBe(before);
+  expect(await page.evaluate(() => document.querySelector('.dcf-right')?.scrollTop)).toBe(before);
 });
 
 test('leaving the share tab for the server list drops the shared app name too', async ({ page }) => {

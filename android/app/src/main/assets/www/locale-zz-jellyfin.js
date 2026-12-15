@@ -634,7 +634,7 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
     },
     "catalog": {
       "Jellyfin": "Jellyfin",
-      "Your Jellyfin server: what is playing, what you can continue watching and what was added last, with posters. Read-only. Set it up in Settings › General › Jellyfin (see docs/JELLYFIN.md).": "내 Jellyfin 서버: 재생 중인 것, 이어서 볼 수 있는 것, 최근 추가된 것을 포스터와 함께 보여 줍니다. 읽기 전용입니다. 설정 › 일반 › Jellyfin에서 설정하세요(docs/JELLYFIN.md 참고).",
+      "Your Jellyfin server: what is playing, what you can continue watching and what was added last, with posters. Read-only. Set it up in Settings › General › Jellyfin (see docs/JELLYFIN.md).": "재생 중인 영상과 이어 볼 콘텐츠, 최근 추가한 영상을 포스터로 확인합니다. 읽기 전용입니다.",
       "Show what is playing now": "지금 재생 중인 것 표시",
       "Show Continue watching": "이어서 보기 표시",
       "Show the latest additions": "최근 추가된 항목 표시",

@@ -632,8 +632,8 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
     "catalog": {
       "Character: a folder of PNG frames in the pets folder next to config.json (empty = the slime)": "캐릭터: config.json 옆 pets 폴더 안의 PNG 프레임 폴더 (비우면 = 슬라임)",
       "Show what it is doing (characters)": "하고 있는 일 표시 (캐릭터)",
-      "Pet": "펫",
-      "A slime pet that wobbles, blinks and pulls faces. It reacts to your touch, and to AI sessions, the computer's load, GitHub CI and music.": "흔들리고, 눈을 깜빡이고, 표정을 짓는 슬라임 펫. 터치, AI 세션, 컴퓨터 부하, GitHub CI, 음악에 반응합니다.",
+      "Pet": "슬라임 펫",
+      "A slime pet that wobbles, blinks and pulls faces. It reacts to your touch, and to AI sessions, the computer's load, GitHub CI and music.": "터치와 컴퓨터 부하, AI 세션에 반응하는 작은 슬라임을 화면에 둡니다.",
       "Eye colour": "눈 색상",
       "Mouth colour": "입 색상",
       "React to AI sessions": "AI 세션에 반응",

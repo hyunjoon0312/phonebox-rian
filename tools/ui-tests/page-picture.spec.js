@@ -92,6 +92,7 @@ test('settings: clicking the thumbnail opens the crop, which is kept only when a
   await show(page, [PAGE({ enabled: true, dim: 45, blur: 0, source: 'image' })]);
   await page.setViewportSize({ width: 1280, height: 1000 });
   await page.goto('/settings/#pages');
+  await expect(page.locator('#startup')).toBeHidden();
   // the demo answers fetch inside the page and serves no picture: these two addresses are answered here
   await page.evaluate((svg) => {
     const demoFetch = window.fetch;

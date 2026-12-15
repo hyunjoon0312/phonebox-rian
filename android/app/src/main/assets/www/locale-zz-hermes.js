@@ -1042,7 +1042,7 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
       "w.hermes.none": "Hermes 프로필이나 칸반 보드를 찾을 수 없습니다",
       "w.hermes.officeOff": "설정 › Hermes에서 Hermes 사무실을 켜세요",
       "w.hermes.more": "+{n}개 더",
-      "s.hermes.office": "Hermes 사무실 표시 (에이전트 및 칸반)",
+      "s.hermes.office": "Hermes 작업 공간 표시(에이전트와 칸반)",
       "s.hermes.shareTaskTitles": "휴대폰에 칸반 작업 제목 표시 (기본적으로 꺼짐. 개수는 항상 표시됨)",
       "s.hermes.taskLimit": "보드당 전송되는 칸반 작업 수 (1-200. 값이 클수록 휴대폰으로 더 많은 데이터를 보냅니다)",
       "s.hermes.hint": "휴대폰에 Hermes Agent 표시 (기본적으로 꺼짐). 여기의 스위치가 켜져 있는 동안 에이전트는 Hermes의 로컬 SQLite 저장소를 읽기 전용으로 읽습니다: AI 세션 위젯용 세션 메타데이터와 토큰 수, 사무실 위젯용 프로필별 상태와 칸반 보드입니다. 저장소: $HERMES_HOME/state.db (Windows에서 있으면 %LOCALAPPDATA%\\hermes, 없으면 ~/.hermes, 그리고 이름이 있는 각 프로필마다 저장소 하나). 메시지, 프롬프트, 응답, 도구 인수, 작업 본문은 절대 읽거나 저장하거나 전송하지 않습니다.",
@@ -1065,8 +1065,8 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
       "Hermes agents and kanban: who is working, tokens, tasks done and blocked.": "Hermes 에이전트와 칸반: 누가 작업 중인지, 토큰, 완료 및 차단된 작업."
     },
     "catalog": {
-      "Hermes office": "Hermes 사무실",
-      "The Hermes gateway, your profiles as agents and their kanban boards: who is working, tokens and cost, tasks done and blocked.": "Hermes 게이트웨이, 에이전트로서의 프로필과 칸반 보드: 누가 작업 중인지, 토큰과 비용, 완료 및 차단된 작업.",
+      "Hermes office": "Hermes 작업 현황",
+      "The Hermes gateway, your profiles as agents and their kanban boards: who is working, tokens and cost, tasks done and blocked.": "Hermes 에이전트별 작업 상태와 토큰 사용량, 비용, 칸반 보드의 완료·차단된 작업을 확인합니다.",
       "Show": "표시",
       "Agents and kanban": "에이전트 및 칸반",
       "Agents only": "에이전트만",

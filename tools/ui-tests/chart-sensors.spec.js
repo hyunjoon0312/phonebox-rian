@@ -23,6 +23,7 @@ test('every chart area is painted before the first metric line', async ({ page }
 
 test('Pages shows Windows sensor setup and the state reported by the agent', async ({ page }) => {
   await page.goto('/settings/');
+  await expect(page.locator('#startup')).toBeHidden();
   const report = (os, lhm) => page.evaluate(async ({ os, lhm }) => {
     const read = window.fetch;
     window.fetch = (input, ...rest) => input === '/api/info'
@@ -34,6 +35,7 @@ test('Pages shows Windows sensor setup and the state reported by the agent', asy
   await report('windows', 'unavailable');
   const help = page.locator('#lhmHelp');
   await expect(help).toBeVisible();
+  await help.locator('summary').click();
   await expect(help).toContainText('Options › Remote Web Server › Run on port 8085');
   await expect(help.getByRole('link', { name: 'LibreHardwareMonitor' })).toHaveAttribute('href',
     'https://github.com/LibreHardwareMonitor/LibreHardwareMonitor/releases');
@@ -51,6 +53,7 @@ test('the Windows sensor port rejects invalid values and stays set after Save', 
   const hint = page.locator('#lhmSetup');
   const save = page.locator('#save');
   const savedPort = () => page.evaluate(async () => (await (await fetch('/api/settings')).json()).libreHardwareMonitorPort);
+  await page.locator('#lhmHelp summary').click();
   await expect(port).toBeVisible();
   await expect(port).toHaveValue('8085');
   const originalPort = await savedPort();

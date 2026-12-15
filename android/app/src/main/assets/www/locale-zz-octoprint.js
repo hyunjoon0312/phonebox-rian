@@ -285,7 +285,7 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
     },
     "catalog": {
       "OctoPrint printer": "OctoPrint 프린터",
-      "Printers run by OctoPrint (OctoPi) on your network: progress, time left and finish time, the file and the nozzle, bed and chamber temperatures. Set them up in Settings › General › OctoPrint printers (see docs/OCTOPRINT.md).": "네트워크에서 OctoPrint(OctoPi)로 운영하는 프린터: 진행률, 남은 시간과 완료 시각, 파일, 노즐·베드·챔버 온도. 설정 › 일반 › OctoPrint 프린터에서 설정하세요(docs/OCTOPRINT.md 참고)."
+      "Printers run by OctoPrint (OctoPi) on your network: progress, time left and finish time, the file and the nozzle, bed and chamber temperatures. Set them up in Settings › General › OctoPrint printers (see docs/OCTOPRINT.md).": "출력 파일과 진행률, 남은 시간, 노즐과 베드 온도를 확인합니다."
     }
   },
   "id": {

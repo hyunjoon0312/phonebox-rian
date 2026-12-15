@@ -649,7 +649,7 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
     },
     "catalog": {
       "Website status": "웹사이트 상태",
-      "Whether your websites are up: each one's state, status code and response time, from a plain HTTP check the computer makes. Set the sites up in Settings › General › Website status (see docs/WEBSITES.md).": "웹사이트가 정상인지: 컴퓨터가 하는 단순한 HTTP 확인으로 각 사이트의 상태, 상태 코드, 응답 시간을 보여 줍니다. 사이트는 설정 › 일반 › 웹사이트 상태에서 설정하세요(docs/WEBSITES.md 참고).",
+      "Whether your websites are up: each one's state, status code and response time, from a plain HTTP check the computer makes. Set the sites up in Settings › General › Website status (see docs/WEBSITES.md).": "컴퓨터에서 웹사이트에 요청을 보내 접속 가능 여부, 상태 코드와 응답 시간을 확인합니다.",
       "Sites to show, by name, separated by commas (empty = all)": "표시할 사이트, 이름으로, 쉼표로 구분(비우면 전체)",
       "Show the response times": "응답 시간 표시",
       "Hide while every site is up (the widgets next to it take its place)": "모든 사이트가 정상인 동안 숨기기(옆의 위젯이 자리를 차지함)",

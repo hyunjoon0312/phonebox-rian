@@ -109,6 +109,8 @@
     else element.style.removeProperty('--widget-font');
     const scaled = appearance.fontScale != null && appearance.fontScale !== 100;
     element.classList.toggle('has-widget-font-scale', scaled);
+    element.classList.toggle('large-type', appearance.fontScale >= 135);
+    element.classList.toggle('largest-type', appearance.fontScale > 150);
     if (scaled) element.style.setProperty('--widget-font-scale', String(appearance.fontScale / 100));
     else element.style.removeProperty('--widget-font-scale');
     for (const key of ['radius', 'padding']) {

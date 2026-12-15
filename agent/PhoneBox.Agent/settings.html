@@ -72,6 +72,12 @@ input:focus, select:focus, textarea:focus { border-color: var(--accent); }
 .check:has(input:disabled) { opacity: .55; cursor: default; }
 .tone-row { gap: 8px; margin-bottom: 8px; }
 .tone-row .check { margin-inline-end: 6px; }
+#netAdapters { display: grid; gap: 4px; min-width: 0; }
+#netAdapters .adapter-status { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+#netAdapters .check { min-width: 0; width: fit-content; max-width: 100%; margin: 0; }
+#netAdapters .check input { flex-shrink: 0; }
+#netAdapters .check span { min-width: 0; color: var(--text); overflow-wrap: anywhere; }
+#netAdapters .check small { color: var(--muted); }
 .tone-row .btn:disabled { opacity: .55; }
 .ha-row { padding: 8px 0; border-bottom: 1px solid var(--line, rgba(255,255,255,.08)); }
 .ha-row input[type=text] { min-width: 0; }
@@ -158,9 +164,11 @@ input[type=search] { background: var(--panel-2); border: 1px solid var(--line); 
 #paletteModes { display: flex; margin-bottom: 10px; }
 #paletteModes button { flex: 1; padding: 8px 3px; min-height: 38px; }
 #palSearch { max-width: 100%; }
+.widget-setting-link:not([hidden]) { display: inline-flex; align-items: center; min-height: 30px; max-width: 100%; margin-inline-start: 6px; color: var(--accent); text-underline-offset: 3px; overflow-wrap: anywhere; }
 #palette .pal { width: 100%; min-width: 0; min-height: 44px; }
 #palette .pal-ico { flex: none; }
 .pal-copy { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.pal-copy:lang(ko), #inspector :is(.hint, .help):lang(ko) { word-break: keep-all; text-wrap: pretty; }
 .pal-copy b em { float: inline-end; font-size: 12px; color: var(--muted); font-weight: 500; font-style: normal; margin-inline-start: 8px; }
 .pal-family { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; }
 .pal-family > button:not(.pal) { min-width: 52px; min-height: 44px; padding: 0 7px; border: 0; border-inline-start: 1px solid var(--line); font-size: 13px; background: none; color: var(--accent); cursor: pointer; }
@@ -173,7 +181,7 @@ input[type=search] { background: var(--panel-2); border: 1px solid var(--line); 
 [dir="rtl"] :is(.pal, .pal-cat, #palSearch) { text-align: right; }
 [dir="rtl"] .pal-cat { margin-inline: 8px 0; }
 [dir="rtl"] .pal-ico { flex: 0 0 28px; }
-[dir="rtl"] .pal > span:last-child { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+[dir="rtl"] .pal > .pal-copy { text-align: right; }
 .opts { display: flex; flex-wrap: wrap; gap: 6px 4px; align-items: center; }
 textarea { width: 100%; resize: vertical; }
 [hidden] { display: none !important; }
@@ -184,11 +192,51 @@ button.pic-crop { padding: 0; height: 54px; border-radius: 6px; border: 1px soli
 button.pic-crop:hover { border-color: var(--accent); }
 #picCrop { margin: 12px auto; border-radius: 10px; cursor: grab; touch-action: none; user-select: none; }
 #picCrop:active { cursor: grabbing; }
+body.starting .layout { visibility: hidden; }
+body.starting #hdr { pointer-events: none; }
+#startup { position: fixed; inset: 0; z-index: 46; display: flex; gap: 14px; flex-direction: column;
+  align-items: center; justify-content: center; padding: 26px; color: var(--text); text-align: center; }
 #picCrop:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-.pair-qrs { display: flex; flex-wrap: wrap; gap: 18px; margin: 12px 0; }
-.pair-qr { flex: 1 1 260px; display: flex; flex-direction: column; align-items: center; gap: 8px; text-align: center; }
-.pair-qr img { width: min(260px, 100%); aspect-ratio: 1; background: #fff; border-radius: 12px; padding: 6px; }
-.pair-qr.expired img { opacity: .15; }
+.modal-box.pairing { width: min(610px, 100%); }
+.modal-box.importing { width: min(540px, 100%); overflow-wrap: anywhere; }
+.importing h3 { margin: 0; }
+.import-layouts { margin: 10px 0; padding: 0; list-style: none; max-height: min(36vh, 320px); overflow: auto; }
+.import-layouts li { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 12px; align-items: center; padding-block: 8px; border-block-end: 1px solid var(--line); }
+.import-layouts .layout-mini { width: 76px; height: 42px; }
+.import-layouts small { display: block; margin-block-start: 3px; color: var(--muted); line-height: 1.45; }
+.import-review { margin-block: 12px; }
+.import-review label { display: flex; gap: 8px; align-items: start; line-height: 1.5; }
+.import-review summary { padding-block: 8px; cursor: pointer; }
+.import-review pre { max-height: 160px; overflow: auto; white-space: pre-wrap; background: var(--panel-2); padding: 8px; }
+.import-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-block-start: 16px; }
+.import-actions .btn { flex: 1 1 auto; min-height: 40px; white-space: normal; height: auto; }
+@media (max-width: 500px) {
+  .import-actions .btn, .importing #modalClose { width: 100%; min-height: 44px; justify-content: center; }
+  .import-layouts .layout-mini { width: 62px; height: 36px; }
+}
+.importing:lang(ko) { word-break: keep-all; }
+.pairing h3 { font-size: 19px; overflow-wrap: anywhere; }
+.pair-qrs { display: flex; flex-direction: column; align-items: stretch; gap: 12px; margin-block: 16px 10px; }
+.pair-qr { display: flex; flex-direction: column; align-items: center; gap: 10px; text-align: center; }
+.pair-qr img { display: block; width: min(246px,100%); aspect-ratio: 1; background: #fff; border-radius: 10px; padding: 8px; }
+.pair-qr .pair-code { display: block; font: 700 26px/1.5 ui-monospace,monospace; color: var(--text); direction: ltr; letter-spacing: .08em; }
+.pair-qr .pair-time { font-variant-numeric: tabular-nums; }
+.pair-download { border-block: 1px solid var(--line); padding-block: 4px; }
+.pair-download summary { padding-block: 9px; color: var(--muted); cursor: pointer; }
+.pair-download .pair-qr { padding-block: 8px; }
+.pair-download img { width: min(180px,100%); }
+.pair-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
+.pair-qr.expired :is(img, .pair-code, .pair-instruction) { display: none; }
+.pair-qr.expired .pair-time { color: var(--text); }
+.pair-hosts { overflow-wrap: anywhere; }
+@media (min-width: 530px) {
+  .pairing .pair-main { display: grid; grid-template-columns: minmax(170px, 1fr) minmax(0, 1fr); gap: 12px 24px; }
+  .pair-main > img { grid-column: 1; grid-row: 1 / span 3; }
+  .pair-main > b { align-self: end; }
+  .pair-actions { align-self: start; }
+  .pairing .pair-main.expired { display: flex; }
+  .pair-main.expired > b, .pair-main.expired .pair-actions { align-self: center; }
+}
 .modal-box { background: var(--panel); border: 1px solid var(--line); border-radius: 16px; padding: 18px 20px; width: min(1000px, 100%); max-height: 90vh; overflow-y: auto; }
 .changelog { overflow-wrap: anywhere; }
 .changelog h4 { margin: 18px 0 6px; display: flex; flex-wrap: wrap; gap: 4px 10px; align-items: baseline; }
@@ -698,7 +746,7 @@ main .card { box-shadow:none; border:1px solid var(--line); border-radius:16px; 
 .layout-mini > span { background:var(--muted); border-radius:2px; }
 .on .layout-mini > span,.layout-mini.sample > span { background:var(--accent); }
 .layout-mini.sample { width:34px; height:20px; gap:0; }
-#palette .requirement { color:var(--accent); font-weight:600; margin-top:3px; }
+#palette .requirement { display: block; color: var(--accent); font-size: 12px; line-height: 1.45; font-weight: 600; margin-block-start: 3px; }
 #palette .pal:focus-visible {outline:2px solid var(--accent);outline-offset:-2px}
 #palette .pal { gap:8px; padding:9px 5px; }
 #palette .pal-copy { min-width:0; flex:1; }
@@ -767,10 +815,117 @@ main .card { box-shadow:none; border:1px solid var(--line); border-radius:16px; 
  #pages h2 {margin-bottom:5px;}
 }
 @media(max-width:500px){#palette .layout-mini.sample{display:none}}
+/* Shortcut grids are edited in the desktop layout and inspector. */
+.sg-tile { align-self:start; justify-self:end; z-index:3; margin:6px; display:flex; gap:4px; align-items:center; cursor:pointer;
+  font:inherit; font-size:12px; font-weight:600; border:1px solid #61918f; background:#183b40; color:#f4fffe; border-radius:7px; padding:6px 8px; }
+.sg-tile:hover { background:#225358; }
+.sg-tile:focus-visible { outline:2px solid white; }
+.sg-head,.sg-row,.sg-results button,.sg-tabs { display:flex; align-items:center; gap:6px; }
+.sg-head { justify-content:space-between; flex-wrap:wrap; }
+.sg-editor.field,.sg-body,.sg-picker form,.sg-picker label { display:grid; grid-template-columns:minmax(0,1fr); gap:10px; }
+.sg-editor .check { margin:0; }
+.sg-reset,.sg-row button,.sg-tabs button,.sg-results button { background:none; border:none; color:inherit; font:inherit; cursor:pointer; }
+.sg-reset { color:var(--accent); padding:4px; font-size:12px; }
+.sg-list { list-style:none; padding:0; margin:0; max-height:360px; overflow:auto; }
+.sg-row { cursor:grab; min-height:42px; gap:3px; border-bottom:1px solid var(--line); }
+.sg-row[data-drop=before] { box-shadow:inset 0 2px var(--accent); }
+.sg-row[data-drop=after] { box-shadow:inset 0 -2px var(--accent); }
+.sg-index { font-variant-numeric:tabular-nums; color:var(--muted); font-size:12px; min-width:18px; }
+.sg-face { width:22px; height:22px; display:grid; place-items:center; position:relative; font-size:16px; }
+.sg-face img,.sg-face svg { position:absolute; max-width:100%; max-height:100%; object-fit:contain; }
+.sg-name { flex:1; min-width:0; overflow-wrap:anywhere; text-align:start; padding-inline:4px; }
+.sg-row button { display:grid; place-items:center; width:30px; height:30px; padding:0; border-radius:6px; color:var(--muted); }
+.sg-row button:disabled { opacity:.34; cursor:default; }
+.sg-row button:enabled:hover,.sg-results button:enabled:hover { background:var(--bg); color:var(--accent); }
+.sg-row [data-act=remove]:enabled:hover { color:var(--danger); }
+.sg-picker { color:var(--text); background:var(--panel); border:1px solid var(--line); border-radius:16px; padding:20px; width:min(470px,94vw); margin:auto; max-height:90dvh; }
+.sg-picker::backdrop { background:rgba(8,15,26,.48); }
+.sg-picker strong { font-size:18px; }
+.sg-tabs { border-bottom:1px solid var(--line); margin:14px 0; gap:12px; }
+.sg-tabs button { color:var(--muted); font-weight:600; padding:10px 4px; border-bottom:2px solid transparent; }
+.sg-tabs button[aria-pressed=true] { border-color:var(--accent); color:var(--accent); }
+.sg-results { max-height:min(40vh,340px); overflow:auto; }
+.sg-results button { padding:9px 6px; min-height:44px; width:100%; border-bottom:1px solid var(--line); color:var(--accent); }
+.sg-results button:disabled { color:var(--muted); cursor:default; }
+.sg-results button .sg-name { color:var(--text); }
+.sg-picker input { width:100%; }
+.sg-picker > .hint { margin-top:14px; }
+.sg-message { color:var(--danger); }
+.sg-message:empty,.sg-editor [role=status]:empty { display:none; }
+
+/* The preview and the layout share a frame. Keep the inspector link below it
+   so selecting a tile never moves the grid under a pointer or a drag. */
+.pt-ico:empty { display: none; }
+#pageEditor .icon-input::placeholder { font-size: 12px; }
+#stage .stage-bar { align-items: center; gap: 8px; }
+#stageHint:empty { display: none; }
+#screenHint, #stageHint { flex-basis: 100%; order: 4; line-height: 1.45; }
+.preview-device { min-width: 0; max-width: 100%; width: auto; min-height: 36px; }
+#pageEditor.live .phone { margin-inline: auto; }
+#selectionBar { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 9px 0 12px; }
+#pageEditor.live #selectionBar { display: none; }
+.selection-name { display: flex; align-items: center; gap: 8px; min-width: 0; overflow-wrap: anywhere; }
+.selection-name .ico { width: 18px; height: 18px; }
+.selection-name .hint { font-variant-numeric: tabular-nums; white-space: nowrap; }
+.edit-selection { flex: none; min-height: 36px; }
+#layoutHelp { margin: 8px 0 14px; line-height: 1.5; }
+.wb.sel { border-color: #6ae3cc; box-shadow: inset 0 0 0 1px #6ae3cc; background: #153e43; }
+.wb:focus-visible { outline: 2px solid white; outline-offset: 1px; }
+@container (max-height: 32px) {
+  .wb-in { padding: 0; }
+  .wb .wb-ico { font-size: min(75cqh, 18px); }
+  .wb .rz { width: min(16px, 60cqh); height: min(16px, 60cqh); }
+}
+@container (max-width: 80px) {
+  .wb b, .wb small { display: none; }
+  .wb .wb-ico { font-size: min(20px, 62cqh, 70cqw); }
+}
+.pal-filter { display: flex; align-items: center; flex-wrap: wrap; justify-content: space-between; gap: 2px 8px; margin-block: -4px 6px; }
+.pal-filter label { display: inline-flex; align-items: center; gap: 7px; min-height: 36px; cursor: pointer; font-size: 13px; }
+#palCount { font-size: 12px; font-variant-numeric: tabular-nums; }
+#palette { grid-template-columns: minmax(0,1fr); scroll-padding-block: 6px; }
+#palette .pal { border-radius: 8px; }
+#palette .pal small { line-height: 1.45; }
+#palette .pal-copy b { font-size: 14px; }
+.pal .fit-hint { display: inline-block; font-size: 12px; color: var(--accent); font-weight: 650; }
+.pal[data-fit="false"] .layout-mini > span { background: var(--muted); }
+.pal[data-fit="false"] .fit-hint { color: var(--muted); }
+.pal-empty { padding: 6px 2px 10px; }
+@media (max-width: 800px) {
+  #pageEditor .phone { padding: 10px; border-radius: 18px; }
+  #pageEditor .canvas { gap: 3px; }
+  #pageEditor .wb { border-radius: 6px; }
+  .pal-filter label, .edit-selection, .preview-device { min-height: 44px; }
+  #stage .seg button { min-height: 40px; padding-inline: 10px; }
+}
+
+#idxHintKey { position: absolute; inset-inline-end: 9px; top: 10px; color: var(--muted); font: inherit; font-size: 12px; line-height: 20px; pointer-events: none; }
+#idxMatchCount { margin-block: 6px; font-size: 12px; color: var(--muted); }
+#idxMatchCount:empty, .idx-filter:focus-within #idxHintKey { display: none; }
+@media (min-width: 801px) {
+  #nav .idx-filter { background: var(--panel); }
+  #nav .idx-filter::before { content: ''; position: absolute; inset: -15px 0 100%; background: var(--panel); }
+}
+@media (max-width: 800px) { #idxHintKey { display: none; } }
+#whExamples .ex { grid-template-columns: minmax(100px, 18%) minmax(0, 1fr) auto; }
+#whExamples code { padding: 8px; }
+#whExamples .btn { min-height: 34px; }
+#json[aria-invalid="true"] { border-color: var(--danger); }
+#jsonErr:not(:empty) { font-size: 14px; }
+#jsonLocation:empty, #jsonErr:empty { display: none; }
+@media (max-width: 720px) {
+  #whExamples .ex { grid-template-columns: minmax(0, 1fr) auto; gap: 4px 8px; margin-block: 12px; }
+  #whExamples .ex code { grid-column: 1 / -1; grid-row: 2; }
+  #whExamples .ex .btn { min-height: 40px; }
+}
 </style>
 </head>
-<body>
-<header id="hdr">
+<body class="starting">
+<div id="startup">
+  <span role="status" data-i18n="w.loading">Loading…</span>
+  <button class="btn" type="button" id="startupRetry" data-i18n="s.js.refresh" hidden>Refresh</button>
+</div>
+<header id="hdr" inert>
   <img src="/favicon.ico" alt="" width="28" height="28" onerror="this.hidden = true">
   <h1>PhoneBox</h1><span class="ver" id="ver"></span>
   <span class="pill" id="phone"><i></i><span data-i18n="s.phoneStatus">Phone…</span></span>
@@ -790,16 +945,18 @@ main .card { box-shadow:none; border:1px solid var(--line); border-radius:16px; 
   <button class="btn primary" id="save" disabled data-i18n="s.save">Save</button>
 </header>
 
-<div class="layout">
+<div class="layout" inert>
   <nav id="nav" aria-label="Settings" data-i18n-aria="s.idx.nav">
     <div class="idx-filter">
       <button id="mobileIndex" class="btn" type="button" aria-controls="idxList" aria-expanded="false" data-i18n="s.idx.nav">Settings</button>
       <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
-      <input type="search" id="idxFilter" data-i18n-placeholder="s.idx.filter" data-i18n-title="s.idx.filter" placeholder="Filter settings" title="Filter settings">
+      <input type="search" id="idxFilter" data-i18n-placeholder="s.idx.filter" data-i18n-title="s.idx.filter" data-i18n-aria="s.idx.filter" aria-controls="idxList" aria-label="Filter settings" placeholder="Filter settings" title="Filter settings">
+      <kbd id="idxHintKey" aria-hidden="true"></kbd>
     </div>
     <div id="idxShortcuts"></div>
+    <div id="idxMatchCount" role="status"></div>
     <div id="idxList"></div>
-    <p id="idxEmpty" hidden><span data-i18n="s.idx.empty">No setting matches</span><button class="btn sm" id="idxClear" data-i18n="s.idx.clear">Clear</button></p>
+    <p id="idxEmpty" hidden><span data-i18n="s.idx.empty" role="status">No setting matches</span><button class="btn sm" id="idxClear" data-i18n="s.idx.clear">Clear</button></p>
   </nav>
 
   <main>
@@ -914,8 +1071,8 @@ main .card { box-shadow:none; border:1px solid var(--line); border-radius:16px; 
         <h3 data-i18n="s.ping.title">Ping</h3>
         <div class="field"><label data-i18n="s.ping.label">Host pinged every 5 seconds for the ping metric and the "ping high" rule (empty = off)</label>
           <input type="text" data-bind="ping.host" placeholder="off" spellcheck="false" autocomplete="off"></div>
-        <div class="field" style="margin-top:10px"><label data-i18n="s.net.adapters">Network adapters counted by the network meters</label>
-          <div id="netAdapters" class="hint"></div>
+        <div class="field" style="margin-top:10px"><label id="adapterTitle" data-i18n="s.net.adapters">Network adapters counted by the network meters</label>
+          <div id="netAdapters" class="hint" role="group" aria-labelledby="adapterTitle" tabindex="-1"></div>
           <span class="hint" data-i18n="s.net.hint">None ticked = automatic (the connected Ethernet and Wi-Fi adapters). With a VPN that carries the same traffic, or a reading that looks too high, tick only the adapter you use.</span></div>
         <div class="field" style="margin-top:10px">
           <label for="networkSpeedUnit" data-i18n="s.net.speedUnit">Network speed units</label>
@@ -1307,6 +1464,7 @@ main .card { box-shadow:none; border:1px solid var(--line); border-radius:16px; 
             <option value="minimal" data-i18n="s.display.lock.minimal">Minimal</option>
             <option value="analog" data-i18n="s.display.lock.analog">Analog</option>
           </select>
+          <a id="lockClockSleep" href="#s/device/kiosk" class="widget-setting-link" hidden data-i18n="s.kiosk.followLock"></a>
         </div>
         <label class="check"><input type="checkbox" data-bind="display.showSeconds"> <span data-i18n="s.display.showSeconds">Show seconds on the clock</span></label>
         <label class="check"><input type="checkbox" data-bind="display.sessionFlash"> <span data-i18n="s.display.sessionFlash">Light up screen edges instead of session vibrations (mint for completion, amber for input)</span></label>
@@ -1778,10 +1936,11 @@ main .card { box-shadow:none; border:1px solid var(--line); border-radius:16px; 
         <dl id="info"></dl>
       </div>
       <div class="card">
-        <textarea class="json" id="json" spellcheck="false"></textarea>
+        <textarea class="json" id="json" spellcheck="false" aria-label="Settings JSON" aria-describedby="jsonErr jsonLocation"></textarea>
         <div class="row" style="margin-top:10px"><button class="btn" id="applyJson" data-i18n="s.adv.applyJson">Apply JSON</button>
           <button class="btn" id="downloadJson" data-i18n="s.adv.download">Download settings</button><button class="btn" id="uploadJson" data-i18n="s.adv.upload">Load a settings file…</button>
-          <span class="hint" id="jsonErr" style="color:var(--danger)"></span></div>
+          <span class="hint" id="jsonErr" role="alert" style="color:var(--danger)"></span>
+          <span class="hint" id="jsonLocation"></span></div>
         <p class="hint" data-i18n="s.adv.privacy">The settings file includes your shortcut commands, tokens and keys: keep it private.</p>
       </div>
     </section>
@@ -1789,7 +1948,7 @@ main .card { box-shadow:none; border:1px solid var(--line); border-radius:16px; 
 </div>
 
 <div class="toast" id="toast"></div>
-<div class="modal" id="modal" hidden><div class="modal-box"><div id="modalBody"></div><div class="row" style="justify-content:flex-end;margin-top:14px"><button class="btn" id="modalClose" data-i18n="s.cancel">Cancel</button></div></div></div>
+<div class="modal" id="modal" hidden><div class="modal-box" role="dialog" aria-modal="true" tabindex="-1"><div id="modalBody"></div><div class="row" style="justify-content:flex-end;margin-top:14px"><button class="btn" id="modalClose" data-i18n="s.cancel">Cancel</button></div></div></div>
 
 <script src="../panel/locale-existing.js"></script>
 <script src="../panel/locale-tr.js"></script>
@@ -1851,10 +2010,12 @@ main .card { box-shadow:none; border:1px solid var(--line); border-radius:16px; 
 <script src="../panel/locale-zz-media-source.js"></script>
 <script src="../panel/locale-zz-pc-look.js"></script>
 <script src="../panel/locale-zz-camera-enlarge.js"></script>
+<script src="../panel/locale-zz-layout.js"></script>
 <script src="../panel/i18n.js"></script>
 <script src="../panel/appearance.js"></script>
 <script src="../panel/tones.js"></script>
 <script src="../panel/icons.js"></script>
+<script src="../panel/widgets/shortcut-grid.js"></script>
 <script>
 'use strict';
 // Declared before any other top-level statement runs: when the saved stage is "live", setStage() below calls
@@ -2148,10 +2309,12 @@ function changed() {
     $('pageTabs')?.querySelector('.ptab.on .layout-mini')?.replaceWith(miniature(page));
   }
   const dirty = JSON.stringify(cfg) !== saved;
+  $('lockClockSleep').hidden = !cfg.display?.followComputerLock;
   $('savedLabel').hidden = dirty;
   $('save').disabled = !dirty;
   $('revert').disabled = phoneActionPending || (!dirty && !picsBefore.size);
   $('hdr').classList.toggle('is-dirty', dirty);
+  clearJsonError();
   $('json').value = JSON.stringify(cfg, null, 2);
   refreshIndexStatus();
   drawWallpaperCrop();
@@ -2229,21 +2392,42 @@ function dropUpright(page) {
 function tidyUpright(page) {
   if (page.upright === true && !ownUpright(page)) dropUpright(page);
 }
+// These client-side viewport presets do not change a page, pair a device or set
+// the destination for Open on phone. They work even before the first connection.
+const previewSizes = [
+  { id: 'size:small', label: 's.editor.small', width: 640, height: 320 },
+  { id: 'size:phone', label: 's.pages.screen.phone', width: 760, height: 360 },
+  { id: 'size:tablet', label: 's.editor.tab', width: 1194, height: 834 },
+];
 let previewPhones = [], previewDeviceId = '', automaticPreviewDeviceId = '';
+const chosenSize = () => previewSizes.find(p => p.id === previewDeviceId);
 function previewViewport(fallback) {
   const phone = previewPhones.find(p => p.id === (previewDeviceId || automaticPreviewDeviceId));
-  const v = phone?.viewport ?? { width: fallback.previewW, height: fallback.previewH };
+  const preset = chosenSize();
+  const v = preset ? { width: preset.width, height: preset.height }
+    : phone?.viewport ?? { width: fallback.previewW, height: fallback.previewH };
   // upright: the phone's own screen turned on its side
   return fallback.upright ? { width: Math.min(v.width, v.height), height: Math.max(v.width, v.height) } : v;
 }
 
 function syncPreviewDeviceSelectors() {
   for (const select of document.querySelectorAll('.preview-device')) {
-    select.hidden = !previewPhones.length || (select.closest('#stage') && stageMode !== 'live');
-    select.setAttribute('aria-label', t('s.phones.title'));
-    select.replaceChildren(h('option', { value: '' }, tl('Automatic')),
-      ...previewPhones.map(p => h('option', { value: p.id }, p.name || p.model || p.id)));
-    select.value = previewDeviceId;
+    const inStage = !!select.closest('#stage'), portrait = inStage && uprightOn();
+    select.hidden = inStage ? stageMode !== 'live' : !appearancePreviewFrame || appearancePreviewFrame.parentElement.hidden;
+    select.setAttribute('aria-label', t('s.editor.screen'));
+    const dimensions = v => portrait ? Math.min(v.width, v.height) + '×' + Math.max(v.width, v.height) : v.width + '×' + v.height;
+    const options = previewSizes.map(v => [v.id, t(v.label) + ' · ' + dimensions(v)]);
+    const devices = previewPhones.map(p => [p.id, (p.name || p.model || p.id) + ' · ' + dimensions(p.viewport)]);
+    // Keep an open native menu intact when the five-second device poll changes nothing.
+    const key = JSON.stringify([tc('Automatic'), options, devices]);
+    if (select.dataset.options !== key) {
+      const group = (label, list) => h('optgroup', { label: t(label) },
+        ...list.map(([value, text]) => h('option', { value }, text)));
+      select.replaceChildren(h('option', { value: '' }, tc('Automatic')),
+        ...(devices.length ? [group('s.editor.live', devices)] : []), group('s.editor.sample', options));
+      select.dataset.options = key;
+    }
+    if (select.value !== previewDeviceId) select.value = previewDeviceId;
     select.onchange = () => {
       previewDeviceId = select.value;
       syncPreviewViewports();
@@ -2315,12 +2499,19 @@ function optionShown(w, d, o) {
   return v !== not;
 }
 function optionLabel(w, d, o) {
+  if (w.type === 'shortcuts' && o.key === 'columns') return t('gridEdit.columns');
   if (!o.labelWhen) return o.label;
   const driver = d?.options?.find((x) => x.key === o.labelWhen.key);
   const v = driver ? optVal(w, driver) : undefined;
   return v === o.labelWhen.is ? o.labelWhen.label : o.label;
 }
 /** The catalog's defaults for a widget type, written out so the panel and the agent see what the inspector shows. */
+// Only an explicitly added grid starts blank. Existing grids and templates with no IDs mean all.
+function newWidgetOptions(type) {
+  const options = defaultOptions(type);
+  if (type === 'shortcuts') options.emptyGrid = true;
+  return options;
+}
 function defaultOptions(type) {
   const options = {};
   for (const o of widgetDef(type)?.options || []) {
@@ -2375,13 +2566,13 @@ function widgetSummary(w) {
     case 'chart': return (o.metrics || ['cpu']).join(' + ');
     case 'forecast': return choice('mode');
     case 'push': return 'key: ' + (o.key || '?');
-    case 'command': return o.title || 'Command';
+    case 'command': return o.title || tc('Command');
     case 'note': return (o.text || '').split('\n')[0];
     case 'label': return o.text || '';
     case 'countdown': return o.label || '';
-    case 'button': return cfg.shortcuts.find((s) => s.id === o.id)?.label || 'pick a shortcut';
+    case 'button': return cfg.shortcuts.find((s) => s.id === o.id)?.label || t('gridEdit.manual');
     case 'shortcuts': if (document.documentElement.lang==='ko') return (o.ids?.length?o.ids.length+'개':o.emptyGrid?'0개':'전체')+' · '+(o.columns||4)+'열';
-      return (o.ids?.length ? tcv('{n} keys', { n: o.ids.length }) : tc('all keys')) + ' · ' + tcv('{n} columns', { n: o.columns || 4 });
+      return (o.ids?.length || o.emptyGrid ? tcv('{n} keys', { n: o.ids?.length || 0 }) : tc('all keys')) + ' · ' + tcv('{n} columns', { n: o.columns || 4 });
     case 'worldclock': return (o.zones || d.options[0]?.default || []).map((z) => z.split('=')[0]).join(' · ');
     case 'quotas': case 'codexbar': return (Array.isArray(o.providers) ? o.providers : sharedProviders()).join(' + ');
     case 'quotaring': return `${choice('provider')} · ${choice('limit').split(' (')[0]}`;
@@ -2510,7 +2701,7 @@ function renderPages() {
         selPage = i; selWidget = -1; renderPages();
         if (!e.detail) list.querySelector('.ptab.on')?.focus({ preventScroll: true });
       } },
-      h('span', { class: 'pt-num' }, String(i + 1)), h('span', { class: 'pt-ico' }, rich(p.icon || '◻')), h('span', { class: 'pt-name' }, p.title || '(untitled)'),
+      h('span', { class: 'pt-num' }, String(i + 1)), h('span', { class: 'pt-ico' }, p.icon ? rich(p.icon) : null), h('span', { class: 'pt-name' }, p.title || '(untitled)'),
       h('span', { class: 'pt-n' }, String((p.widgets || []).length)));
     row.prepend(miniature(p));
     dragSort(row, cfg.pages, (from, to) => { selPage = to; renderPages(); changed(); });
@@ -2593,7 +2784,7 @@ function renderPageEditor() {
   $('peHead').replaceChildren(
     h('div', { class: 'card' },
       h('div', { class: 'row', style: { gap: '10px' } },
-        h('input', { type: 'text', class: 'icon-input', value: p.icon || '', maxlength: 8, title: 'Icon', 'aria-label': 'Icon', oninput: (e) => { p.icon = e.target.value; changed(); renderTabsOnly(); } }),
+        h('input', { type: 'text', class: 'icon-input', value: p.icon || '', placeholder: tc('Icon'), maxlength: 8, title: tc('Icon'), 'aria-label': tc('Icon'), oninput: (e) => { p.icon = e.target.value; changed(); renderTabsOnly(); } }),
         h('input', { type: 'text', value: p.title || '', placeholder: t('s.js.pageName'), 'aria-label': t('s.js.pageName'), style: { flex: '1', fontSize: '16px', fontWeight: '600' }, oninput: (e) => { p.title = e.target.value; changed(); renderTabsOnly(); } }),
         h('label', { class: 'check', title: t('s.js.showOnPhone') }, h('label', { class: 'switch' },
           h('input', { type: 'checkbox', checked: p.enabled !== false, onchange: (e) => {
@@ -2654,7 +2845,8 @@ function renderPageEditor() {
   const widgetSearch = document.documentElement.lang === 'ko'
     ? '위젯 ' + catalog.widgets.length + '개 검색' : t('s.js.searchWidgets', { n: catalog.widgets.length });
   $('peRest').replaceChildren(
-    h('p', { class: 'hint layout-hint', style: { margin: '6px 0 14px' } }, t('s.js.layoutHint')),
+    h('div', { id: 'selectionBar', class: 'layout-hint' }),
+    h('p', { class: 'hint layout-hint', id: 'layoutHelp' }, t('s.js.layoutHint')),
     h('div', { class: 'ed-cols' },
       h('div', { class: 'card', id: 'inspector' }),
       h('div', { class: 'card' }, h('div', { class: 'row', style: { justifyContent: 'space-between', marginBottom: '8px' } }, h('h3', { style: { margin: 0 } }, t('s.js.addWidget')),
@@ -2664,11 +2856,14 @@ function renderPageEditor() {
           ...['recommended', 'library', 'extensions'].map(mode => h('button', { type: 'button', 'data-mode': mode,
             onclick: () => { palMode = mode; palQuery = $('palSearch').value = ''; renderPalette(); }
           }, t('s.palette.' + mode)))),
-        h('div', { class: 'palette', id: 'palette' }))))
+        h('div', { class: 'pal-filter' },
+          h('label', {}, h('input', { type: 'checkbox', id: 'palFit', checked: palFitsOnly,
+            onchange: (e) => { palFitsOnly = e.target.checked; renderPalette(); } }), t('s.editor.fit')),
+          h('span', { class: 'hint', id: 'palCount', role: 'status' })),
+        h('div', { class: 'palette', id: 'palette' }))));
   $('inspector').parentElement.before(h('button',{type:'button',class:'btn sm back-layout',
     onclick:()=>{ $('stage').scrollIntoView({block:'start'}); jump.focus({preventScroll:true}); }},'↑ '+t('desk.layout')));
   renderCanvas();
-  renderPalette();
   renderInspector();
   queuePreview();
 }
@@ -2682,13 +2877,15 @@ try { stageMode = localStorage.getItem('pb-stage') === 'live' ? 'live' : 'layout
 function setStage(mode) {
   stageMode = mode;
   try { localStorage.setItem('pb-stage', mode); } catch (_) {}
-  for (const b of $('stageSeg').children) b.classList.toggle('on', b.dataset.v === mode);
+  for (const b of $('stageSeg').children) {
+    b.classList.toggle('on', b.dataset.v === mode);
+    b.setAttribute('aria-pressed', String(b.dataset.v === mode));
+  }
   const live = mode === 'live';
   $('canvas').hidden = live;
   $('previewBox').hidden = !live;
   $('pageEditor').classList.toggle('live', live);
-  const device = $('stage').querySelector('.preview-device');
-  device.hidden = !live || !previewPhones.length;
+  syncPreviewDeviceSelectors();
   updateStageText();
   if (live && !previewFrame) {
     previewFrame = h('iframe', { src: '../panel/?preview=1' });
@@ -2769,7 +2966,7 @@ function renderTabsOnly() {
   cfg.pages.forEach((p, i) => {
     const t = tabs[i];
     if (!t) return;
-    t.querySelector('.pt-ico').replaceChildren(rich(p.icon || '◻'));
+    t.querySelector('.pt-ico').replaceChildren(...(p.icon ? [rich(p.icon)] : []));
     t.querySelector('.pt-name').textContent = p.title || '(untitled)';
     t.classList.toggle('off', p.enabled === false);
   });
@@ -2777,6 +2974,7 @@ function renderTabsOnly() {
 
 function applyEditorScreen() {
   const s = editorScreen();
+  syncPreviewDeviceSelectors();
   const canvas = $('canvas');
   const frame = canvas?.closest('.phone');
   if (frame) { frame.classList.toggle('upright', !!s.upright); frame.style.setProperty('--pb-upright-aspect', String(s.aspect)); }
@@ -2841,15 +3039,21 @@ function renderCanvas(plan = null) {
     if (at.x >= cols || at.y >= rows) { hidden++; return; }
     const ww = Math.min(at.w, cols - at.x), hh = Math.min(at.h, rows - at.y);
     const d = widgetDef(w.type);
+    const summary = widgetSummary(w);
+    // One-row tiles hide secondary text. Give the metric the first line so
+    // several CPU / memory / network tiles can be told apart before selection.
+    const metric = ['stat', 'gauge', 'chart'].includes(w.type) && summary;
+    const name = metric ? d.name + ' · ' + summary : d.name;
     const el = h('div', { role: 'button', tabindex: '0', 'aria-pressed': String(i === selWidget),
       onkeydown: (e) => {
         if (e.key !== 'Enter' && e.key !== ' ') return;
         e.preventDefault();
         selectCanvasWidget(i);
+        openInspector();
       },
-      class: 'wb' + (i === selWidget ? ' sel' : ''), title: d.name, 'aria-label': w.type === 'screen-lock' ? d.name : null, 'data-i': String(i) },
-      h('div', { class: 'wb-in' }, h('span', { class: 'wb-ico' }, rich(d.icon)), ...(w.type === 'screen-lock' && ww === 1 ? [] : [h('b', {}, d.name), h('small', {}, widgetSummary(w))])),
-      h('span', { class: 'rz', title: 'Resize' }));
+      class: 'wb' + (i === selWidget ? ' sel' : ''), title: name, 'aria-label': name, 'data-size': ww + '×' + hh, 'data-i': String(i) },
+      h('div', { class: 'wb-in' }, h('span', { class: 'wb-ico' }, rich(d.icon)), ...(w.type === 'screen-lock' && ww === 1 ? [] : [h('b', {}, metric || d.name), h('small', {}, metric ? d.name : summary)])),
+      h('span', { class: 'rz', title: t('s.lockWidget.size') }));
     el.style.gridArea = `${at.y + 1} / ${at.x + 1} / span ${hh} / span ${ww}`;
     el.addEventListener('pointerdown', (e) => startDrag(e, w, i, e.target.classList.contains('rz') ? 'resize' : 'move'));
 
@@ -2869,7 +3073,7 @@ function renderCanvas(plan = null) {
         if (type && !['stack', 'command'].includes(type) && !type.startsWith('stack:') && catalog.widgets.some((cw) => cw.type === type)) {
           const list = getStackItems(w, { key: 'widgets', default: d.options?.find((x) => x.key === 'widgets')?.default });
           if (list.length >= 12) { toast(t('s.js.stackFull'), true); return; }
-          list.push({ id: `card-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`, type, enabled: true, options: defaultOptions(type) });
+          list.push({ id: `card-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`, type, enabled: true, options: newWidgetOptions(type) });
           setWOpt(w, 'widgets', list);
           selWidget = i;
           renderCanvas();
@@ -2880,6 +3084,19 @@ function renderCanvas(plan = null) {
     }
 
     canvas.appendChild(el);
+    if (w.type === 'shortcuts') {
+      // Share the grid area but keep the two keyboard targets independent.
+      const label = t('gridEdit.new');
+      const add = h('button', { type: 'button', class: 'sg-tile', title: label, 'aria-label': label,
+        onclick: () => {
+          widgetTab = 'settings';
+          if (selWidget === i) renderInspector();
+          else selectCanvasWidget(i);
+          $('inspector').querySelector('.grid-new')?.click();
+        } }, icon('plus'), ww >= 6 && hh >= 2 ? label : null);
+      add.style.gridArea = el.style.gridArea;
+      canvas.append(add);
+    }
   });
   const hint = $('screenHint');
   if (hint) hint.hidden = !tabletRowsOn() && !hidden && !upright; // widgets left on tablet rows still get counted with the setting off
@@ -2904,8 +3121,38 @@ function renderCanvas(plan = null) {
       tidyUpright(p); selWidget = i; changed(); renderCanvas(); renderInspector();
     } }, rich(`${d.icon} ${d.name}`));
   })] : []));
+  if (!plan && $('palette')) {
+    const signature = JSON.stringify([cols, rows, upright, own, p.widgets.map(w => [w.type, w.x, w.y, w.w, w.h, w.upright, w.landscapeHidden])]);
+    if ($('palette').dataset.layout !== signature) {
+      $('palette').dataset.layout = signature;
+      renderPalette(true);
+    }
+  }
+  showSelection();
 }
 
+function openInspector() {
+  const inspector = $('inspector');
+  if (!inspector) return;
+  inspector.scrollIntoView({ block: 'start' });
+  (inspector.querySelector('[role="tab"][aria-selected="true"]') || inspector.querySelector('input:not([disabled]), button:not([disabled])'))?.focus({ preventScroll: true });
+}
+function showSelection() {
+  const bar = $('selectionBar');
+  if (!bar) return;
+  const w = curPage()?.widgets[selWidget];
+  const cell = $('canvas').querySelector('.wb.sel');
+  bar.hidden = !w;
+  $('layoutHelp').hidden = !!w;
+  if (!w) { bar.replaceChildren(); return; }
+  const d = widgetDef(w.type);
+  const size = cell?.dataset.size;
+  bar.replaceChildren(
+    h('span', { class: 'selection-name' }, rich(d.icon), h('b', {}, d.name),
+      size ? h('span', { class: 'hint', dir: 'ltr' }, size) : null),
+    h('button', { type: 'button', class: 'btn sm edit-selection', 'aria-controls': 'inspector',
+      'aria-label': t('s.editor.details', { name: d.name }), onclick: openInspector }, t('s.editor.jump')));
+}
 let layoutDragPointer = null;
 function selectCanvasWidget(i) {
   if (selWidget !== i) { selWidget = i; renderInspector(); }
@@ -2914,6 +3161,7 @@ function selectCanvasWidget(i) {
     b.classList.toggle('sel', selected);
     b.setAttribute('aria-pressed', String(selected));
   });
+  showSelection();
 }
 function startDrag(e, w, i, mode) {
   if (e.button || !e.isPrimary || layoutDragPointer !== null) return;
@@ -3068,9 +3316,133 @@ const extensions = new Set([
   'orca-sessions', 'html', 'git-tree', 'market-calendar',
 ]);
 const searchOnly = new Set(['guba', 'progress', 'github-stars', 'pet', 'quote']);
-let palQuery = '', palMode = 'recommended';
-function renderPalette() {
-  const q = palQuery.trim().toLowerCase(), palette = $('palette'), modes = $('paletteModes');
+// Keep translated labels, English catalog names and type IDs searchable together.
+// Korean spacing is optional, and users can combine a name and a subject in either order.
+const widgetAliases = {
+  'screen-lock': 'lockscreen 맥잠금 화면잠그기 잠금화면', apps: '앱 앱실행 열기 앱목록 모든앱',
+  shortcuts: '바로가기 키보드 앱실행키 웹사이트 즐겨찾기', button: '단축키 하나 바로가기 큰단추',
+  hotkeys: '키보드 단축키', 'app-dock': '프로그램도크 앱실행', 'app-console': '앱콘솔',
+  stocks: '종목 검색 주식시세 증권 주가 티커 프리장 애프터장', 'market-calendar': '증시 개장 폐장 실적 시장일정',
+  guba: '주식게시판', exchange: '환율 환전', crypto: '가상화폐 암호화폐가격 코인 비트코인',
+  'focus-gap': '집중 집중시간 집중타이머 빈시간 틈새시간 회의전', pomodoro: '포모도로 토마토타이머 토마토',
+  focushistory: '집중기록 포모도로통계', 'focus-profile': '포커스프로필', 'water-intake': '물섭취량 수분',
+  dictate: '음성입력 음성인식 받아쓰기', agenda: '일정 달력 캘린더', nextup: '다음회의 다음일정',
+  calendar: '달력 날짜', wordclock: '단어시계', countdown: '디데이 d-day', timer: '타이머', alarm: '알람 알림시계',
+  air: '공기품질 미세먼지 대기오염', forecast: '일기예보 주간날씨 예측', sun: '태양과달 일출 일몰',
+  'orca-sessions': '오르카 작업알림 세션', 'work-alert': '알림 작업알림 입력요청 완료알림',
+  quotas: 'AI할당량 토큰 GPT ChatGPT 챗지피티 Codex 코덱스 Claude 클로드 쿼터',
+  quotaring: '할당량링', codexbar: '코덱스바', sessions: '클로드코드 코덱스 커서 에이전트',
+  github: '깃허브', 'github-stars': '깃허브스타', 'git-tree': '깃 저장소', docker: '도커 컨테이너',
+  slack: '슬랙', discord: '디스코드', 'discord-chat': '디스코드채팅 Discord빠른보기',
+  'discord-pings': '디스코드알림 Discord알림티커', trello: '트렐로 작업보드', mail: '이메일 메일',
+  onair: '온에어 마이크사용중 카메라사용중', camera: '카메라 IP카메라',
+  processes: '작업관리자 CPU RAM 프로세스', meters: '메모리및디스크',
+  battery: '휴대폰배터리 전화기배터리 충전', batteries: '장치배터리 블루투스 bluetooth 무선기기',
+  pcswitch: '컴퓨터전환 맥전환', 'power-controls': '전원컨트롤러 재부팅 종료', brightness: '디스플레이밝기',
+  pagebuttons: '페이지버튼 페이지이동', stack: '위젯겹치기 스택', clipboard: '복사 붙여넣기 클립보드',
+  note: '메모지 포스트잇', checklist: '할일 todo 투두리스트', pet: '펫 반려동물', quote: '인용 명언',
+  photos: '사진프레임 사진첩', breathe: '숨쉬기 호흡', 'window-layouts': '창배열', snippets: '텍스트스니펫',
+  volume: '소리 볼륨 스피커', 'audio-mixer': '애플리케이션믹서', 'app-volume': '앱볼륨 응용프로그램볼륨',
+  'device-volume': '장치볼륨', 'audio-balance': '채널밸런스', 'panic-mute': '비상음소거',
+  media: '음악 노래 미디어 뮤직 지금재생 재생중 음악재생 music song', lyrics: '가사 노래가사 싱크가사 song',
+  'media-sources': '미디어소스 플레이어선택', 'media-remote': '미디어원격 음악리모컨',
+  'media-seek': '미디어탐색 음악탐색', 'media-modes': '임의재생 반복재생 셔플', 'media-sleep': '음악수면타이머',
+  'spotify-library': '스포티파이', playlists: '스포티파이재생목록 플레이리스트',
+  'media-queue': '스포티파이대기열 Spotify큐', 'media-favorites': '스포티파이좋아요',
+  obs: 'OBS스튜디오', 'obs-recording': 'OBS녹화및스트림', 'obs-replay': 'OBS재생버퍼',
+  html: '사용자정의HTML', 'system-keys': '잠금및디스플레이', 'power-plans': '전원계획',
+  'audio-ducking': '오디오덕킹', 'task-runner': '빌드및테스트', services: '컴퓨터서비스',
+  'workflow-runner': 'GitHub워크플로우', 'pc-listen': 'PC오디오듣기', 'plex-queue': 'Plex대기열',
+  'meeting-status': '모임상태', presentation: '프레젠테이션 프리젠테이션원격 발표 슬라이드',
+};
+function searchText(value) { return String(value || '').normalize('NFKC').trim().toLowerCase(); }
+function compactText(value) { return searchText(value).replace(/[\s_-]+/g, ''); }
+function searchMatches(query, text) {
+  if (!query) return true;
+  const line = searchText(text);
+  if (line.includes(query)) return true;
+  const needle = compactText(query);
+  if (!needle) return false;
+  const body = compactText(line);
+  return body.includes(needle) || query.split(/\s+/).every(part => compactText(part) && body.includes(compactText(part)));
+}
+// Localization creates fresh definitions. Index each one only on its first query,
+// so a language change drops the old labels without modifying the catalog itself.
+const widgetSearchIndex = new WeakMap();
+function widgetTerms(d) {
+  let terms = widgetSearchIndex.get(d);
+  if (!terms) {
+    const names = [d.name, d.originalName, d.type].map(compactText);
+    const aliases = (widgetAliases[d.type] || '').split(' ').map(compactText).filter(Boolean);
+    const body = [...names, ...aliases, compactText(d.desc), compactText(d.category)].join(' ');
+    terms = { names, aliases, body };
+    widgetSearchIndex.set(d, terms);
+  }
+  return terms;
+}
+function searchWidgets(query) {
+  const needle = compactText(query);
+  if (!needle) return [];
+  const words = query.split(/\s+/).map(compactText).filter(Boolean);
+  const scored = [];
+  for (const d of catalog.widgets) {
+    const { names, aliases, body } = widgetTerms(d);
+    if (!body.includes(needle) && !words.every(word => body.includes(word))) continue;
+    const score = names.includes(needle) ? 0
+      : aliases.includes(needle) || names.some(n => n.startsWith(needle)) ? 1
+      : names.some(n => n.includes(needle)) || aliases.some(a => a.includes(needle)) ? 2 : 3;
+    scored.push({ d, score });
+  }
+  return scored.sort((a,b) => a.score - b.score).map(hit => hit.d);
+}
+
+// Map the widget to the actual settings card so links, titles and enabled states
+// follow the same platform visibility and localization rules as the sidebar.
+const widgetSettings = {
+  'git-tree': 'repository', forecast: 'weather', sun: 'weather', air: 'weather',
+  'app-console': 'console', 'ha-voice': 'ha', hadash: 'ha', 'steam-library': 'steam', 'steam-activity': 'steam',
+  agenda: 'calendars', nextup: 'calendars', 'focus-gap': 'calendars', 'market-calendar': 'stocks',
+  quotaring: 'quotas', codexbar: 'quotas', 'computer-time': 'computerTime', chargecare: 'battery',
+  'hermes-office': 'hermes', 'llama-swap': 'llamaswap', 'meeting-controls': 'control',
+  'app-dock': 'control', 'macro-pad': 'control', 'task-runner': 'control', 'audio-profiles': 'control',
+  'project-launcher': 'control', 'window-layouts': 'control', snippets: 'control', 'dev-servers': 'control',
+  'script-pad': 'control', 'workflow-runner': 'control', 'plex-queue': 'control', 'plex-playlists': 'control',
+  'media-queue': 'control', 'spotify-library': 'control', 'media-favorites': 'control',
+  'midi-pad': 'control', 'osc-pad': 'control', 'external-mixer': 'control', soundboard: 'control',
+};
+function widgetSetting(type) {
+  const slug = widgetSettings[type] || (type.startsWith('obs-') ? 'obs' : type.startsWith('discord-') ? 'discord' : type);
+  const card = cardBySlug(slug);
+  return card && !card.hidden && card.style.display !== 'none' ? card : null;
+}
+function widgetRequirement(type, hasOrca) {
+  if (type === 'phoneapps') return t('desk.android');
+  if (type === 'apps' && osName === 'windows') return 'macOS · Linux';
+  if (type === 'orca-sessions' && !hasOrca) return t('desk.requires') + ' · Orca';
+  if (type === 'html') return t('desk.advanced');
+  if (type === 'market-calendar') return 'NYSE · Alpha Vantage';
+  if (osName !== 'windows' && ['power-plans', 'services', 'computer-time', 'app-console'].includes(type)) return t('desk.windows');
+  if (osName === 'macos' && ['audio-routing', 'app-volume', 'audio-inputs', 'push-to-talk'].includes(type)) return 'Windows · Linux';
+  if (type === 'mics-camera-off' && osName === 'macos') return 'OBS · ' + t('desk.camera');
+  const card = widgetSetting(type);
+  if (!card) return '';
+  const status = card.dataset.status;
+  const needs = status?.endsWith('.enabled') && getPath(cfg, status) === false ||
+    (type === 'git-tree' && !cfg.gitFolder) ||
+    (type === 'stocks' && !cfg.stocks?.length) ||
+    (['agenda', 'nextup'].includes(type) && !cfg.calendars?.some(c => c.url)) ||
+    (card.dataset.slug === 'ha' && !(cfg.homeAssistant?.url && cfg.homeAssistant?.token));
+  return needs ? t('desk.requires') + ' · ' + cardTitle(card) : '';
+}
+function widgetSettingsLink(type) {
+  const card = widgetSetting(type);
+  if (!card) return null;
+  return h('a', { class: 'widget-setting-link', href: '#s/' + card.dataset.area + '/' + card.dataset.slug },
+    t('s.ap.widgetSettingsTab') + ' › ' + cardTitle(card));
+}
+let palQuery = '', palMode = 'recommended', palFitsOnly = false;
+function renderPalette(retain = false) {
+  const q = searchText(palQuery), palette = $('palette'), modes = $('paletteModes');
   for (const b of modes.children) {
     const active = !q && b.dataset.mode === palMode;
     b.classList.toggle('on', active);
@@ -3081,40 +3453,57 @@ function renderPalette() {
     p.widgets?.some(w => w.id === 'orca-session-list' && w.options?.orcaControl === true));
   const recommendations = [
     ['actions', ['screen-lock', 'shortcuts', osName === 'windows' ? 'volume' : 'apps', 'pagebuttons']],
-    ['work', [hasOrca ? 'orca-sessions' : 'sessions', 'quotas', 'stocks', 'agenda']],
+    ['work', [hasOrca ? 'orca-sessions' : 'sessions', 'quotas', 'stocks', 'agenda', 'focus-gap']],
     ['glance', ['clock', 'stat', 'forecast', 'media']],
   ];
-  const prerequisite = d => {
-    if (d.type === 'phoneapps') return t('desk.android');
-    if (d.type === 'orca-sessions' && !hasOrca) return t('desk.requires')+' · Orca';
-    if (d.type === 'git-tree' && !cfg.gitFolder) return t('desk.requires')+' · Git';
-    if (d.type === 'html') return t('desk.advanced');
-    if (d.type === 'market-calendar') return 'NYSE · Alpha Vantage';
-    if (osName !== 'windows' && ['power-plans','audio-routing','mics-camera-off','services'].includes(d.type)) return t('desk.windows');
-    const service = ({'discord-chat':'discord','steam-library':'steam','ha':'homeAssistant','ha-voice':'homeAssistant','hadash':'homeAssistant','obs-mixer':'obs','spotify-library':'spotify','plex-queue':'plex'})[d.type] || d.type;
-    if (cfg[service]?.enabled === false) return t('desk.requires')+' · '+service;
-    return '';
+  // Reuse the exact packing rules used on click. Most widgets share one of a
+  // handful of sizes, so do one search per size instead of one per catalog item.
+  const p = curPage(), customPortrait = ownUpright(p), upright = uprightOn();
+  const cache = new Map();
+  function offer(d) {
+    const key = [d.w, d.h, d.minW, d.minH].join('/');
+    if (!cache.has(key)) {
+      const spot = newWidgetSpot(p, d.w, d.h, d.minW, d.minH);
+      const missing = !!spot && customPortrait && !spot.upright;
+      const shown = upright && spot?.upright || spot;
+      const fit = !!spot && !(upright && missing);
+      const size = shown ? shown.w + '×' + shown.h : d.w + '×' + d.h;
+      const resized = spot && (spot.w !== d.w || spot.h !== d.h);
+      const hint = !spot ? t('s.editor.full') : missing ? t('s.editor.missing')
+        : resized ? t('s.editor.smaller', { size }) : '';
+      cache.set(key, { fit, size, shown, hint });
+    }
+    return cache.get(key);
+  }
+  const allowed = d => !palFitsOnly || offer(d).fit;
+  const row = (d) => {
+    const { fit, size, shown, hint } = offer(d);
+    const note = widgetRequirement(d.type, hasOrca);
+    return h('button', {
+      class: 'pal', type: 'button', 'data-widget': d.type, 'data-fit': String(fit),
+      title: [d.desc, note, hint].filter(Boolean).join(' · '), draggable: 'true',
+      ondragstart: (e) => {
+        e.dataTransfer.setData('application/phonebox-widget-type', d.type);
+        e.dataTransfer.setData('text/plain', d.type);
+        e.dataTransfer.effectAllowed = 'copy';
+      },
+      onclick: () => addWidget(d)
+    }, h('span', { class: 'pal-ico', 'aria-hidden': 'true' }, rich(d.icon)),
+      h('span', { class: 'pal-copy' },
+        h('b', {}, d.name, hint && fit && shown && (shown.w !== d.w || shown.h !== d.h) ? null : h('em', { dir: 'ltr' }, size)),
+        hint ? h('span', { class: 'fit-hint' }, hint) : null,
+        h('small', {}, d.desc), note ? h('span', { class: 'requirement' }, note) : null),
+      miniature({ widgets: [shown || { x: 0, y: 0, w: d.w, h: d.h }] }, true));
   };
-  const row = (d) => h('button', {
-    class: 'pal', type: 'button', 'data-widget': d.type, title: d.desc, draggable: 'true',
-    ondragstart: (e) => {
-      e.dataTransfer.setData('application/phonebox-widget-type', d.type);
-      e.dataTransfer.setData('text/plain', d.type);
-      e.dataTransfer.effectAllowed = 'copy';
-    },
-    onclick: () => addWidget(d)
-  }, h('span', { class: 'pal-ico' }, rich(d.icon)),
-    h('span', { class: 'pal-copy' }, h('b', {}, d.name, h('em', { dir: 'ltr' }, d.w + '×' + d.h)), h('small', {}, d.desc),
-    ...(prerequisite(d)?[h('small',{class:'requirement'},prerequisite(d))]:[])),
-    miniature({widgets:[{x:0,y:0,w:d.w,h:d.h}]},true));
   function entry(d) {
     const presets = !q && widgetFamilies[d.type]?.map(id => byId.get(id)).filter(Boolean);
     if (!presets?.length) return row(d);
     const children = h('div', { hidden: true, id: 'presets-' + d.type });
     const title = t('s.palette.presets', { n: presets.length });
+    const related = presets.map(p => p.name).join(' · ');
     return h('div', { class: 'pal-family' }, row(d),
       h('button', { type: 'button', 'aria-controls': children.id, 'aria-expanded': 'false',
-        'aria-label': d.name + ' · ' + title,
+        'aria-label': d.name + ' · ' + title + ' · ' + related, title: related,
         onclick: e => {
           children.hidden = !children.hidden;
           children.replaceChildren(...(children.hidden ? [] : presets.map(row)));
@@ -3124,34 +3513,59 @@ function renderPalette() {
   }
   const heading = name => h('div', { class: 'pal-cat' }, name);
   const nodes = [];
+  let candidates = 0, matching = 0;
+  const addGroup = (group, items) => {
+    const list = palFitsOnly ? items.flatMap(d => [d, ...(widgetFamilies[d.type] || []).map(id => byId.get(id)).filter(Boolean)]) : items;
+    const filtered = list.filter(allowed);
+    candidates += list.length;
+    matching += filtered.length;
+    if (filtered.length) nodes.push(heading(group), ...filtered.map(palFitsOnly ? row : entry));
+  };
   if (q) {
-    const hits = catalog.widgets.filter(d => [d.name, d.type, d.desc, d.category, d.originalName]
-      .some(value => value?.toLowerCase().includes(q)));
-    hits.sort((a,b) => Number(b.name.toLowerCase() === q) - Number(a.name.toLowerCase() === q));
+    const matches = searchWidgets(q);
+    const hits = matches.filter(allowed);
+    candidates = matches.length;
+    matching = hits.length;
     if (hits.length) nodes.push(heading(t('s.palette.matches', { n: hits.length })), ...hits.map(row));
   } else if (palMode === 'recommended') {
     for (const [key, types] of recommendations)
-      nodes.push(heading(t('s.palette.' + key)), ...types.map(id => byId.get(id)).filter(Boolean).map(entry));
+      addGroup(t('s.palette.' + key), types.map(id => byId.get(id)).filter(Boolean));
   } else {
     const list = catalog.widgets.filter(d => !presetOwner.has(d.type) && !searchOnly.has(d.type) &&
       extensions.has(d.type) === (palMode === 'extensions'));
-    if (palMode === 'extensions') nodes.push(h('p', { class: 'hint' }, t('s.palette.requirements')));
     for (const group of new Set(list.map(d => d.category)))
-      nodes.push(heading(group), ...list.filter(d => d.category === group).map(entry));
+      addGroup(group, list.filter(d => d.category === group));
+    if (matching && palMode === 'extensions') nodes.unshift(h('p', { class: 'hint' }, t('s.palette.requirements')));
   }
-  palette.replaceChildren(...(nodes.length ? nodes : [h('p', { class: 'hint', role: 'status' }, t('s.js.noWidgetMatch'))]));
-  palette.scrollTop = 0;
+  if (!matching) {
+    const noRoom = palFitsOnly && candidates > 0;
+    nodes.push(h('div', { class: 'pal-empty' },
+      h('p', { class: 'hint', role: 'status' }, t(noRoom ? 's.editor.empty' : 's.js.noWidgetMatch')),
+      h('button', { class: 'btn sm', type: 'button', onclick: () => {
+        if (noRoom) $('palFit').click();
+        else { palQuery = $('palSearch').value = ''; renderPalette(); }
+        $(noRoom ? 'palFit' : 'palSearch').focus({ preventScroll: true });
+      } }, t(noRoom ? 's.editor.all' : 's.editor.removeSearch'))));
+  }
+  $('palCount').textContent = palFitsOnly ? t('s.editor.count', { n: matching }) : q ? t('s.editor.autoSize', { n: matching }) : '';
+  const top = retain ? palette.scrollTop : 0;
+  const expanded = retain ? [...palette.querySelectorAll('[aria-expanded="true"]')].map(b => b.getAttribute('aria-controls')) : [];
+  palette.replaceChildren(...nodes);
+  for (const b of palette.querySelectorAll('[aria-controls]'))
+    if (expanded.includes(b.getAttribute('aria-controls'))) b.click();
+  palette.scrollTop = top;
 }
 
 function addWidget(d) {
   const p = curPage();
   const spot = newWidgetSpot(p, d.w, d.h, d.minW, d.minH);
   if (!spot) { toast(t('s.js.noFreeSpace'), true); return; }
-  p.widgets.push({ id: '', type: d.type, ...spot, options: defaultOptions(d.type) });
+  p.widgets.push({ id: '', type: d.type, ...spot, options: newWidgetOptions(d.type) });
   tidyUpright(p);
   selWidget = p.widgets.length - 1;
   changed(); renderCanvas(); renderInspector(); renderTabsOnly();
   $('pageTabs').querySelectorAll('.pt-n')[selPage].textContent = p.widgets.length;
+  openInspector();
 }
 
 function renderInspector() {
@@ -3239,7 +3653,7 @@ function renderInspector() {
         h('button', { class: 'btn sm danger', onclick: () => {
           p.widgets.splice(selWidget, 1); tidyUpright(p); selWidget = -1; changed(); renderCanvas(); renderInspector();
         } }, t('s.js.remove')))),
-    h('p', { class: 'hint', style: { margin: '0 0 12px' } }, d.desc),
+    h('p', { class: 'hint', style: { margin: '0 0 12px' } }, d.desc, widgetSettingsLink(d.type)),
     h('div', { class: 'row', role: 'tablist', 'aria-label': t('s.js.widget'), style: { gap: '6px', marginBottom: '12px' } },
       ...[['settings', t('s.ap.widgetSettingsTab')], ['appearance', t('s.ap.widgetAppearanceTab')]].map(([tab, title]) =>
         h('button', { type: 'button', role: 'tab', class: 'btn sm' + (widgetTab === tab ? ' primary' : ''),
@@ -3257,7 +3671,7 @@ function renderInspector() {
       ...(widgetTab === 'appearance'
         ? [appearanceEditor(w, () => [cfg.display?.appearance, p.appearance], t('s.js.widgetAppearance'), true)]
         : [...d.options.filter((o) => optionShown(w, d, o)).flatMap((o) => [...(o.section ? [h('h4', { class: 'opt-section' }, o.section)] : []), optionField(w, o)]),
-          h('div', { class: 'row', style: { gap: '8px' } }, num('x', t('s.js.col'), 0, gridCols() - 1), num('y', t('s.js.row'), 0, gridRows() - 1),
+          h('div', { class: 'row', style: { gap: '8px' } }, num('x', w.type === 'shortcuts' ? t('gridEdit.startCol') : t('s.js.col'), 0, gridCols() - 1), num('y', t('s.js.row'), 0, gridRows() - 1),
             ...(w.type === 'screen-lock' ? [lockSize()] : [
               num('w', t('s.js.width'), d.minW, gridCols()), num('h', t('s.js.height'), d.minH, gridRows())]))])))
 }
@@ -3296,7 +3710,7 @@ function renderStackWidgetsOption(w, o) {
   const add = (type, atIdx = -1) => {
     if (items.length >= 12) { toast(t('s.js.stackFull'), true); return; }
     if (!type || ['stack', 'command'].includes(type) || !catalog.widgets.some((cw) => cw.type === type)) return;
-    const newItem = { id: `card-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`, type, enabled: true, options: defaultOptions(type) };
+    const newItem = { id: `card-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`, type, enabled: true, options: newWidgetOptions(type) };
     let newIdx;
     if (atIdx >= 0 && atIdx <= items.length) {
       items.splice(atIdx, 0, newItem);
@@ -3751,6 +4165,7 @@ function optionField(w, o, onValChange) {
     case 'steam-games': return steamGamesEditor(w, o, set);
     case 'plex-playlists': return plexPlaylistsEditor(w, o, set);
     case 'shortcuts': {
+      if (w.type === 'shortcuts') return shortcutGridEditor(w, set);
       const cur = () => { const x = optVal(w, o); return Array.isArray(x) ? x : []; };
       return field(h('div', { class: 'opts' }, ...cfg.shortcuts.map((s) => h('label', { class: 'check' }, h('input', { type: 'checkbox', checked: cur().includes(s.id), onchange: (e) => {
         const rest = cur().filter(id => id !== s.id && cfg.shortcuts.some(key => key.id === id));
@@ -3954,13 +4369,36 @@ function openTemplates(index) {
     h('div', { class: 'tpl-grid' },
       h('button', { class: 'tpl', onclick: () => pick(null) }, h('div', { class: 'mini empty-mini' }, icon('plus')), h('b', {}, t('s.js.blankPage')), h('small', {}, t('s.js.blankPageHint'))),
       ...catalog.templates.map((t) => h('button', { class: 'tpl', onclick: () => pick(t) }, miniMap(t.widgets), h('b', {}, rich(`${t.icon} ${t.title}`)), h('small', {}, t.desc)))));
-  $('modal').hidden = false;
+  showModal();
 }
 let onModalClose = null; // a dialog that has to clean up (the pairing code) sets this
+let previousFocus = null;
+function showModal() {
+  const modal = $('modal'), box = modal.querySelector('.modal-box');
+  if (modal.hidden) previousFocus = document.activeElement;
+  const title = $('modalBody').querySelector('h2, h3, h4');
+  box.setAttribute('aria-label', title?.textContent || tc('Panel setup'));
+  modal.hidden = false;
+  box.scrollTop = 0;
+  box.focus({ preventScroll: true });
+}
+$('modal').addEventListener('keydown', event => {
+  if (event.key !== 'Tab' || event.defaultPrevented) return;
+  const visible = [...$('modal').querySelectorAll('a[href],button,input,textarea,select,summary,[tabindex="0"]')]
+    .filter(el => !el.disabled && el.tabIndex >= 0 && el.getClientRects().length);
+  if (!visible.length) return;
+  const i = visible.indexOf(document.activeElement);
+  if (i === -1 || (event.shiftKey ? i === 0 : i === visible.length - 1)) {
+    event.preventDefault();
+    visible[event.shiftKey ? visible.length - 1 : 0].focus();
+  }
+});
 function closeModal() {
   $('modal').hidden = true;
   const done = onModalClose; onModalClose = null;
+  const restore = previousFocus; previousFocus = null;
   done?.();
+  if (restore?.isConnected && document.activeElement === document.body) restore.focus({ preventScroll: true });
 }
 
 // ---------------------------------------------------------------- pairing over Wi-Fi (no USB)
@@ -3976,40 +4414,80 @@ async function pairOverWifi() {
     return;
   }
   const svg = (markup) => 'data:image/svg+xml;base64,' + btoa(unescape(encodeURIComponent(markup)));
-  const left = h('b', {}, '');
-  const pairBox = h('div', { class: 'pair-qr' },
+  const box = $('modal').querySelector('.modal-box');
+  box.classList.add('pairing');
+  const left = h('b', { class: 'pair-time' });
+  const copy = h('button', { class: 'btn', type: 'button', onclick: () => {
+    if (Date.now() >= r.expiresAt) { tick(); return; }
+    copySetting(r.link, t('s.js.pairLinkCopied'));
+  } }, t('s.pair.copy'));
+  const renew = h('button', { class: 'btn primary', type: 'button', hidden: true, onclick: () => {
+    closeModal();
+    pairOverWifi();
+  } }, tc('New pairing code'));
+  const pairBox = h('div', { class: 'pair-qr pair-main' },
     h('b', {}, t('s.wifi.step2')),
     h('img', { src: svg(r.qr), alt: t('s.pair.qr') }),
-    h('small', { class: 'hint' }, t('s.wifi.step2Hint'), h('b', {}, r.check), '. ', left));
+    h('div', { class: 'hint' }, h('span', { class: 'pair-instruction' }, t('s.wifi.step2Hint')),
+      h('b', { class: 'pair-code' }, r.check), left),
+    h('div', { class: 'pair-actions' }, copy, renew));
   $('modalBody').replaceChildren(
     h('h3', {}, t('s.pair.title', { pc: r.pc })),
     h('p', { class: 'hint', style: 'margin:0' }, t('s.wifi.noCableHint')),
     h('div', { class: 'pair-qrs' },
-      h('div', { class: 'pair-qr' },
-        h('b', {}, t('s.wifi.step1')),
-        h('img', { src: svg(r.appQr), alt: t('s.pair.downloadQr') }),
-        h('small', { class: 'hint' }, t('s.wifi.step1Hint'))),
-      pairBox),
-    h('p', { class: 'hint', style: 'margin:0' }, r.hosts.length
+      pairBox,
+      h('details', { class: 'pair-download' },
+        h('summary', {}, tc('Original Android app')),
+        h('div', { class: 'pair-qr' },
+          h('small', { class: 'hint' }, tc('This QR code installs the upstream Android app. Use the APK in your installation kit for the custom edition.')),
+          h('b', {}, t('s.wifi.step1')),
+          h('img', { src: svg(r.appQr), alt: t('s.pair.downloadQr') }),
+          h('small', { class: 'hint' }, t('s.wifi.step1Hint'))))),
+    h('p', { class: 'hint pair-hosts', style: 'margin:0' }, r.hosts.length
       ? t('s.pair.hosts', { hosts: r.hosts.join(', '), port: r.port })
-      : t('s.pair.noHosts')),
-    h('div', { class: 'row', style: 'margin-top:8px' },
-      h('button', { class: 'btn sm', onclick: () => { navigator.clipboard?.writeText(r.link); toast(t('s.js.pairLinkCopied')); } }, t('s.pair.copy'))));
-  const tick = async () => {
+      : t('s.pair.noHosts')));
+  const cleanup = () => {
+    pairAttempt++;
+    clearInterval(timer);
+    box.classList.remove('pairing');
+    $('modalBody').replaceChildren();
+    $('lanPair').focus({ preventScroll: true });
+  };
+  // The countdown must run even when a status request is still waiting for the network.
+  let checking = false;
+  const poll = async () => {
+    if (checking) return;
+    checking = true;
     try {
       const s = await (await fetch('/api/pair/status')).json();
-      if (mine !== pairAttempt) return; // this dialog was closed (and maybe a new one opened) while waiting
-      if (s.claims > r.claims) { onModalClose = () => { pairAttempt++; clearInterval(timer); }; closeModal(); toast(t('s.js.pairedWifi')); return; }
-    } catch (_) { }
+      if (mine !== pairAttempt) return;
+      if (s.claims > r.claims) { onModalClose = cleanup; closeModal(); toast(t('s.js.pairedWifi')); }
+    } catch (_) { /* a transient connection problem does not invalidate the code */ }
+    finally { checking = false; }
+  };
+  function tick() {
     if (mine !== pairAttempt) return;
     const ms = r.expiresAt - Date.now();
-    if (ms <= 0) { left.textContent = t('s.pair.expired'); pairBox.classList.add('expired'); clearInterval(timer); return; }
-    left.textContent = t('s.pair.expires', { time: `${Math.floor(ms / 60000)}:${String(Math.floor(ms / 1000) % 60).padStart(2, '0')}` });
-  };
+    if (ms <= 0) {
+      const movingFocus = document.activeElement === copy;
+      pairBox.classList.add('expired');
+      left.setAttribute('role', 'status');
+      left.textContent = t('s.pair.expired');
+      copy.hidden = true;
+      copy.disabled = true;
+      renew.hidden = false;
+      if (movingFocus) renew.focus();
+      clearInterval(timer);
+      return;
+    }
+    const seconds = Math.ceil(ms / 1000);
+    left.textContent = t('s.pair.expires', { time: Math.floor(seconds / 60) + ':' + String(seconds % 60).padStart(2, '0') });
+    poll();
+  }
   const timer = setInterval(tick, 1000);
   tick();
-  onModalClose = () => { pairAttempt++; clearInterval(timer); cancel(); };
-  $('modal').hidden = false;
+  onModalClose = () => { cleanup(); cancel(); };
+  showModal();
 }
 
 // ---------------------------------------------------------------- phones
@@ -4017,7 +4495,7 @@ let phonesSeen = [];
 async function loadPhones(renderList = true) {
   try { phonesSeen = await (await fetch('/api/phones')).json(); } catch (_) { return; }
   previewPhones = phonesSeen.filter(p => p.viewport && Date.now() - p.lastSeen < 45_000);
-  if (!previewPhones.some(p => p.id === previewDeviceId)) previewDeviceId = '';
+  if (!chosenSize() && !previewPhones.some(p => p.id === previewDeviceId)) previewDeviceId = '';
   if (!previewPhones.some(p => p.id === automaticPreviewDeviceId))
     automaticPreviewDeviceId = previewPhones[0]?.id ?? '';
   syncPreviewViewports();
@@ -4191,6 +4669,7 @@ function pickFile() {
   return new Promise((resolve) => {
     const input = h('input', { type: 'file', accept: '.json,application/json', style: { display: 'none' } });
     input.onchange = async () => { const f = input.files[0]; input.remove(); resolve(f ? await f.text() : null); };
+    input.oncancel = () => { input.remove(); resolve(null); };
     document.body.appendChild(input); input.click();
   });
 }
@@ -4200,35 +4679,93 @@ function exportPages(pages, name) {
   download(name, { phonebox: 'pages', version: 1, exported: new Date().toISOString(), pages: JSON.parse(JSON.stringify(pages)) });
   toast(withCommands ? tc('Exported — it includes command / custom HTML widgets: check them before sharing') : tc('Exported'));
 }
+// Review the incoming layout before changing the draft. Escape, the backdrop
+// and Cancel all dismiss the dialog without touching the current pages.
+function pageImportChoice(pages, dropped, risky) {
+  return new Promise(resolve => {
+    const box = $('modal').querySelector('.modal-box');
+    const existing = cfg.pages.length;
+    const include = h('input', { type: 'checkbox' });
+    let choice = null;
+    const choose = replace => {
+      if (replace && !confirm(t('s.editor.confirmReplace', { n: existing }))) return;
+      choice = { replace, keepCode: include.checked };
+      closeModal();
+    };
+    const list = h('ul', { class: 'import-layouts' }, ...pages.map(p => h('li', {},
+      miniature(p), h('div', {}, h('strong', { dir: 'auto' }, p.title || t('s.js.newPage')),
+        h('small', {}, p.widgets.map(w => tc(widgetDef(w.type).name)).join(' · '))))));
+    const warning = risky.length ? h('div', { class: 'import-review' },
+      h('label', {}, include, t('s.editor.trustCode')),
+      h('details', {}, h('summary', {}, t('s.editor.code', {n: risky.length})), ...risky.map(w => {
+        const fields = w.type === 'html' ? ['html'] : ['command', 'commandUnix'];
+        return h('div', {}, ...fields.filter(k => w.options[k]).map(k => h('pre', { dir: 'auto' }, String(w.options[k]))));
+      }))) : null;
+    const add = h('button', { type: 'button', class: 'btn primary', id: 'appendPages', onclick: () => choose(false) },
+      icon('plus','m'), t('s.editor.append'));
+    $('modalBody').replaceChildren(h('h3', {}, t('s.js.loadPages')),
+      h('p', { class: 'hint' }, t('s.editor.incoming', {n: pages.length, total: pages.reduce((n,p)=>n+p.widgets.length, 0)})),
+      list, ...(dropped ? [h('p', { class: 'hint' }, t('s.editor.skipped', { n: dropped }))] : []),
+      ...(warning ? [warning] : []), h('div', { class: 'import-actions' }, add,
+        existing ? h('button', { type: 'button', class: 'btn danger', id: 'replacePages', onclick: () => choose(true) },
+          t('s.editor.replace')) : null));
+    box.classList.add('importing');
+    onModalClose = () => {
+      box.classList.remove('importing');
+      $('modalBody').replaceChildren();
+      resolve(choice);
+    };
+    showModal();
+  });
+}
+
 async function importPages() {
   const text = await pickFile();
-  if (text == null) return;
+  if (text == null || !$('modal').hidden) return;
   let data;
-  try { data = JSON.parse(text); } catch (e) { toast(t('s.js.notJson', { error: e.message }), true); return; }
-  // a page file, a whole settings file, a list of pages or a single page
-  const pages = Array.isArray(data) ? data : Array.isArray(data.pages) ? data.pages : data.widgets ? [data] : null;
-  if (!pages?.length || !pages.every((x) => x && typeof x === 'object' && Array.isArray(x.widgets))) { toast(t('s.js.noPagesInFile'), true); return; }
-  const known = new Set(catalog.widgets.map((w) => w.type));
-  const clean = fitPages(pages.map((x) => ({ ...JSON.parse(JSON.stringify(x)), id: '', widgets: x.widgets.filter((w) => known.has(w.type)).map((w) => ({ ...w, id: '' })) })));
-  const dropped = pages.reduce((n, x) => n + x.widgets.length, 0) - clean.reduce((n, x) => n + x.widgets.length, 0);
-  // Command widgets run their command on this computer once saved, and custom HTML can run shortcuts: a file from
-  // someone else must not bring those in unseen. Show them and keep them only with an explicit yes.
-  const risky = clean.flatMap((p) => p.widgets.filter((w) => (w.type === 'command' && (w.options?.command || w.options?.commandUnix)) || (w.type === 'html' && w.options?.html)));
-  if (risky.length) {
-    const cut = (label, v) => { const t = String(v ?? ''); return t ? `• ${label}: ${t.length > 200 ? t.slice(0, 200) + ` … (${t.length} characters in all)` : t}` : null; };
-    const list = risky.flatMap((w) => w.type === 'command'
-      ? [cut('Command (Windows)', w.options.command), cut('Command (Linux / macOS)', w.options.commandUnix)].filter(Boolean)
-      : [`• Custom HTML (${String(w.options.html).length} characters)`]).join('\n');
-    const keep = confirm(tcv('This file contains {n} widget(s) that run code on this computer:\n\n{list}\n\nOK = import them as they are (only if you trust the file)\nCancel = import them empty', { n: risky.length, list }));
-    if (!keep) for (const w of risky) { w.options = { ...w.options }; delete w.options.command; delete w.options.commandUnix; if (w.type === 'html') w.options.html = ''; }
+  try { data = JSON.parse(text); } catch { toast(tc('Invalid settings JSON.'), true); return; }
+  // A page file, a whole settings file, a list of pages or a single page.
+  const pages = Array.isArray(data) ? data : Array.isArray(data?.pages) ? data.pages : data?.widgets ? [data] : null;
+  if (!pages?.length || !pages.every(x => x && Array.isArray(x.widgets))) { toast(t('s.js.noPagesInFile'), true); return; }
+  const known = new Set(catalog.widgets.map(w => w.type));
+  const clean = fitPages(pages.map(x => ({ ...x, id: '', widgets: x.widgets.filter(w => known.has(w?.type)).map(w => ({ ...w, id: '' })) })));
+  const dropped = pages.reduce((n,x) => n + x.widgets.length, 0) - clean.reduce((n,x) => n + x.widgets.length, 0);
+  // The text in the review is inert. Include executable content only by
+  // explicit request, even when a page carries widgets inside a Smart Stack.
+  const risky = [], stacks = [];
+  const inspect = w => {
+    if ((w?.type === 'command' && (w.options?.command || w.options?.commandUnix)) ||
+        (w?.type === 'html' && w.options?.html)) risky.push(w);
+  };
+  for (const p of clean) for (const w of p.widgets) {
+    inspect(w);
+    if (w.type !== 'stack') continue;
+    const raw = w.options?.widgets;
+    let children = raw;
+    if (typeof raw === 'string') try { children = JSON.parse(raw); } catch { continue; }
+    if (!Array.isArray(children)) continue;
+    const before = risky.length;
+    children.forEach(inspect);
+    if (typeof raw === 'string' && risky.length !== before) stacks.push({ w, children });
   }
-  const replace = cfg.pages.length && confirm(tcv('Import {n} page(s).\n\nOK = replace all {total} current pages\nCancel = add them after the current pages', { n: clean.length, total: cfg.pages.length }));
+  const choice = await pageImportChoice(clean, dropped, risky);
+  if (!choice) return;
+  if (!choice.keepCode) {
+    for (const w of risky) {
+      w.options = { ...w.options };
+      delete w.options.command;
+      delete w.options.commandUnix;
+      if (w.type === 'html') w.options.html = '';
+    }
+    for (const { w, children } of stacks) w.options.widgets = JSON.stringify(children);
+  }
+  const replace = choice.replace;
   // Keep page references, automation targets and widget identities when restoring a whole layout.
   // Appending still requires fresh IDs to avoid colliding with the current pages.
   if (replace || !cfg.pages.length) {
     clean.forEach((p,i)=>{
       p.id=typeof pages[i].id==='string' ? pages[i].id : '';
-      const kept=pages[i].widgets.filter(w=>known.has(w.type));
+      const kept=pages[i].widgets.filter(w=>known.has(w?.type));
       p.widgets.forEach((w,j)=>{w.id=typeof kept[j]?.id==='string'?kept[j].id:'';});
     });
   }
@@ -4236,13 +4773,14 @@ async function importPages() {
   selPage = replace ? 0 : cfg.pages.length - clean.length;
   selWidget = -1;
   renderPages(); changed();
-  toast(tcv('Imported {n} page(s)', { n: clean.length }) + (dropped ? tcv(' ({n} unknown widget(s) left out)', { n: dropped }) : '') + tc(' — remember to save'));
+  $('pageTabs').querySelector('.ptab.on')?.focus({ preventScroll: true });
+  toast(t('s.editor.imported', { n: clean.length }));
 }
 $('downloadJson').onclick = () => download('phonebox-settings', cfg);
 $('uploadJson').onclick = async () => {
   const text = await pickFile();
   if (text == null) return;
-  try { JSON.parse(text); } catch (e) { $('jsonErr').textContent = e.message; return; }
+  try { JSON.parse(text); } catch (e) { showJsonError(e, text, false); return; }
   if (!confirm(t('s.js.replaceAll'))) return;
   $('json').value = text;
   $('applyJson').click();
@@ -5285,22 +5823,48 @@ $('consoleAdd').onclick = () => {
   renderConsole(); changed();
 };
 // ---------------------------------------------------------------- network adapters (Settings › General › Ping)
+let adapterRequest = 0;
 async function renderNetAdapters() {
-  cfg.ping ??= {};
-  cfg.ping.adapters ??= [];
-  let list = [];
-  try { list = await (await fetch('/api/network/adapters')).json(); } catch (_) {}
-  // a chosen adapter that isn't connected now stays in the list, so it isn't dropped by the next save
-  for (const name of cfg.ping.adapters) if (!list.some((a) => a.name.toLowerCase() === name.toLowerCase())) list.push({ name, description: '', auto: false });
-  $('netAdapters').replaceChildren(...list.map((a) => h('label', { class: 'check' },
-    h('input', { type: 'checkbox', checked: cfg.ping.adapters.some((n) => n.toLowerCase() === a.name.toLowerCase()),
-      onchange: (e) => {
-        const rest = cfg.ping.adapters.filter((n) => n.toLowerCase() !== a.name.toLowerCase());
-        cfg.ping.adapters = e.target.checked ? [...rest, a.name] : rest;
-        changed();
-      } }),
-    ' ', h('span', {}, a.name), a.description ? h('small', { style: 'color:var(--muted)' }, ' · ' + a.description) : '',
-    a.auto ? h('small', { style: 'color:var(--muted)' }, ' · ' + t('s.net.auto')) : '')));
+  const request = ++adapterRequest, ping = cfg.ping ??= {}, box = $('netAdapters');
+  const chosen = () => Array.isArray(ping.adapters) ? ping.adapters.filter(n => typeof n === 'string' && n.trim()) : [];
+  const busy = h('span', { role: 'status' }, t('w.loading'));
+  const wasFocused = box.contains(document.activeElement);
+  box.setAttribute('aria-busy', 'true');
+  box.replaceChildren(busy);
+  if (wasFocused) box.focus({ preventScroll: true });
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), 10000);
+  let list;
+  try {
+    const r = await fetch('/api/network/adapters', { signal: controller.signal });
+    const data = r.ok ? await r.json() : null;
+    if (Array.isArray(data) && data.every(a => typeof a?.name === 'string' && a.name.trim())) list = data;
+  } catch (_) { /* allow a retry even when the agent is offline */ }
+  finally { clearTimeout(timeout); }
+  if (request !== adapterRequest || cfg.ping !== ping) return;
+
+  // Retain selections even if the host is offline. The host compares names case-insensitively.
+  const adapters = new Map((list || []).map(a => [a.name.toLowerCase(), a]));
+  for (const name of chosen()) if (!adapters.has(name.toLowerCase())) adapters.set(name.toLowerCase(), { name });
+  const rows = [];
+  if (!list?.length) rows.push(h('div', { class: 'adapter-status' },
+    h('span', { role: 'status' }, t(list ? 's.noResults' : 'w.unavailable')),
+    h('button', { type: 'button', class: 'btn sm', onclick: renderNetAdapters }, t('s.js.refresh'))));
+  for (const [key, a] of adapters) {
+    const description = typeof a.description === 'string' ? a.description : '';
+    rows.push(h('label', { class: 'check' },
+      h('input', { type: 'checkbox', checked: chosen().some(n => n.toLowerCase() === key),
+        onchange: e => {
+          const rest = chosen().filter(n => n.toLowerCase() !== key);
+          ping.adapters = e.target.checked ? [...rest, a.name] : rest;
+          changed();
+        } }),
+      h('span', {}, a.name, description ? h('small', {}, ' · ' + description) : '',
+        a.auto === true ? h('small', {}, ' · ' + t('s.net.auto')) : '')));
+  }
+  box.replaceChildren(...rows);
+  box.removeAttribute('aria-busy');
+  if (wasFocused && document.activeElement === box) box.querySelector('button, input')?.focus({ preventScroll: true });
 }
 // ---------------------------------------------------------------- news feeds
 function parseFeedsInput(text, defaultCategory = '') {
@@ -5507,7 +6071,7 @@ function openFeedImportModal() {
   $('modalClose').before(importBtn);
   onModalClose = () => { importBtn.remove(); };
 
-  $('modal').hidden = false;
+  showModal();
 }
 
 function renderFeeds() {
@@ -5944,6 +6508,24 @@ async function pollCharge() {
 setInterval(pollCharge, 5000);
 
 // ---------------------------------------------------------------- webhooks
+// Resolve the browser write before reporting success. Never put an unmasked
+// pairing link or a webhook key into a selection when permission is denied.
+async function copySetting(value, message, publicExample) {
+  try {
+    await navigator.clipboard.writeText(value);
+    toast(message);
+  } catch (_) {
+    if (publicExample) {
+      const range = document.createRange();
+      range.selectNodeContents(publicExample);
+      const selection = window.getSelection();
+      selection?.removeAllRanges();
+      selection?.addRange(range);
+    }
+    toast(tc(publicExample ? 'Clipboard unavailable. Select the text to copy it.' :
+      'Could not copy. Check clipboard permissions.'), true);
+  }
+}
 function renderWebhooks(lan) {
   const local = `http://127.0.0.1:${location.port || 8765}`;
   const host = lan?.active && lan.hosts?.length ? `https://${lan.hosts[0]}:${lan.port}` : null;
@@ -5960,13 +6542,22 @@ function renderWebhooks(lan) {
     ['PowerShell', `Invoke-RestMethod -Method Post ${local}/api/push/cpu-fan -Body 1450`],
   ];
   // the label is not called `t`: that name is the translation helper, and shadowing it made these examples throw
-  $('whExamples').replaceChildren(...ex.map(([label, c]) => h('div', { class: 'ex' }, h('span', {}, label), h('code', { class: 'cmdline', title: t('s.wh.clickToCopy'), onclick: () => { navigator.clipboard?.writeText(c); toast(t('s.wh.copied')); } }, c))));
+  $('whExamples').replaceChildren(...ex.map(([label, command]) => {
+    const code = h('code', { class: 'cmdline', title: t('s.wh.clickToCopy'), dir: 'ltr' }, command);
+    const copy = () => copySetting(command, t('s.wh.copied'), code);
+    code.onclick = copy;
+    return h('div', { class: 'ex' }, h('span', {}, label), code,
+      h('button', { type: 'button', class: 'btn sm', 'aria-label': tc('Copy') + ' · ' + label, onclick: copy }, tc('Copy')));
+  }));
   $('whLan').replaceChildren(host
     ? h('div', {}, h('p', { class: 'hint', style: { marginTop: 0 } }, t('s.wh.lanHint')),
       h('div', { class: 'row', style: { gap: '8px', margin: '0 0 8px' } }, h('code', {}, token ? token.slice(0, 6) + '…' : tc('(generated on save)')),
-        h('button', { class: 'btn sm', disabled: !token, onclick: () => { navigator.clipboard?.writeText(token); toast(t('s.js.webhookKeyCopied')); } }, t('s.wh.copyKey')),
+        h('button', { class: 'btn sm', disabled: !token, onclick: () => copySetting(token, t('s.js.webhookKeyCopied')) }, t('s.wh.copyKey')),
         h('button', { class: 'btn sm', onclick: () => { cfg.lan = { ...(cfg.lan || {}), webhookToken: '' }; changed(); toast(t('s.js.webhookKeyOnSave')); } }, t('s.k.newKey'))),
-      h('code', { class: 'cmdline', onclick: () => { navigator.clipboard?.writeText(`curl -k -X POST ${host}/api/push/temperature -H "Authorization: Bearer ${token}" -d 21.5`); toast(t('s.wh.copied')); } },
+      h('code', { class: 'cmdline', role: 'button', tabindex: token ? '0' : '-1',
+        'aria-disabled': String(!token), title: t('s.wh.clickToCopy'),
+        onkeydown: e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.currentTarget.click(); } },
+        onclick: () => token && copySetting(`curl -k -X POST ${host}/api/push/temperature -H "Authorization: Bearer ${token}" -d 21.5`, t('s.wh.copied')) },
         `curl -k -X POST ${host}/api/push/temperature -H "Authorization: Bearer ${token.slice(0, 6)}…" -d 21.5`))
     : h('p', { class: 'hint', style: { margin: 0 } }, tc('Turn on "Wi-Fi & Tailscale" in General to accept webhooks from other machines too. From this PC no token is needed.')));
 }
@@ -6940,6 +7531,7 @@ function renderAppearanceSettings() {
       appearancePreviewObserver.observe(preview);
       fitAppearancePreview();
     }
+    syncPreviewDeviceSelectors();
     queuePreview();
   } }, t('s.appearance.showPreview'));
   root.replaceChildren(h('h3', {}, t('s.appearance.title')), h('p', { class: 'hint' }, t('s.ap.lead')),
@@ -6965,7 +7557,7 @@ function localizeCatalog() {
   catalog.maxRows = catalog.maxRows || 18;
   for (const w of catalog.widgets) {
     w.originalName = w.name;
-    w.name = tc(w.originalName);
+    w.name = window.PhoneBoxI18n?.widgetName(w.type, w.originalName) || w.originalName;
     w.desc = tc(w.desc);
     w.category = tc(w.category);
     for (const o of w.options || []) {
@@ -7290,13 +7882,36 @@ function fillDefaults() {
 
 async function load({ keepView = false } = {}) {
   // next to the settings page as ../panel/ (the agent serves the panel there, so does the web demo)
-  if (!gridLib) gridLib = await import('../panel/grid.js');
-  if (!catalogRaw) catalogRaw = await (await fetch('/api/catalog')).json();
-  const res = await fetch('/api/settings');
-  // the version only with a body that was read whole: a version kept over the old settings would let a later Save write
-  // them back over a newer save (a Disconnect's new Wi-Fi key and block list among them)
-  const fresh = await res.json();
-  cfgVersion = res.headers.get('X-Config-Version');
+  const controller = new AbortController();
+  async function read(path) {
+    const res = await fetch(path, { signal: controller.signal });
+    if (!res.ok) throw new Error('Settings unavailable');
+    return { data: await res.json(), version: res.headers.get('X-Config-Version'), os: res.headers.get('X-PhoneBox-OS') };
+  }
+  // Fetch independent resources together. A timed out attempt must never overwrite the next one.
+  let timer, result;
+  try {
+    const deadline = new Promise((_, reject) => {
+      timer = setTimeout(() => { controller.abort(); reject(new Error('Settings timed out')); }, 20000);
+    });
+    result = await Promise.race([deadline, Promise.all([
+      gridLib || import('../panel/grid.js'),
+      catalogRaw || read('/api/catalog').then(reply => reply.data),
+      read('/api/settings'),
+    ])]);
+  } finally {
+    clearTimeout(timer);
+  }
+  const [grid, raw, reply] = result;
+  const fresh = reply.data;
+  if (!Array.isArray(raw?.widgets) || !Array.isArray(raw.templates) || !fresh || typeof fresh !== 'object' || Array.isArray(fresh))
+    throw new Error('Invalid settings response');
+  gridLib = grid;
+  catalogRaw = raw;
+  // Only use a version with its matching body. A partial read must not overwrite a newer save.
+  // A user can open the widget picker before the first /api/info poll completes.
+  osName = reply.os || osName;
+  cfgVersion = reply.version;
   cfg = fresh;
   takeMailSaved(cfg); // before the Mail rows are drawn
   fillDefaults();
@@ -7321,6 +7936,7 @@ async function load({ keepView = false } = {}) {
 // indicator stays until that save has fully finished
 let saving = null;
 function save() {
+  if (!$('startup').hidden) return Promise.resolve(false);
   if (saving) return saving;
   const btn = $('save');
   btn.classList.add('busy'); btn.setAttribute('aria-busy', 'true');
@@ -7536,7 +8152,7 @@ async function openChangelog() {
   $('modalBody').replaceChildren(title, body);
   $('modalClose').textContent = t('s.ha.close');
   onModalClose = () => { changelogRun++; $('modalClose').textContent = t('s.cancel'); $('updChangelog').focus(); };
-  $('modal').hidden = false;
+  showModal();
   $('modalClose').focus();
   let r, ok = false;
   try { const res = await fetch('/api/update/changelog'); ok = res.ok; r = await res.json(); } catch (_) { ok = false; } // no answer, or not JSON
@@ -8143,7 +8759,7 @@ function openCrop(url, look, { width, height }, use, opener) {
   $('modalClose').before(apply);
   onModalClose = () => { apply.remove(); $(opener)?.focus(); };
   draw();
-  $('modal').hidden = false;
+  showModal();
   frame.focus({ preventScroll: true });
 }
 async function sendPagePicture(id, method, body, type) {
@@ -8199,6 +8815,49 @@ $('whReload').onclick = whTry(() => postJson('/api/refresh?reload=1'), 'The pane
 $('whClear').onclick = async () => { if (!confirm(t('s.js.deletePushed'))) return; await fetch('/api/push', { method: 'DELETE' }); loadPushed(); };
 setInterval(loadPushed, 4000);
 $('citySearch').onkeydown = (e) => { if (e.key === 'Enter') searchCity(); };
+function clearJsonError() {
+  $('jsonErr').textContent = '';
+  $('jsonLocation').textContent = '';
+  $('json').removeAttribute('aria-invalid');
+  $('json').setAttribute('aria-label', tc('Settings JSON'));
+}
+// V8 sometimes supplies only the offending token and a quoted context.
+// Never render the engine message. Point to the character only when unambiguous.
+function jsonErrorOffset(message, value) {
+  const position = /\bposition (\d+)/i.exec(message);
+  if (position) return Math.min(value.length, Number(position[1]));
+  if (/unexpected end of JSON/i.test(message)) return value.length;
+  const token = /unexpected token ['"]([^'"])['"]/i.exec(message)?.[1];
+  if (token) {
+    const first = value.indexOf(token);
+    if (first >= 0 && first === value.lastIndexOf(token)) return first;
+    const excerpt = /, (?:\.\.\.)?"([\s\S]+?)"(?:\.\.\.)? is not valid JSON$/i.exec(message)?.[1];
+    if (excerpt && excerpt.includes(token) && excerpt.indexOf(token) === excerpt.lastIndexOf(token)) {
+      const base = value.indexOf(excerpt);
+      if (base >= 0 && base === value.lastIndexOf(excerpt)) return base + excerpt.indexOf(token);
+    }
+  }
+  return null;
+}
+function showJsonError(error, value, editing) {
+  const editor = $('json');
+  // Only show coordinates. Engine messages can quote private data from the paste.
+  $('jsonLocation').textContent = '';
+  const message = error instanceof SyntaxError ? tc('Invalid settings JSON.') : error.message;
+  const offset = error instanceof SyntaxError ? jsonErrorOffset(error.message, value) : null;
+  if (editing) editor.focus({ preventScroll: true });
+  if (offset !== null) {
+    const lines = value.slice(0, offset).split('\n');
+    $('jsonLocation').textContent = tcv('Line {line}, column {column}', { line: lines.length, column: lines[lines.length - 1].length + 1 });
+    if (editing) {
+      editor.setSelectionRange(offset, Math.min(value.length, offset + 1));
+    }
+  }
+  if (editing) editor.setAttribute('aria-invalid', 'true');
+  $('jsonErr').textContent = message;
+  $('jsonErr').scrollIntoView({ block: 'nearest' });
+}
+$('json').addEventListener('input', clearJsonError);
 $('applyJson').onclick = () => {
   try {
     const c = JSON.parse($('json').value);
@@ -8209,7 +8868,7 @@ $('applyJson').onclick = () => {
     forgetDeckPics();
     renderPages(); renderDeck(); renderRules(); renderCalendars(); renderFeeds(); renderCameras(); renderConsole(); renderNetAdapters(); renderPhones(); renderCharge(); bindForm(); changed(); toast(t('s.jsonLoaded'));
   }
-  catch (e) { $('jsonErr').textContent = e instanceof SyntaxError ? tc('Invalid settings JSON.') : e.message; }
+  catch (e) { showJsonError(e, $('json').value, true); }
 };
 $('save').title = (/Mac|iPhone|iPad/.test(navigator.platform) ? '⌘' : 'Ctrl+') + 'S';
 document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !$('modal').hidden) closeModal(); });
@@ -8368,7 +9027,8 @@ function buildIndex({ keepView = false } = {}) {
       for (const card of generalCards().filter((c) => c.dataset.area === area.id)) {
         const row = indexRow('#s/' + area.id + '/' + card.dataset.slug, card.dataset.slug, cardTitle(card));
         // names a card's heading leaves out (the tools a shared card covers) still find it
-        row.dataset.keywords = [card.dataset.keywords,card.dataset.slug].join(' ').toLowerCase();
+        const synonyms = { stocks: '주가 종목검색 티커', quotas: 'ai쿼터 gpt 사용량 토큰', display: '화면 글자 테마 시계 화면잠금 잠금시계 알림 진동', appearance: '모양 글꼴 유리 배경', kiosk: '화면잠금 잠금화면 꺼짐 화면유지', wifi: '페어링 qr코드 아이패드 ipad', conn: 'galaxy 갤럭시 휴대폰 USB', calendars: '달력 일정' };
+        row.dataset.keywords = [card.dataset.keywords,card.dataset.slug,synonyms[card.dataset.slug]].join(' ').toLowerCase();
         row.dataset.fields = [
           ...[...card.querySelectorAll('label[data-i18n],label > [data-i18n]')].map(x => x.textContent.trim())].join(' ').toLowerCase();
         items.append(row);
@@ -8439,9 +9099,10 @@ function revealIndexRow(row) {
 }
 
 function filterIndex(query) {
-  const needle = (query || '').trim().toLowerCase();
+  const needle = searchText(query);
   let shown = 0;
-  const direct = needle && [...document.querySelectorAll("#idxList a:not(.idx-off)")].some(a => a.textContent.toLowerCase().includes(needle) || a.dataset.keywords?.includes(needle));
+  const named = a => searchMatches(needle, a.textContent) || searchMatches(needle, a.dataset.keywords);
+  const direct = needle && [...document.querySelectorAll("#idxList a:not(.idx-off)")].some(named);
   document.querySelectorAll('#idxList .idx-group, #idxList .idx-rest').forEach((group) => {
     let visible = 0;
     const toggle = group.firstElementChild;
@@ -8449,8 +9110,8 @@ function filterIndex(query) {
     const matchesGroup = !needle || (toggle.textContent || '').toLowerCase().split(/\s+/).some((w) => w.startsWith(needle));
     group.querySelectorAll('a').forEach((a) => {
       // a row the page keeps off this system matches nothing, whatever it says
-      const hit = !a.classList.contains('idx-off') && (matchesGroup || (a.textContent || '').toLowerCase().includes(needle)
-        || (a.dataset.keywords || '').includes(needle) || (!direct && a.dataset.fields?.includes(needle)));
+      const hit = !a.classList.contains('idx-off') && (matchesGroup || named(a)
+        || (!direct && searchMatches(needle, a.dataset.fields)));
       a.hidden = !hit;
       if (hit) visible++;
     });
@@ -8464,16 +9125,19 @@ function filterIndex(query) {
   });
   const empty = $('idxEmpty');
   if (empty) empty.hidden = shown > 0 || !needle;
+  $('idxMatchCount').textContent = needle && shown ? t('s.editor.autoSize', { n: shown }) : '';
+  $('idxHintKey').hidden = !!needle;
 }
 
 function bindIndex() {
   const input = $('idxFilter');
   if (input) {
     document.addEventListener('keydown', e => {
-      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
+      if ($('modal').hidden && !e.isComposing && (e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
         e.preventDefault(); input.focus(); input.select();
       }
     });
+    $('idxHintKey').textContent = /Mac|iPad|iPhone/.test(navigator.platform) ? '⌘ K' : 'Ctrl K';
     const menu = $('mobileIndex');
     function expand(on) {
       menu.setAttribute('aria-expanded',String(on));
@@ -8486,6 +9150,10 @@ function bindIndex() {
     $('idxList').addEventListener('click',e=>{if(e.target.closest('a')) expand(false);});
     input.setAttribute('aria-keyshortcuts','Meta+k Control+k');
     input.addEventListener('keydown', e => {
+      if (e.key === 'ArrowDown' && !e.isComposing) {
+        const first = [...$('idxList').querySelectorAll('a')].find(a => a.getClientRects().length);
+        if (first) { e.preventDefault(); first.focus(); }
+      }
       if (e.key === 'Enter' && !e.isComposing && input.value.trim()) {
         const first = [...$('idxList').querySelectorAll('a')].find(a => a.getClientRects().length);
         if (first) { e.preventDefault(); input.value = ''; filterIndex(''); first.click(); }
@@ -8507,6 +9175,7 @@ function route({ keepView = false } = {}) {
   document.querySelectorAll('section').forEach((s) => s.classList.toggle('on', s.id === id));
   applyFocus(focused ? r : null, keepView);
   markIndex({ reveal: !keepView });
+  if (id === 'pages' && !keepView && cfg?.pages && $('palette') && catalog?.widgets) renderPalette(true);
   if (id === 'webhooks') loadPushed();
   if (focused && !keepView) window.scrollTo(0, 0);
   fitLeads();
@@ -8527,8 +9196,32 @@ buildIndex();
 route();
 measureHeader();
 fitLeads();
-load();
-setInterval(loadInfo, 5000);
+async function startEditor() {
+  const overlay = $('startup'), retry = $('startupRetry'), state = overlay.querySelector('[role=status]');
+  const retried = !retry.hidden;
+  retry.hidden = true;
+  state.removeAttribute('data-i18n');
+  state.textContent = t('w.loading');
+  try {
+    await load();
+    document.body.classList.remove('starting');
+    $('hdr').removeAttribute('inert');
+    document.querySelector('.layout').removeAttribute('inert');
+    overlay.hidden = true;
+    // The initial route was resolved while the form was inert. Restore the same
+    // focus target a hash change would use now that its controls are interactive.
+    const opened = currentRoute();
+    if (!opened.legacy && opened.area !== 'layout') cardBySlug(opened.slug)?.focus({ preventScroll: true });
+    else if (retried) $('idxFilter').focus({ preventScroll: true });
+    setInterval(loadInfo, 5000);
+  } catch (_) {
+    state.textContent = tc('Could not load settings. Check the computer connection and try again.');
+    retry.hidden = false;
+    retry.focus({ preventScroll: true });
+  }
+}
+$('startupRetry').onclick = startEditor;
+startEditor();
 </script>
 </body>
 </html>

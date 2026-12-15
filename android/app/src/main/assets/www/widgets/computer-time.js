@@ -59,6 +59,7 @@ W['computer-time'] = {
       box.querySelector('.empty')?.remove();
       if (why) { body.replaceChildren(); box.append(h('div', 'empty', t(why))); return; }
       toggle.textContent = t(period === 'week' ? 'w.computerTime.week' : 'w.computerTime.today') + ' ⇄';
+      toggle.setAttribute('aria-label', t('w.computerTime.title') + ', ' + t(period === 'week' ? 'w.computerTime.week' : 'w.computerTime.today'));
       const p = data[period], list = h('div', 'cpt-list', ...p.apps.map((a) => appRow(a, p.apps[0].sec)));
       const scrolled = body.querySelector('.cpt-list')?.scrollTop || 0;
       body.classList.toggle('no-chart', !data.days);

@@ -65,7 +65,7 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
     "strings": {"w.microphoneMuted":"ミュート中","w.microphoneUnmuted":"ミュート解除"}
   },
   "ko": {
-    "catalog": {"Mute only":"음소거만","Microphone gain, mute and live activity, with a Mute only layout.":"마이크 게인, 음소거 및 실시간 활동을 표시하며 음소거만 레이아웃도 제공합니다."},
+    "catalog": {"Mute only":"음소거만","Microphone gain, mute and live activity, with a Mute only layout.":"입력 음량과 음소거를 조절하고 소리가 들어오는지 확인합니다. 음소거 버튼만 표시할 수도 있습니다."},
     "strings": {"w.microphoneMuted":"음소거됨","w.microphoneUnmuted":"음소거 해제됨"}
   },
   "id": {

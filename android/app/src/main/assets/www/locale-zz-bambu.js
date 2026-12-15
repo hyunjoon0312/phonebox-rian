@@ -966,7 +966,7 @@ window.PhoneBoxLocaleData = Object.assign(pbBambuMerge(window.PhoneBoxLocaleData
       "A picture now and then": "가끔 이미지 표시",
       "Live pictures": "실시간 이미지",
       "Bambu Lab printer": "Bambu Lab 프린터",
-      "Bambu Lab printers on your network: progress, time left and finish time, layer and temperatures. Set them up in Settings › General › Bambu Lab printers (see docs/BAMBU.md).": "네트워크의 Bambu Lab 프린터: 진행률, 남은 시간과 완료 시각, 레이어, 온도. 설정 › 일반 › Bambu Lab 프린터에서 설정하세요 (docs/BAMBU.md 참고).",
+      "Bambu Lab printers on your network: progress, time left and finish time, layer and temperatures. Set them up in Settings › General › Bambu Lab printers (see docs/BAMBU.md).": "출력 진행률, 예상 완료 시각, 현재 레이어와 온도를 확인합니다.",
       "Printer name (empty = all printers)": "프린터 이름 (비우면 모든 프린터)",
       "Show the file name": "파일 이름 표시",
       "Show the temperatures": "온도 표시"

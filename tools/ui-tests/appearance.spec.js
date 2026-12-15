@@ -92,6 +92,32 @@ test('default sheen and glass preset have distinct gradients without backdrop bl
   expect(await css(note,'backgroundImage')).toBe(noteColour);
 });
 
+for (const theme of ['default', 'white']) {
+  test('shortcut tints survive the shared sheen in ' + theme, async ({page}) => {
+    await page.setViewportSize({width:760,height:360});
+    const shortcuts=['#ef4444','#22c55e','#0ea5e9'].map((color,i)=>({
+      id:'s'+i,label:'Key '+i,cmd:'builtin:mute',color,toggle:i===1
+    }));
+    await show(page,{display:{theme},shortcuts,pages:[{id:'grid',title:'Grid',widgets:[
+      {id:'note',type:'note',x:0,y:0,w:3,h:6,options:{text:'Sample'}},
+      {id:'deck',type:'shortcuts',x:3,y:0,w:7,h:2,options:{columns:3}},
+      {id:'single',type:'button',x:10,y:0,w:2,h:2,options:{id:'s0'}}
+    ]}]});
+    const keys=page.locator('.w-shortcuts .key');
+    await expect(keys).toHaveCount(3);
+    for (const size of [{width:760,height:360},{width:1194,height:834}]) {
+      await page.setViewportSize(size);
+      const backgrounds=await keys.evaluateAll(nodes=>nodes.map(node=>getComputedStyle(node).backgroundImage));
+      expect(new Set(backgrounds).size).toBe(3);
+      expect(await css(page.locator('.w-button .key'),'backgroundImage')).toBe(backgrounds[0]);
+      // A change of the configured color must actually change the paint.
+      await keys.first().evaluate(node=>node.style.setProperty('--k','#22c55e'));
+      expect(await css(keys.first(),'backgroundImage')).toBe(backgrounds[1]);
+      await keys.first().evaluate(node=>node.style.setProperty('--k','#ef4444'));
+    }
+  });
+}
+
 test('glass keeps explicit border and shadow choices',async({page})=>{
   await show(page,{display:{appearance:{style:'glass',border:false,shadow:false}}});
   await expect(page.locator('.w-note')).toHaveAttribute('data-widget-surface','glass');

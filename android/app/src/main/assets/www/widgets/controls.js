@@ -378,7 +378,9 @@ const holdLabel = (power) => (power === 'sleep' ? tp('Hold: sleep') : power === 
 function hold(box, options, power = null) {
   const b = h('button', 'deck-hold', holdLabel(power)); b.type = 'button';
   b.disabled = true;
-  const status = h('div', 'deck-caption', power ? tp('Hold for 2 seconds') : tp('Release to restore the microphone')); box.append(b, status);
+  const status = h('div', 'deck-caption', power ? '' : tp('Release to restore the microphone'));
+  status.setAttribute('role', 'status');
+  box.append(b, status);
   let held = false, lease = null, timer = 0, renewal = 0, device = null;
   const end = async () => {
     held = false; clearTimeout(timer); clearInterval(renewal); b.classList.remove('held');
@@ -411,9 +413,14 @@ function hold(box, options, power = null) {
     render(data) {
       device = options.device || data.audio?.devices?.find(d => d.direction === 'input' && d.default)?.id;
       b.disabled = power ? !data.allowPower : !device;
-      if (b.disabled) status.textContent = power ? tp('Enable power controls in desktop settings')
-        : audioUnavailable(data) ? data.audio.error || tp('Audio is unavailable on this computer')
-        : onlyOnWindows(data) ? tp('Microphone control is only on Windows for now') : tp('No microphone is available');
+      if (power) {
+        if (b.disabled && status.textContent) status.textContent = '';
+      } else {
+        const hint = !b.disabled ? tp('Release to restore the microphone')
+          : audioUnavailable(data) ? data.audio.error || tp('Audio is unavailable on this computer')
+          : onlyOnWindows(data) ? tp('Microphone control is only on Windows for now') : tp('No microphone is available');
+        if (hint !== status.textContent) status.textContent = hint;
+      }
     },
     destroy() { end(); observer?.disconnect(); window.removeEventListener('blur', end); document.removeEventListener('visibilitychange', visibility); },
   };
@@ -917,6 +924,7 @@ export function registerDeckWidget(type, title, mode = type) {
     needs: ['tick'],
     create(box, { o, page, w, at }) {
       box.classList.add('control-deck');
+      box.dataset.offline = tp('Computer connection unavailable');
       const heading = h('div', 'w-title', o.title || en(title));
       heading.hidden = mode === 'remote' && o.hideTitle === true;
       box.append(heading);
@@ -954,12 +962,26 @@ export function registerDeckWidget(type, title, mode = type) {
         box.append(button(tp('Display off'), () => deckCommand('monitor-off')));
       }
       else if (mode === 'power') {
-        const group = h('div', 'deck-power-grid'); box.append(group);
+        const hint = h('div', 'deck-caption deck-power-hint');
+        const group = h('div', 'deck-power-grid');
+        group.setAttribute('role', 'group');
+        box.append(hint, group);
         // each button can be hidden in the widget's options (#1308); saved widgets default sleep/restart/shutdown to shown and hibernate to hidden
         const shown = ['sleep', 'restart', 'shutdown', 'hibernate'].filter(action =>
           action === 'hibernate' ? o.showHibernate === true : o['show' + action[0].toUpperCase() + action.slice(1)] !== false);
         const components = shown.map(action => { const item = h('div', 'deck-power-item'); group.append(item); return hold(item, o, action); });
-        component = { render(data) { components.forEach(c => c.render(data)); }, destroy() { components.forEach(c => c.destroy()); } };
+        component = {
+          render(data) {
+            const text = !shown.length ? t('w.unavailable')
+              : data.allowPower ? tp('Hold for 2 seconds') : tp('Enable power controls in desktop settings');
+            if (hint.textContent !== text) {
+              hint.textContent = text;
+              group.setAttribute('aria-label', text);
+            }
+            components.forEach(c => c.render(data));
+          },
+          destroy() { components.forEach(c => c.destroy()); },
+        };
       } else if (mode === 'duck') {
         let enabled = false; const b = button(t('w.enableDucking'), () => deckCommand('duck', { op: enabled ? 'off' : 'on', value: o.level ?? 25 })); box.append(b);
         render = data => { enabled = data.ducking; b.textContent = enabled ? t('w.disableDucking') : t('w.enableDucking'); b.setAttribute('aria-pressed', String(enabled)); };

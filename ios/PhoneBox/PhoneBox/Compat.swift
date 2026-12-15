@@ -6,17 +6,17 @@ import SwiftUI
 /// `LabeledContent` replacement: a title on the left, its value on the right.
 struct InfoRow: View {
     @Environment(\.sizeCategory) private var sizeCategory
-    let title: String
+    let title: LocalizedStringKey
     let value: String
 
-    init(_ title: String, value: String) {
+    init(_ title: LocalizedStringKey, value: String) {
         self.title = title
         self.value = value
     }
 
     var body: some View {
         Group {
-            if sizeCategory.isAccessibilityCategory {
+            if sizeCategory.isAccessibilityCategory || value.count > 36 {
                 VStack(alignment: .leading, spacing: 4) {
                     Text(title)
                     Text(value).foregroundStyle(.secondary)
@@ -51,16 +51,6 @@ struct CompatNavigation<Content: View>: View {
 }
 
 extension View {
-    /// A pairing confirmation sheet stays compact on iPhone and can expand on iPad.
-    @ViewBuilder
-    func presentationDetentsCompat() -> some View {
-        if #available(iOS 16, *) {
-            presentationDetents([.medium, .large])
-        } else {
-            self
-        }
-    }
-
     /// Medium/large sheet detents on iOS 16+; a full sheet on iOS 15.
     @ViewBuilder
     func compatMediumLargeDetents() -> some View {

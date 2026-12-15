@@ -86,7 +86,10 @@ public sealed class CalendarMonitor(ConfigStore config, ILogger<CalendarMonitor>
             }
         }
         foreach (var gone in _lastGood.Keys.Except(sources.Select(s => s.Url)).ToList()) _lastGood.Remove(gone);
-        _snap = new(events.OrderBy(e => e.Start).ThenBy(e => e.Title).ToList(), DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(), errors);
+        // An empty list of sources is not a successful check of an empty calendar.
+        // Agenda, Next up and Focus gap use zero to offer setup or a manual timer.
+        var updated = sources.Count == 0 ? 0 : DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
+        _snap = new(events.OrderBy(e => e.Start).ThenBy(e => e.Title).ToList(), updated, errors);
         if (sources.Count > 0) log.LogInformation("calendars: {Count} events{Errors}", events.Count, errors.Count > 0 ? "; " + string.Join("; ", errors) : "");
     }
 

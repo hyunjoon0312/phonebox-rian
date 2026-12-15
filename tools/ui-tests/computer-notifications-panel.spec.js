@@ -75,7 +75,7 @@ test('clearing the inbox removes the computer notifications too', async ({ page 
     main.handleEvent({ kind: 'notify', data: { title: 'Computer', text: 'Transient', source: 'computer' } });
   });
 
-  const clearBtn = page.locator('.w-inbox .mini-btn');
+  const clearBtn = page.locator('.w-inbox').getByRole('button', { name: 'Clear', exact: true });
   await clearBtn.click();
 
   // Clear empties the list, the computer's session-only notifications included
