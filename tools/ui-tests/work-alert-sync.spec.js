@@ -4,6 +4,12 @@ const scope = '84b33dc63a2d49f79f194ca620bb049b';
 const request = { tool:'claude', id:'inbox-test', title:'홈 카드 검토', status:'waiting', since:1912000000000 };
 const initial = () => ({ scope, version:0, read:[] });
 
+// Compute the legacy marker independently of the panel so upgrades keep matching old dismissals.
+function inputMarker({tool, id, since}) {
+  const key = [tool, id, 'input', since].join('/');
+  return Array.from(key).reduce((n, c) => Math.imul(n ^ c.charCodeAt(0), 16777619), 2166136261).toString(36);
+}
+
 async function openPanel(page, post, width = 760, height = 360) {
   await page.setViewportSize({width,height});
   await page.goto('/panel/style.css');
@@ -102,6 +108,40 @@ test('iPad dismissal clears the Galaxy queue and both clocks without answering t
   } finally {await galaxy.close();}
 });
 
+test('a polling tablet refreshes an open inbox once when a newer read version arrives', async ({ page }) => {
+  await openPanel(page, () => { throw Error('Unexpected write'); }, 1194, 834);
+  await update(page, initial());
+  await prompt(page).click();
+  await expect(message(page)).toHaveCount(1);
+  await page.evaluate(id => {
+    const original = window.fetch;
+    window.reads = 0;
+    window.fetch = (url, init) => {
+      if (String(url) !== '/agent/api/work') return original(url, init);
+      window.reads++;
+      return new Promise(resolve => {
+        window.reply = () => resolve(Response.json({...m.D.work, alerts: {...m.D.work.alerts, version: 1, read: [id]}}));
+      });
+    };
+    window.stateWithVersion = workAlertVersion => m.applyState({host:'Tests', macSession:{locked:false}, workAlertVersion});
+    stateWithVersion(undefined);
+    stateWithVersion(0);
+    window.onAgentStream('open');
+    stateWithVersion(1);
+    window.onAgentStream('close');
+  }, inputMarker(request));
+  expect(await page.evaluate(() => window.reads)).toBe(0);
+  await page.evaluate(() => { stateWithVersion(1); stateWithVersion(1); });
+  await expect.poll(() => page.evaluate(() => window.reads)).toBe(1);
+  await expect(message(page)).toHaveCount(1);
+  await page.evaluate(() => window.reply());
+  await noWaiting(page);
+  await expect(page.locator('.queue-empty')).toHaveText('확인할 알림 없음');
+  await page.evaluate(() => { stateWithVersion(1); stateWithVersion(0); });
+  expect(await page.evaluate(() => window.reads)).toBe(1);
+  expect(await page.evaluate(() => window.commands)).toEqual([]);
+});
+
 test('an existing local dismissal migrates only the matching live event and waits through a disconnect', async ({page})=>{
   const calls=[];
   await openPanel(page,(url)=>{
@@ -192,8 +232,7 @@ test('a banner opens its request and a remote dismissal retires an already visib
   const current={...request,since:request.since+1};
   await update(page,snapshot,[current]);
   await expect(toast).toHaveClass(/\bon\b/);
-  const key=[current.tool,current.id,'input',current.since].join('/');
-  const id=Array.from(key).reduce((n,c)=>Math.imul(n^c.charCodeAt(0),16777619),2166136261).toString(36);
+  const id=inputMarker(current);
   await update(page,{...snapshot,version:2,read:[...snapshot.read,id]},[current]);
   await noWaiting(page);
   await expect(toast).not.toHaveClass(/\bon\b/);

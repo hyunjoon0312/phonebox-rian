@@ -833,6 +833,8 @@ object State(IServiceProvider sp, long? ev, bool includeAndroid = true, string? 
         os = AppPaths.Os, // the Trackpad's gesture vibration is only for the computers that act on a gesture (macOS)
         cfgVersion = sp.GetRequiredService<ConfigStore>().CachedVersion.ToString(), // from the stat cache: no stat per frame (#1620)
         pushVersion = push.Version,
+        // Polling panels can notice a dismissal without transferring the read list on every tick.
+        workAlertVersion = workAlerts.Snapshot.Version,
         evSeq = push.Seq,
         events = ev is { } since ? push.Since(since).Where(e => e.Reaches(device)).ToList() : [],
         pc = sp.GetRequiredService<SystemMonitor>().Read(), // a panel reads it: GPU data is wanted (#1474)

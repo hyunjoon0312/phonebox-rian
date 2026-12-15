@@ -33,6 +33,29 @@ async function openClock(page, language = 'ko') {
 }
 const show = (page, providers) => page.evaluate(data => window.showUsage(data), providers);
 
+test('the clock hides unavailable phone battery readings and keeps a real zero', async ({ page }) => {
+  await page.addInitScript(() => {
+    window.reading = { level: -1 };
+    window.Android = { transport: () => 'wifi', battery: () => JSON.stringify(window.reading) };
+  });
+  await openClock(page);
+  await show(page, []);
+  const summary = page.locator('.clock-summary');
+  await expect(summary).toBeVisible();
+  await expect(summary.locator('.clock-battery')).toHaveCount(0);
+  await summary.click();
+  const details = page.locator('.clock-details');
+  await expect(details).toBeVisible();
+  for (const reading of [{}, {level: null}, {level: 101}, {level: 0}, {level: 83, plugged: true}, {level: -1}]) {
+    await page.evaluate(value => { window.reading = value; window.showUsage([]); }, reading);
+    for (const root of [summary, details]) {
+      const level = root.locator('.clock-battery');
+      if (reading.level === 0 || reading.level === 83) await expect(level).toContainText(reading.level + '%');
+      else await expect(level).toHaveCount(0);
+    }
+  }
+});
+
 test('clock summary and its live details distinguish zero from a weekly-only reading', async ({ page }) => {
   await openClock(page);
   await show(page, [claude, codex]);

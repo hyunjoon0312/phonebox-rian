@@ -1123,7 +1123,12 @@ export function wxBlock(opts = {}) {
 // ---------------------------------------------------------------- status line (clock widget)
 export function phoneBattery() {
   if (!bridge) return '';
-  try { const b = JSON.parse(bridge.battery()); return rich(`📱 ${b.level}%${b.plugged ? ' ⚡' : ''}`); } catch (_) { return ''; }
+  try {
+    const b = JSON.parse(bridge.battery());
+    // iOS reports -1 while the battery reading is unavailable. Zero is a valid reading.
+    if (!Number.isFinite(b?.level) || b.level < 0 || b.level > 100) return '';
+    return rich(`📱 ${b.level}%${b.plugged ? ' ⚡' : ''}`);
+  } catch (_) { return ''; }
 }
 
 export function quotaProviders() { return D.quotas?.providers || []; }
@@ -5050,7 +5055,7 @@ export async function loadLlamaSwap() {
   }
 }
 
-let workEpoch = 0;
+let workEpoch = 0, pendingAlertRefresh = null;
 export function applyWork(w) {
   workEpoch++;
   D.work = w;
@@ -5161,6 +5166,12 @@ export function applyState(s, replayGen = null) {
   D.state = s;
   updateMacSession(s.macSession);
   media = shownMedia;
+  // A streaming phone receives the new work frame directly. A polling tablet
+  // only needs an early read when another panel changed its inbox.
+  if (online && !s.macSession?.locked && !streaming() && !pendingAlertRefresh &&
+      s.workAlertVersion > D.work?.alerts?.version && s.workAlertVersion > alertInbox().version) {
+    pendingAlertRefresh = loadWork().finally(() => { pendingAlertRefresh = null; });
+  }
   setOnline(true);
   if (s.cfgVersion !== undefined && cfgVersion !== null && s.cfgVersion !== cfgVersion) loadConfig();
   if (s.pushVersion !== undefined && s.pushVersion !== pushVersion) loadPush();
@@ -5280,8 +5291,13 @@ export async function poll() {
     catch (_) { if (!streaming()) { setOnline(false); pollFails++; } }
   } else pollFails = 0; // the live stream answers
   polling = false;
-  // iOS polls rather than streaming. Shorten only the wait for a Mac unlock.
-  pollTimer = setTimeout(poll, macClock && !pollFails && !streaming() ? 225 : pollWait(pollFails));
+  // Keep the faster cadence confined to a locked Mac or an open, shared inbox.
+  let delay = pollWait(pollFails);
+  if (!pollFails && !streaming()) {
+    if (macClock) delay = 225;
+    else if (D.state?.workAlertVersion != null && document.querySelector('.queue-dialog')) delay = 400;
+  }
+  pollTimer = setTimeout(poll, delay);
 }
 
 // The status pulses (session dots, OBS LED, on-air sign, dictation mic, radio equalizer) are stepped here, not by CSS animations:
