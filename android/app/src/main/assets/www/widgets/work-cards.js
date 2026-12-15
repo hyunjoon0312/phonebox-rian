@@ -1,7 +1,8 @@
 import { W } from '../registry.js';
-import { desktop, pcKey } from './desk.js';
+import { desktop } from './desk.js';
+import { alertInbox, alertRead, markAlerts, sessionAlertKey } from './work-alerts.js';
 import { deckState } from './controls.js';
-import { store, D, PREVIEW, agentClock, ago, api, bridge, cfg, gotoPageRef, h, haptic, icon, online, pages, t, toast } from '../main.js';
+import { D, PREVIEW, agentClock, ago, api, bridge, cfg, gotoPageRef, h, haptic, icon, online, pages, t, toast } from '../main.js';
 
 const label = (key, vars) => t('s.work.' + key, vars);
 const hasCommand = id => cfg.shortcuts?.some(s => s.id === id);
@@ -57,35 +58,10 @@ export function registerWorkCards(sessionDetails) {
     root.classList.add(alerts ? 'work-notice' : 'orca-widget');
     const list = h('div', 'work-rows');
     const details = hasAlerts ? sessionDetails() : null;
-    // Keep acknowledgements on this panel. Store identifiers as digests, not session titles or repo names.
-    const digest = text => Array.from(text).reduce((n,c)=>Math.imul(n^c.charCodeAt(0),16777619),2166136261).toString(36);
-    const scope = () => 'desk-seen:'+pcKey();
-    let savedFor, dismissed, tasks = [], loading = false, nextCheck = 0;
-    function readSeen() {
-      if (savedFor===scope()) return;
-      if (savedFor) closeQueue();
-      savedFor=scope();
-      dismissed=new Set(PREVIEW ? [] : store.get(savedFor,[]));
-    }
+    let inbox, tasks = [], loading = false, nextCheck = 0;
     function dismiss(...items) {
-      readSeen();
-      for (const item of items) dismissed.add(digest(item.key));
-      saveSeen();
+      markAlerts(items.map(item => item.key));
     }
-    function saveSeen() {
-      // Preserve a large batch for this visit, but keep storage bounded.
-      const keep = [...dismissed].slice(-100);
-      if (!PREVIEW) store.set(savedFor,keep);
-      draw();
-      if (!PREVIEW) window.dispatchEvent(new CustomEvent('phonebox-work-seen', {detail:root}));
-    }
-    function onSeen(event) {
-      if (event.detail === root) return;
-      dismissed = new Set(store.get(scope(), []));
-      undo = [];
-      draw();
-    }
-    if (hasAlerts) window.addEventListener('phonebox-work-seen',onSeen);
     async function checkTasks() {
       if (!hasAlerts || loading || PREVIEW || !online || D.state?.macSession?.locked || Date.now()<nextCheck) return;
       if (!pages.some(p=>p.widgets?.some(w=>w.type==='task-runner'))) return;
@@ -146,7 +122,7 @@ export function registerWorkCards(sessionDetails) {
       const count = list.firstElementChild?.classList.contains('work-entry') ? list.childElementCount : 0;
       list.classList.toggle('fitted', count > 0);
       if (!count) {
-        list.classList.remove('lead-session');
+        list.classList.remove('lead-session', 'large-rows');
         list.style.removeProperty('--orca-columns');
         list.style.removeProperty('--orca-height');
         return;
@@ -166,12 +142,18 @@ export function registerWorkCards(sessionDetails) {
       const preferred = fit(width, (wide ? (count > 6 ? 200 : 244) : 166) * scale);
       const needed = Math.ceil(count / rows);
       const required = needed <= maxColumns ? needed : Math.ceil(count / maxRows);
-      const columns = Math.min(maxColumns, Math.max(preferred, required));
-      const visible = Math.min(maxRows, Math.ceil(count / columns));
+      // Use the full width on narrow phones at large text sizes. Stack
+      // three whole cards in portrait when there is room, otherwise snap
+      // to two rows. In landscape only the leading card needs both columns.
+      const largeRows = hub && count === 3 && scale >= 1.6 && !wide ? fit(height, 26 * scale + 3) : 0;
+      const stacked = largeRows >= 2 && width < 178 * scale;
+      const columns = stacked ? 1 : largeRows >= 2 ? 2 : Math.min(maxColumns, Math.max(preferred, required));
+      const visible = Math.min(largeRows >= 2 ? largeRows : maxRows, Math.ceil(count / columns));
       const limit = wide ? Math.min(112, Math.max(96, (height - 2 * gap) / 3)) : 164;
       const cardHeight = Math.min(limit * scale, (height - (visible - 1) * gap) / visible);
       list.style.setProperty('--orca-columns', columns);
       list.style.setProperty('--orca-height', cardHeight + 'px');
+      list.classList.toggle('large-rows', largeRows >= 2);
       list.classList.toggle('lead-session', hub && count === 3 && columns === 2 && visible === 2);
     }
 
@@ -251,7 +233,7 @@ export function registerWorkCards(sessionDetails) {
     function openQueue() {
       if (PREVIEW || sheet || !online || D.state?.macSession?.locked || (!hub && !queue.length)) return;
       filter = 'all';
-      const close = button(label('close'), icon('x'), closeQueue);
+      const close = button(label('close'), t('panel.close'), closeQueue);
       const heading = h('h2');
       const tabs = ['all','input','failed','done'].map(kind => {
         const tab = button(label(kind), '', () => {
@@ -266,17 +248,17 @@ export function registerWorkCards(sessionDetails) {
       const clear = button(label('clear'), label('clear'), () => {
         if (pending) return;
         if (undo.length) {
-          undo.forEach(key => dismissed.delete(key));
+          const keys = undo;
           undo = [];
-          saveSeen();
+          markAlerts(keys, false);
         } else {
           const completed = queue.filter(item => item.kind === 'done');
-          undo = completed.map(item => digest(item.key));
+          undo = completed.map(item => item.key);
           dismiss(...completed);
         }
-        (footer.hidden ? close : clear).focus({preventScroll:true});
+        (clear.hidden ? close : clear).focus({preventScroll:true});
       });
-      const footer = h('div', 'queue-foot', h('span', null, label('local')), clear);
+      const footer = h('div', 'queue-foot', h('span', null, label(inbox?.scope ? 'shared' : 'local')), clear);
       const dialog = h('div', 'queue-dialog', h('div','queue-top', heading, close),
         h('div', 'queue-tabs', tabs), rows, footer);
       dialog.setAttribute('role', 'dialog');
@@ -333,7 +315,8 @@ export function registerWorkCards(sessionDetails) {
       rows.setAttribute('aria-busy', String(!!pending));
       rows.replaceChildren(...children);
       rows.scrollTop = top;
-      footer.hidden = !undo.length && (!counts.done || !['all','done'].includes(filter));
+      clear.hidden = !undo.length && (!counts.done || !['all','done'].includes(filter));
+      footer.hidden = clear.hidden && (!inbox?.scope || !visible.length);
       clear.textContent = undo.length ? label('undo') : label('clear') + ' ' + counts.done;
       clear.setAttribute('aria-label', clear.textContent);
       clear.disabled = !!pending;
@@ -341,28 +324,33 @@ export function registerWorkCards(sessionDetails) {
         const target = children.find(el => el.dataset.key === old.dataset.key) || children[Math.min(index,children.length-1)];
         const next = target?.children[old.lastElementChild === focused ? 1 : 0];
         (next && !next.disabled ? next : close).focus({preventScroll:true});
-      } else if (focused === clear && footer.hidden) close.focus();
+      } else if (focused === clear && clear.hidden) close.focus();
     }
 
     function finish(message) {
       if (gone || !pending) return;
       clearTimeout(timer);
-      const reviewed = !message && hasAlerts && pending.id === 'orca-session-open-completed' &&
-        queue.find(item => item.orca?.reviewId === pending.value && item.kind === 'done');
+      // The receipt belongs to the item actually tapped. A newer prompt in
+      // this same terminal may already have replaced it in the live queue.
+      const { alertKey, owner } = pending;
       pending = null;
       if (message) toast(message, 'err');
-      else closeQueue();
-      if (reviewed) dismiss(reviewed);
-      else draw();
+      else {
+        closeQueue();
+        if (alertKey && owner === alertInbox()) markAlerts([alertKey]);
+      }
+      draw();
     }
 
     // One request per tap. The adapter verifies the exact completion token before
     // focusing and acknowledging. A timeout never schedules a second focus.
-    function request(id, value) {
+    function request(id, value, item) {
       if (PREVIEW || pending || !online || D.state?.macSession?.locked || !hasCommand(id)) return;
       if (value != null && (!current(snapshot()) || !validId(value))) return;
       haptic();
-      const ticket = pending = { id, value, after: receipt()?.at || 0, stamp: snapshot()?.updatedAt };
+      const alertKey = item && ['input', 'done'].includes(item.kind) ? item.key : null;
+      const ticket = pending = { id, value, alertKey, owner: alertKey && alertInbox(),
+        after: receipt()?.at || 0, stamp: snapshot()?.updatedAt };
       timer = setTimeout(() => finish(label('slow')), 12000);
       draw();
       const path = '/run/' + id + (value == null ? '' : '?value=' + value);
@@ -392,7 +380,7 @@ export function registerWorkCards(sessionDetails) {
         const kind = s.status === 'waiting' ? 'input' : s.status === 'failed' ? 'failed'
           : s.status === 'completed' && s.since > agentClock() - 900000 ? 'done' : null;
         if (!kind) continue;
-        items.push({ kind, key: [s.tool, s.id, kind, s.since].join('/'), title: details.titleOf(s) || s.tool,
+        items.push({ kind, key: sessionAlertKey(s, kind), title: details.titleOf(s) || s.tool,
           sub: [details.folderOf(s), details.toolTitle(s.tool)].filter(Boolean).join(' · '), session: s, when: s.since || 0 });
       }
       const gh = D.work?.github;
@@ -403,8 +391,10 @@ export function registerWorkCards(sessionDetails) {
       }
       for (const task of tasks) items.push({kind:'failed',key:'task/'+task.id+'/'+task.startedAt,
         title:task.name,sub:task.state,when:task.startedAt,task});
-      readSeen();
-      return items.filter(item => !dismissed.has(digest(item.key))).sort(byPriority);
+      const currentInbox = alertInbox();
+      if (inbox && inbox !== currentInbox) closeQueue();
+      inbox = currentInbox;
+      return items.filter(item => !alertRead(item.key, inbox)).sort(byPriority);
     }
 
     function activate(item) {
@@ -414,7 +404,7 @@ export function registerWorkCards(sessionDetails) {
         if (s.canOpen === false) return;
         if (!current(snapshot())) { draw(); return; }
         return item.kind === 'done' && validId(s.reviewId) && hasCommand('orca-session-open-completed')
-          ? request('orca-session-open-completed', s.reviewId) : request('orca-session-select', s.id);
+          ? request('orca-session-open-completed', s.reviewId, item) : request('orca-session-select', s.id, item);
       }
       if (item.task || (item.pr && D.state?.os==='macos')) {
         desktop(item.task?'log':'pr',item.task?.id||item.sub).then(ok=>{if(ok&&!gone) dismiss(item);});
@@ -424,7 +414,7 @@ export function registerWorkCards(sessionDetails) {
         const live = D.work?.sessions?.find(s => s.id === item.session.id && s.tool === item.session.tool);
         if (live) {
           details.openDetails(live);
-          if (item.kind==='done') dismiss(item);
+          dismiss(item);
         }
       } else if (item.pr) {
         if (bridge?.openGitHubPullRequest && !PREVIEW) bridge.openGitHubPullRequest(item.pr.repo, item.pr.number);
@@ -467,7 +457,10 @@ export function registerWorkCards(sessionDetails) {
         const glyph = {input:'message-square', running:'play', done:'circle-check'}[kind];
         return h('span', 'orca-count ' + kind, icon(glyph), h('span', null, label(text)), h('b', null, count));
       });
-      const heading = [icon('monitor'), h('span', 'orca-title', label('orcaTitle'))];
+      // Preserve the translated word order. On very narrow headings only
+      // the brand remains visible, with the full name still on the button.
+      const title = label('orcaTitle').split(/(Orca)/).map(part => part === 'Orca' ? part : h('span', null, part));
+      const heading = [icon('monitor'), h('span', 'orca-title', title)];
       if (hub && !expand.disabled) heading.push(icon('chevron-right'));
       expand.replaceChildren(...heading, ...badges);
       if (!hub) expand.append(icon('chevron-right'));
@@ -610,6 +603,18 @@ export function registerWorkCards(sessionDetails) {
       }
     }
     draw();
-    return { update: sync, destroy() { gone = true; window.removeEventListener('phonebox-work-seen',onSeen); resize?.disconnect(); closeQueue(); clearTimeout(timer); details?.close(); } };
+    return {
+      update: sync,
+      openAlert(key) {
+        if (!hasAlerts || gone || pending || !online || D.state?.macSession?.locked) return false;
+        if (document.querySelector('.session-backdrop') && !sheet) return false;
+        const item = key && queue.find(row => row.key === key);
+        if (!queue.length || (key && !item)) return false;
+        if (item) choose(item);
+        else openQueue();
+        return true;
+      },
+      destroy() { gone = true; resize?.disconnect(); closeQueue(); clearTimeout(timer); details?.close(); }
+    };
   }
 }

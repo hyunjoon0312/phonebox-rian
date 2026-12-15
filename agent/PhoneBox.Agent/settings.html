@@ -322,7 +322,7 @@ input[type=color] { width: 42px; height: 34px; border: 1px solid var(--line); bo
 .custom-icon-preview { width: 30px; height: 30px; object-fit: contain; border-radius: 6px; background: var(--panel-2); }
 
 /* smart stack builder in inspector */
-.stack-list { display: flex; flex-direction: column; gap: 6px; margin: 6px 0 10px; }
+.stack-list { container: stack-list / inline-size; display: flex; flex-direction: column; gap: 6px; margin: 6px 0 10px; }
 .stack-row {
   display: flex;
   align-items: center;
@@ -336,8 +336,7 @@ input[type=color] { width: 42px; height: 34px; border: 1px solid var(--line); bo
   transition: border-color .15s ease, background .15s ease, opacity .15s ease;
 }
 .stack-row:hover { background: color-mix(in srgb, var(--panel-2) 80%, var(--line)); }
-.stack-row.off { opacity: .5; }
-.stack-row.off .stack-row-name { text-decoration: line-through; }
+.stack-row.off .stack-row-name { color: var(--muted); text-decoration: line-through; }
 .stack-row.dragging { opacity: .35; }
 .stack-row.over { outline: 2px dashed var(--accent); outline-offset: 1px; }
 .stack-row.has-config-open {
@@ -357,6 +356,18 @@ input[type=color] { width: 42px; height: 34px; border: 1px solid var(--line); bo
 .stack-row-check { cursor: pointer; }
 .stack-row-ico { font-size: 17px; width: 22px; text-align: center; }
 .stack-row-name { flex: 1; min-width: 0; font-size: 13px; font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+button.stack-row-name { text-align: start; color: inherit; padding: 2px 0; min-height: 32px; background: none; border: 0; cursor: pointer; }
+button.stack-row-name:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+@container stack-list (max-width: 340px) {
+  .stack-row {
+    display: grid; grid-template-columns: 24px 24px 22px minmax(0,1fr) auto;
+    gap: 2px 5px; padding: 5px 8px;
+  }
+  .stack-row-handle { letter-spacing: -.25em; padding-inline: 0; text-align: center; }
+  .stack-row-name { white-space: normal; overflow-wrap: anywhere; }
+  .stack-row-actions { grid-column: 1 / -1; justify-self: end; }
+  .stack-row .stack-btn-sm { min-width: 34px; min-height: 32px; font-size: 16px; color: var(--text); }
+}
 .stack-row-chevron { font-size: 11px; color: var(--muted); padding: 0 4px; }
 .stack-row:hover .stack-row-chevron { color: var(--text); }
 .stack-row-actions { display: flex; align-items: center; gap: 4px; }
@@ -634,7 +645,7 @@ body.solo #general > h2, body.solo #general > .lead { display: none; }
 @media (pointer: coarse) {
   .btn { min-height: 44px; } .btn.sm { min-height: 44px; } .icon-btn { width: 44px; height: 44px; }
   .seg button, .ptab, .idx-filter input, #nav a { min-height: 44px; } .rule .day { min-height: 36px; padding: 4px 10px; }
-  .emojis button { width: 40px; height: 40px; } .stack-btn-sm { min-width: 36px; min-height: 36px; }
+  .emojis button { width: 40px; height: 40px; } .stack-btn-sm, .stack-row .stack-btn-sm { min-width: 36px; min-height: 36px; }
 }
 @media (max-width: 800px) {
   nav a { flex: none; min-height: 44px; display: flex; align-items: center; white-space: nowrap; }
@@ -3728,14 +3739,18 @@ function renderStackWidgetsOption(w, o) {
   items.forEach((item, i) => {
     const d = widgetDef(item.type);
     const isOpen = activeStackSubIdx === i;
+    const toggleChild = () => {
+      activeStackSubIdx = isOpen ? -1 : i;
+      renderInspector();
+      $('inspector').querySelector('.stack-row[data-idx="' + i + '"] .stack-row-name')?.focus({preventScroll:true});
+    };
     const row = h('div', {
       class: 'stack-row' + (item.enabled ? '' : ' off') + (isOpen ? ' selected has-config-open' : ''),
       draggable: 'true',
       'data-idx': i,
       onclick: (e) => {
         if (e.target.closest('input, button, .stack-row-handle')) return;
-        activeStackSubIdx = isOpen ? -1 : i;
-        renderInspector();
+        toggleChild();
       },
       ondragstart: (e) => {
         if (e.target.tagName === 'INPUT' || e.target.tagName === 'BUTTON') {
@@ -3782,7 +3797,8 @@ function renderStackWidgetsOption(w, o) {
         onchange: (e) => { e.stopPropagation(); item.enabled = e.target.checked; save(); }
       }),
       h('span', { class: 'stack-row-ico' }, rich(d.icon)),
-      h('span', { class: 'stack-row-name', title: 'Click to edit settings' }, d.name),
+      h('button', { type: 'button', class: 'stack-row-name', title: 'Click to edit settings',
+        'aria-expanded': String(isOpen), onclick: toggleChild }, d.name),
       h('span', { class: 'stack-row-chevron', title: isOpen ? 'Close settings' : 'Open settings' }, icon(isOpen ? 'chevron-down' : 'chevron-right')),
       h('div', { class: 'stack-row-actions' },
         h('button', { type: 'button', class: 'stack-btn-sm', title: 'Move up', disabled: i === 0, onclick: (e) => { e.stopPropagation(); move(i, i - 1); } }, icon('chevron-up')),

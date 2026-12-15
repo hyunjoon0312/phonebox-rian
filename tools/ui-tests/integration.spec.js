@@ -46,7 +46,10 @@ test('the RAM tile handles missing readings and keeps zero as a valid usage', as
 
 test('double-clicking a CPU widget opens live CPU hardware details', async ({ page }) => {
   await layout(page, [widget('stat', { metric: 'cpu' })]);
+  await page.waitForFunction(async () => !!(await import('/panel/main.js')).D.state?.pc);
   await page.evaluate(async () => {
+    // Stop the demo poll from overwriting the supplied CPU between the two clicks.
+    window.onAppPause(true);
     const { D } = await import('/panel/main.js');
     D.state = { pc: {
       cpuName: 'Intel Core i9-10900K', cpu: 27, cpuTemp: 69, cpuPower: 97,
@@ -179,10 +182,14 @@ test('clock status line can hide quota providers', async ({ page }) => {
   await layout(page, [widget('clock', { providers: [] })]);
   // An early "no Claude" would pass before /api/quotas answers: wait for a rendered status
   // line and the quota payload, then both providers must be absent.
-  await expect(page.locator('.w-clock .status')).toContainText('82%');
+  const summary = status.locator('.clock-summary');
+  await expect(summary).toHaveAccessibleName(/82%/);
   await page.waitForFunction(async () => (await import('/panel/main.js')).D.quotas !== null);
-  await expect(page.locator('.w-clock .status')).not.toContainText('Claude');
-  await expect(page.locator('.w-clock .status')).not.toContainText('Codex');
+  await expect(status).not.toContainText('Claude');
+  await expect(status).not.toContainText('Codex');
+  await summary.click();
+  await expect(page.locator('.clock-details .clock-battery')).toContainText('82%');
+  await expect(page.locator('.clock-details .qm')).toHaveCount(0);
 });
 
 test('quota selection preserves empty selections and explains missing data', async ({ page }) => {
@@ -238,9 +245,16 @@ test('stack editor changes child options, enabled state and ordering', async ({ 
   await expect(page.locator('.stack-row-name').first()).toContainText('Weather');
   await page.locator('.stack-row').first().locator('input[type=checkbox]').uncheck();
   await expect(page.locator('.stack-row').first()).toHaveClass(/off/);
-  await page.locator('.stack-row-name').last().click();
+  const clock = page.locator('.stack-row-name').last();
+  await clock.click();
   await expect(page.locator('.stack-sub-config')).toBeVisible();
   await expect(page.locator('#stackQuickAdd option[value=command]')).toHaveCount(0);
+  await expect(clock).toBeFocused();
+  await expect(clock).toHaveAttribute('aria-expanded', 'true');
+  await clock.press('Enter');
+  await expect(page.locator('.stack-sub-config')).toHaveCount(0);
+  await expect(clock).toBeFocused();
+  await expect(clock).toHaveAttribute('aria-expanded', 'false');
 });
 
 test('two counters in a stack keep separate values after reload', async ({ page }) => {

@@ -3,6 +3,7 @@
 // (the start section at the end runs after every module has loaded).
 import { designGrid, gridForViewport, hasUprightLayout, landscapePlace, placeWidget, portraitLayout, uprightPlace, UPRIGHT_COLS, UPRIGHT_ROWS, widgetsOnGrid } from './grid.js';
 import { W } from './registry.js';
+import { alertInbox, alertRead, markAlerts, sessionAlertKey, waitingCount } from './widgets/work-alerts.js';
 import './appearance.js';
 import { depthMotion } from './theme-depth.js';
 import './tones.js';
@@ -721,6 +722,7 @@ let foldSummary = null;
 // Takes away everything that makes the toast reachable: a toast that has gone (it only fades to opacity 0) must not
 // stay focusable, or a keyboard or switch user could still land on it and reopen an old list (#852).
 function toastInert(t) {
+  t.workPrompt = null;
   t.onclick = null;
   t.onkeydown = null;
   t.removeAttribute('tabindex');
@@ -733,6 +735,7 @@ function toastInert(t) {
 // nothing to open dismisses it. Any finite value keeps the timer every other caller has always had.
 export function toast(msg, kind = '', title = '', seconds = 2.6, onTap = null) {
   const t = $('toast');
+  t.workPrompt = null;
   const sticky = seconds === Infinity;
   if (foldSummary) foldSummary();
   const ic = { ok: 'check', err: 'err', warn: 'warn' }[kind] || 'info';
@@ -759,6 +762,26 @@ export function toast(msg, kind = '', title = '', seconds = 2.6, onTap = null) {
   }
   clearTimeout(toastTimer);
   if (!sticky) toastTimer = setTimeout(dismiss, Math.max(1, seconds) * 1000);
+  return dismiss;
+}
+
+function openVisibleAlert(key) {
+  return mounted.some(m => m.pi === curPage && m.inst.openAlert?.(key));
+}
+
+// The short banner, clock and inbox all refer to a particular input request.
+// Tapping the banner can show the live details. It never answers the request.
+function promptToast(s) {
+  const key = sessionAlertKey(s, 'input');
+  const owner = alertInbox();
+  if (alertRead(key, owner)) return;
+  sessionAttention('0,90,90,90,90,160');
+  const dismiss = toast(s.waitingFor || t('panel.needsInput'), 'err', s.name, 2.6, () => {
+    dismiss();
+    if (PREVIEW || !online || D.state?.macSession?.locked || owner !== alertInbox()) return;
+    if (!openVisibleAlert(key)) markAlerts([key]);
+  });
+  $('toast').workPrompt = { key, owner, dismiss };
 }
 
 // How long a finished-session toast stays (#1164): Settings › Display, 3 to 30 seconds, or 0 for "until tapped".
@@ -1147,7 +1170,7 @@ export function olderVersion(a, b) {
 // a weekly limit. Model-specific weekly detail stays on the full quotas page.
 function clockQuotas(options) {
   const wanted = providersFor(options);
-  const row = h('div', 'clock-quotas');
+  const row = h('span', 'clock-quotas');
   for (const p of quotaProviders()) {
     if (!quotaWanted(wanted, p.id)) continue;
     const limits = (p.limits || []).filter(l => Number.isFinite(l.percent));
@@ -1163,26 +1186,114 @@ function clockQuotas(options) {
       value.dir = 'ltr';
       if (limit.percent >= 95) value.classList.add('critical');
       else if (limit.percent >= 80) value.classList.add('warning');
-      group.append(h('span', 'qm-window', i ? ' · ' : ' ', label, ' ', value));
+      group.append(h('span', 'qm-window', h('span', 'qm-label', i ? ' · ' : ' ', label), ' ', value));
+      // A weekly-only reading must never look like a five-hour figure.
+      if (!i && limit === short) group.classList.add('short-window');
     }
     row.append(group);
   }
   if (!row.childElementCount) return null;
-  const usage = h('div', 'clock-usage', h('span', 'usage-title', t('panel.clockUsage')), row);
+  const usage = h('span', 'clock-usage', h('span', 'usage-title', t('panel.clockUsage')), row);
+  const preview = [...row.children].slice(0, 2);
+  if (preview.every(group => group.classList.contains('short-window'))) {
+    usage.classList.add('same-window');
+    usage.prepend(h('span', 'usage-period', quotaText('5-hour')));
+  }
   usage.setAttribute('role', 'group');
   usage.setAttribute('aria-label', t('panel.clockUsage'));
   return usage;
+}
+
+// The entire summary opens a readable, live view. Use the same Back / Escape
+// lifecycle as session details and keep focus on the opener across state ticks.
+function clockDetails(el) {
+  if (PREVIEW || D.state?.macSession?.locked || document.querySelector('.session-backdrop')) return;
+  const close = h('button', 'session-close', icon('x'));
+  close.type = 'button';
+  close.setAttribute('aria-label', t('panel.close'));
+  const heading = h('div', 'session-panel-head');
+  const panel = h('div', 'session-panel clock-details', heading);
+  panel.setAttribute('role', 'dialog');
+  panel.setAttribute('aria-modal', 'true');
+  const back = h('div', 'session-backdrop', panel);
+  const exit = () => {
+    el.pbClockDetails = null;
+    back.remove();
+    if (el.isConnected && !D.state?.macSession?.locked) el.querySelector('.clock-summary')?.focus({preventScroll:true});
+  };
+  close.onclick = exit;
+  back.onclick = e => { if (e.target === back) exit(); };
+  back.onkeydown = e => {
+    if (e.key === 'Escape') { e.stopPropagation(); exit(); }
+    if (e.key === 'Tab') { e.preventDefault(); close.focus(); }
+  };
+  const content = h('div', 'clock-readings');
+  const title = h('strong');
+  heading.append(title, close);
+  panel.append(content);
+  el.pbClockDetails = { exit, update(name, battery, waiting) {
+    if (!el.isConnected || D.state?.macSession?.locked) return exit();
+    title.textContent = name;
+    panel.setAttribute('aria-label', name);
+    content.replaceChildren();
+    if (battery) content.append(h('div', 'clock-battery', battery.cloneNode(true)));
+    if (waiting) content.append(h('div', 'smini', waiting));
+    const quotas = online && clockQuotas(el.pbStatusOptions);
+    if (quotas) content.append(quotas);
+  }};
+  renderStatus(el, el.pbStatusOptions);
+  document.body.append(back);
+  close.focus();
 }
 
 export function renderStatus(el, o = {}) {
   el.pbStatusOptions = o; // for onAppUpdate, which redraws the line at once
   const via = transport();
   const name = online ? (D.state?.host || 'PC') + (via === 'wifi' ? ' · ' + t('status.wiFi') : via === 'usb' ? ' · ' + t('status.usb') : '') : online === false ? t('panel.pcNotConnected') : t('panel.connecting');
-  const kids = [h('span', 'dot ' + (online ? 'on' : online === false ? 'off' : '')), h('span', 'connection-name', name)];
   const bat = phoneBattery();
-  if (bat) kids.push(h('span', 'sep', '·'), h('span', null, bat));
-  const waiting = (D.work?.sessions || []).filter((s) => s.status === 'waiting').length;
-  if (waiting) kids.push(h('span', 'sep', '·'), h('span', 'smini', t('status.waitingCount', { n: waiting })));
+  const waiting = online && !D.state?.macSession?.locked ? waitingCount() : 0;
+  const note = waiting ? t('status.waitingCount', { n: waiting }) : '';
+  const quotas = online ? clockQuotas(o) : null;
+  const shortName = online && via === 'usb' ? t('status.usb') : online && via === 'wifi' ? t('status.wiFi') : name;
+  const connection = h('span', 'connection-line',
+    h('span', 'dot ' + (online ? 'on' : online === false ? 'off' : '')),
+    h('span', 'connection-name', shortName));
+  if (bat && !quotas && !waiting) connection.append(h('span', 'clock-battery', bat.cloneNode(true)));
+  const summary = el.querySelector('.clock-summary') || h('button', 'clock-summary');
+  summary.type = 'button';
+  summary.disabled = PREVIEW;
+  summary.setAttribute('aria-haspopup', 'dialog');
+  const values = quotas && [...quotas.lastElementChild.children].map(group => group.textContent).join(' · ');
+  const label = [name, bat && bat.textContent, values && t('panel.clockUsage'), values].filter(Boolean);
+  summary.setAttribute('aria-label', label.join(' · '));
+  summary.replaceChildren(connection);
+  if (quotas) {
+    quotas.hidden = !!waiting;
+    summary.append(quotas);
+  }
+  summary.append(icon('chevron-down'));
+  summary.onclick = () => clockDetails(el);
+  if (!summary.parentNode) el.append(summary);
+
+  // Keep connection details available while a prompt is waiting. A separate
+  // button opens the inbox so the user can choose a request or dismiss it.
+  let prompt = el.querySelector('.smini');
+  if (note) {
+    if (!prompt) {
+      prompt = h('button', 'smini');
+      prompt.type = 'button';
+      prompt.disabled = PREVIEW;
+      prompt.setAttribute('aria-haspopup', 'dialog');
+      prompt.onclick = () => { if (!openVisibleAlert()) clockDetails(el); };
+      summary.after(prompt);
+    }
+    prompt.replaceChildren(note, icon('chevron-right'));
+  } else if (prompt) {
+    if (document.activeElement === prompt) summary.focus({preventScroll:true});
+    prompt.remove();
+  }
+  el.pbClockDetails?.update(name, bat, note);
+  let updateNotice;
   const u = D.state?.update;
   // u.app follows whichever phone spoke to the agent last: this phone decides by its own version where it can tell
   let mine = '';
@@ -1197,7 +1308,7 @@ export function renderStatus(el, o = {}) {
       : t(tap ? 'status.updateTap' : 'status.updateUsb', { version: u.latest }));
     const s = h('span', 'upd' + (tap ? ' tap' : ''), rich(text));
     if (tap) { s.dataset.appUpdate = '1'; s.setAttribute('role', 'button'); s.tabIndex = 0; }
-    kids.push(h('span', 'sep', '·'), s);
+    updateNotice = s;
     if (!el.dataset.appUpdateTap) {
       // on the line itself, which is rebuilt every 30 seconds and on each state update, so a tap between two rebuilds
       // still counts; Enter and Space work it from a keyboard too, like a button
@@ -1217,9 +1328,8 @@ export function renderStatus(el, o = {}) {
   }
   // the rebuild replaces the update notice: a keyboard that was on it stays on it
   const hadFocus = el.contains(document.activeElement) && document.activeElement.matches('[data-app-update]');
-  const quotas = clockQuotas(o);
-  el.replaceChildren(h('div', 'connection-line', kids));
-  if (quotas) el.append(quotas);
+  el.querySelector('.upd')?.remove();
+  if (updateNotice) el.append(updateNotice);
   if (hadFocus) el.querySelector('[data-app-update]')?.focus();
 }
 
@@ -1798,10 +1908,7 @@ export function notifyTransitions(sessions, changes = null) {
       if (cfg.display?.finishToast !== false) toast(t('panel.sessionFinished', { name: s.name }), 'ok', '', finishToastSeconds());
       finished++;
     } else if (workLoaded && before && before !== s.status) {
-      if (s.status === 'waiting') {
-        sessionAttention('0,90,90,90,90,160');
-        toast(s.waitingFor || t('panel.needsInput'), 'err', s.name);
-      }
+      if (s.status === 'waiting') promptToast(s);
       // WorkBuddy has no idle: its busy turn ends as completed, stopped or failed. A failed turn
       // reads as a failure (the error buzz and toast, shown like a waiting prompt even with the
       // finish toast off), and a feed that went quiet (unknown) says nothing: the row's STALE badge
@@ -2846,6 +2953,12 @@ export function runUpdate(m, kind, background = false) {
 /** Delivers fresh data to the widgets on the visible pages; the others catch up when they come into view. */
 export function emit(kind, alarmsOnly = false) {
   if (kind === 'push') notifyOrca(D.push['orca-sessions']?.data);
+  if (kind === 'work' || kind === 'state') {
+    const prompt = $('toast')?.workPrompt;
+    if (prompt && (!online || D.state?.macSession?.locked || prompt.owner !== alertInbox() ||
+        alertRead(prompt.key, prompt.owner) || !(D.work?.sessions || []).some(s =>
+          s.status === 'waiting' && sessionAlertKey(s, 'input') === prompt.key))) prompt.dismiss();
+  }
   const act = activeSet();
   for (const m of mounted) {
     if (!m.def.needs.includes(kind)) continue;

@@ -449,6 +449,14 @@ test('Orca preserves touch targets, status and accessible titles at the largest 
     const cards=hub.locator('.work-entry button');
     await expect(cards).toHaveCount(3);
     await expect(cards.first()).toHaveAccessibleName(/입력 필요.*아이패드 UI 수정 확인/);
+    if (width===360) await expect.poll(()=>cards.evaluateAll(buttons=>buttons.every(button=>{
+      const title=button.querySelector('strong');
+      return button.clientWidth>300 && title.scrollWidth<=title.clientWidth+1;
+    }))).toBe(true);
+    if (width===760) await expect.poll(()=>cards.evaluateAll(buttons=>{
+      const title=buttons[0].querySelector('strong');
+      return buttons[0].clientWidth>buttons[1].clientWidth && title.scrollWidth<=title.clientWidth+1;
+    })).toBe(true);
     await expect.poll(()=>hub.evaluate(node=>{
       const list=node.querySelector('.work-rows');
       const box=list.getBoundingClientRect();

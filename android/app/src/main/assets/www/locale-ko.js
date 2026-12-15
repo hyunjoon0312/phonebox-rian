@@ -807,7 +807,7 @@ window.PhoneBoxLocaleData = Object.assign(window.PhoneBoxLocaleData || {}, {
       "wx.thunderstormHail": "뇌우, 우박",
       "wx.severeHail": "강한 우박",
       "wx.feelsLike": "체감 {deg}°",
-      "status.waitingCount": "{n} 기다리는 중",
+      "status.waitingCount": "입력 대기 {n}건",
       "status.updateUsb": "⬆ {version}: 업데이트하려면 USB를 연결하세요",
       "status.updateAvailable": "⬆ {version} 이용 가능",
       "status.wiFi": "Wi-Fi",

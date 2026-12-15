@@ -213,6 +213,7 @@ builder.Services.AddSingleton(sp => new HostFailure(() => sp.GetServices<IHosted
 builder.Services.AddHostedService(sp => sp.GetRequiredService<HostFailure>());
 
 var app = builder.Build();
+var workAlerts = new WorkAlertStore(Path.ChangeExtension(configPath, "work-alerts.json"));
 
 // Spectrum bars in Now playing mode follow the shown player's own sound (ControlDeck maps it to its processes or, on Linux, its streams)
 {
@@ -1383,6 +1384,7 @@ app.MapGet("/api/stream", async (HttpContext ctx, PushStore push, SessionMonitor
     {
         var seq = push.Seq;
         var lastWork = "";
+        WorkAlertStore.State? lastAlerts = null;
         var next = 0L;
         var lastSpec = 0L;
         var lastState = 0L;
@@ -1407,17 +1409,17 @@ app.MapGet("/api/stream", async (HttpContext ctx, PushStore push, SessionMonitor
                 }
                 lastState = now;
             }
-            if (tickDue)
+            // Immediately send a changed inbox on both USB and Wi-Fi. Normal work refresh stays at 2 s.
+            var alerts = workAlerts.Snapshot;
+            if ((tickDue && tick++ % 2 == 0) || alerts != lastAlerts)
             {
-                if (tick++ % 2 == 0)
-                {
-                    var cfg = configStore.Get();
-                    var work = WorkFeed.Build(sessions, gh, cfg.WorkBuddy, WorkBuddyHook.InstalledCached(), hermes: cfg.Hermes);
-                    var json = JsonSerializer.Serialize(work, opts);
-                    if (json != lastWork) { lastWork = json; await Send("work", work); }
-                }
-                next = (now / 1000 + 1) * 1000; // the next whole second, the same for every stream (see stateFrames)
+                lastAlerts = alerts;
+                var cfg = configStore.Get();
+                var work = WorkFeed.Build(sessions, gh, cfg.WorkBuddy, WorkBuddyHook.InstalledCached(), hermes: cfg.Hermes, alerts: alerts);
+                var json = JsonSerializer.Serialize(work, opts);
+                if (json != lastWork) { lastWork = json; await Send("work", work); }
             }
+            if (tickDue) next = (now / 1000 + 1) * 1000; // the next whole second, the same for every stream
             // spectrum frames for a visualizer on screen (SpectrumAnalyzer runs only while a panel asks for it). While
             // capture runs, every open stream gets them, also a second phone without a visualizer: the stream is opened
             // by the app shell and /api/spectrum by the panel, and nothing ties the two together (over USB both phones
@@ -1829,10 +1831,16 @@ app.MapGet("/api/llamaswap", (LlamaSwapMonitor m) =>
     });
 });
 
+app.MapPost("/api/work/alerts", (string scope, string? read, string? unread) =>
+{
+    var status = workAlerts.Apply(scope, read, unread, out var snapshot);
+    return status == 200 ? Results.Json(snapshot) : Results.StatusCode(status);
+});
+
 app.MapGet("/api/work", (SessionMonitor s, GitHubMonitor gh, ConfigStore cfg) =>
 {
     var c = cfg.Get();
-    return Results.Json(WorkFeed.Build(s, gh, c.WorkBuddy, WorkBuddyHook.InstalledCached(), hermes: c.Hermes));
+    return Results.Json(WorkFeed.Build(s, gh, c.WorkBuddy, WorkBuddyHook.InstalledCached(), hermes: c.Hermes, alerts: workAlerts.Snapshot));
 });
 
 app.MapGet("/api/proxy", (string? url, CancellationToken ct) => WidgetFeedProxy.FetchAsync(url, ct));

@@ -1,6 +1,6 @@
 <style>
 *{box-sizing:border-box}
-:root{--dim:#b1c3da;--line:#344961;--accent:#a9caff;--panel:#1c2b3e;--press:#304969;--small:.75rem;--label:.875rem;--title:1rem;color-scheme:dark}
+:root{--dim:#b1c3da;--line:#344961;--accent:#a9caff;--panel:#1c2b3e;--press:#304969;--small:.75rem;--label:.875rem;--title:.9375rem;color-scheme:dark}
 html,body{height:100%;margin:0}
 body{font-family:system-ui,-apple-system,"Noto Sans KR",sans-serif!important;background:#111c2c;color:#eff5ff}
 .app{height:100%;display:flex;flex-direction:column;gap:4px;padding:6px 10px;overflow:auto;overflow-wrap:anywhere;word-break:keep-all;background:radial-gradient(ellipse at 0 0,#223956,transparent 65%),#111c2c;container-type:size}
@@ -35,20 +35,30 @@ nav{gap:2px;max-width:100%}
 #more{position:absolute;inset:auto 4px 0;height:8px;background:linear-gradient(transparent,#111c2c);pointer-events:none}
 .entry{min-width:0}
 .session{gap:10px;border:1px solid var(--line);border-radius:12px;background:var(--panel);min-height:84px;padding:12px 14px;width:100%;height:100%;text-align:left}
-.session.opened{border-color:#729dcc;box-shadow:inset 3px 0 #8cbafa}
+.session.opened{border-color:#87add7}
 .session.selected{border-color:#a6cbff;background:#294361}
 .session:disabled:not(.selected),#reopen:disabled{color:var(--dim)}
 .content{min-width:0;flex:1}
-.title{font-size:var(--title);font-weight:600;line-height:1.4}
+.title{font-size:var(--title);font-weight:500;line-height:1.4}
 .meta{flex-wrap:wrap;gap:4px 8px;color:var(--dim);font-size:var(--small);margin-bottom:5px}
 .project{min-width:0;flex:1 1 7rem}
 .last-opened{color:var(--accent);font-weight:600}
-.status{font-weight:600;border-radius:6px;padding:3px 6px;background:#2b3b50;color:#cfdaec}
+.status{font-weight:500;border-radius:6px;padding:3px 6px;background:#2b3b50;color:#cfdaec}
 .working .status{background:#1e4947;color:#a4e9d0}
 .blocked .status,.waiting .status{background:#56412c;color:#ffdaa7}
 .arrow{color:#a7c6e9;font-size:1.125rem;flex:none}
 .unread .session{border-color:#517766;background:#20382f}
 .unread .status{background:#365c45;color:#d2f4db}
+@media not all and (prefers-reduced-transparency:reduce){
+ .session,.session.closed,.unread .session{
+  background-color:#1423387a;background-image:linear-gradient(150deg,#ffffff18,transparent 68%);
+  border-color:#dcecff38;box-shadow:inset 0 1px #ffffff17;
+  -webkit-backdrop-filter:blur(14px) saturate(130%);backdrop-filter:blur(14px) saturate(130%);
+ }
+ .unread .session{background-color:#19504461;border-color:#83dcbd69}
+ .session.opened{border-color:#87add7}
+ .session.selected{background-color:#345377b8}
+}
 .completed-time,.closed-note{font-size:var(--small);color:#b5e3c7;margin-top:5px}
 .closed-note{color:#ffcaac}
 .session.closed{background:var(--panel);border-style:dashed}
@@ -62,7 +72,7 @@ footer.success{color:#a4e9d0}
 @media(hover:hover){button:enabled:not([aria-disabled=true]):hover{border-color:var(--accent);background-color:var(--press)}}
 button:enabled:not([aria-disabled=true]):active,#reopen:enabled:active{background-color:var(--press)}
 @media(min-width:1100px){
-  :root{--small:.8125rem;--title:1.0625rem}
+  :root{--small:.8125rem;--title:1rem}
   .app{padding:12px 20px;gap:8px}
   #list{gap:12px;grid-template-columns:repeat(auto-fill,minmax(min(100%,21rem),1fr))}
 }
@@ -71,7 +81,7 @@ button:enabled:not([aria-disabled=true]):active,#reopen:enabled:active{backgroun
   .session{min-height:66px;padding:6px 10px}
   .meta{margin-bottom:2px}
   #list{gap:6px}
-  :root{--title:.9375rem}
+  :root{--title:.875rem}
 }
 @container (max-width:40rem){
   h1{position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden}
@@ -91,8 +101,8 @@ button:enabled:not([aria-disabled=true]):active,#reopen:enabled:active{backgroun
 @container (max-width:21rem){
   #reopen{min-width:44px;justify-content:center}
   .reopen-action{display:none}
-  .tab{padding-inline:3px}
-  .tab strong{margin-left:2px}
+  .tab{padding-inline:2px;font-size:.8125rem}
+  .tab strong{margin-left:1px}
 }
 @container (max-width:18rem){
   .session{padding-inline:8px;gap:4px}

@@ -24,6 +24,7 @@ async function openClock(page, language = 'ko') {
     window.onAppPause(true);
     const { D, emit } = await import('/panel/main.js');
     D.state.host = 'A very long workstation name with multiple words';
+    D.work = { sessions: [] }; // No pending prompt taking priority over the usage preview.
     window.showUsage = providers => {
       D.quotas = providers && { providers };
       emit('quotas');
@@ -32,15 +33,32 @@ async function openClock(page, language = 'ko') {
 }
 const show = (page, providers) => page.evaluate(data => window.showUsage(data), providers);
 
-test('clock shows actual windows including zero and weekly-only Codex below the connection line', async ({ page }) => {
+test('clock summary and its live details distinguish zero from a weekly-only reading', async ({ page }) => {
   await openClock(page);
   await show(page, [claude, codex]);
-  await expect(page.getByRole('group', { name: '사용량', exact: true })).toBeVisible();
-  const groups = page.locator('.status .qm');
+  const summary = page.locator('.clock-summary');
+  await expect(summary).toHaveAccessibleName(/Claude 5시간 0% · 주간 29%.*Codex 주간 9%/);
+  await expect(summary.locator('.qm-window:visible')).toHaveText(['5시간 0%', '주간 9%']);
+  await summary.press('Enter');
+  const dialog = page.getByRole('dialog', { name: /A very long workstation/ });
+  await expect(dialog.getByRole('group', { name: '사용량', exact: true })).toBeVisible();
+  const groups = dialog.locator('.qm');
   await expect(groups).toHaveText(['Claude 5시간 0% · 주간 29%', 'Codex 주간 9%']);
   await expect(page.locator('.connection-line')).not.toContainText('Claude');
   await show(page, [codex, { ...claude, limits: [weekly] }]);
   await expect(groups).toHaveText(['Codex 주간 9%', 'Claude 주간 29%']);
+  await page.keyboard.press('Tab');
+  await expect(dialog.locator('.session-close')).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(dialog).toHaveCount(0);
+  await expect(summary).toBeFocused();
+  await summary.click();
+  await page.evaluate(async () => {
+    const { D, emit } = await import('/panel/main.js');
+    D.state.macSession = {locked:true};
+    emit('state');
+  });
+  await expect(dialog).toHaveCount(0);
 });
 
 test('both readings fit in half-width landscape and portrait, including reduced CSS viewports', async ({ page }) => {
@@ -48,14 +66,28 @@ test('both readings fit in half-width landscape and portrait, including reduced 
   for (const [width, height] of [[760, 360], [360, 760], [320, 640], [380, 180], [188, 406]]) {
     await page.setViewportSize({ width, height });
     await show(page, [claude, codex]);
-    await expect.poll(() => page.locator('.w-clock').evaluate(box => {
-      const row = box.querySelector('.clock-quotas');
-      if (!row || row.querySelectorAll('.qm').length !== 2) return false;
-      const rect = row.getBoundingClientRect();
-      return rect.height > 0 && rect.bottom <= box.querySelector('.clock').getBoundingClientRect().top + 1
-        && row.scrollHeight <= row.clientHeight + 1 && box.scrollHeight <= box.clientHeight + 1
-        && [...row.querySelectorAll('.qm, .qm-name')].every(item => item.scrollWidth <= item.clientWidth + 1);
+    const summary = page.locator('.clock-summary');
+    await expect(summary).toBeVisible();
+    await expect.poll(() => summary.evaluate(button => {
+      const box = button.closest('.w-clock');
+      const group = button.querySelector('.clock-usage');
+      const top = button.getBoundingClientRect();
+      const title = group.querySelector('.usage-title');
+      const values = group.querySelectorAll('.qm');
+      const fits = node => node.scrollWidth <= node.clientWidth + 1 && node.scrollHeight <= node.clientHeight + 1;
+      // Narrow panels offer the same information through a labelled disclosure.
+      return top.bottom <= box.querySelector('.clock').getBoundingClientRect().top + 1
+        && fits(button) && box.scrollHeight <= box.clientHeight + 1
+        && (title.offsetHeight ? fits(title) : values.length === 2
+          && [...values].every(node => node.offsetHeight > 0 && fits(node) && fits(node.firstElementChild)));
     }), { message: 'clock at ' + width }).toBe(true);
+    await summary.click();
+    const panel = page.locator('.clock-details');
+    await expect(panel.locator('.qm')).toHaveText(['Claude 5시간 0% · 주간 29%', 'Codex 주간 9%']);
+    await expect(panel.locator('.qm:visible')).toHaveCount(2);
+    await expect.poll(()=>panel.evaluate(el=>el.scrollWidth-el.clientWidth)).toBeLessThanOrEqual(1);
+    await panel.locator('.session-close').click();
+    await expect(panel).toHaveCount(0);
   }
 });
 

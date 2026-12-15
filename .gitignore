@@ -41,6 +41,8 @@ Thumbs.db
 .config/
 .local/
 config.json.bak
+*.work-alerts.json
+*.work-alerts.json.tmp
 
 # UI tests (tools/ui-tests)
 .ui-site/
