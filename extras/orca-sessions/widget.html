@@ -83,6 +83,9 @@ button:enabled:not([aria-disabled=true]):active,#reopen:enabled:active{backgroun
   #list{gap:6px}
   :root{--title:.875rem}
 }
+@media(max-width:400px){
+  .app{padding-inline:4px}
+}
 @container (max-width:40rem){
   h1{position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden}
   .tab{padding-inline:5px}
@@ -98,11 +101,18 @@ button:enabled:not([aria-disabled=true]):active,#reopen:enabled:active{backgroun
   .search{display:none;flex-basis:100%;order:1;margin:2px 4px}
   #toggle-search[aria-expanded=true] + .search{display:flex}
 }
-@container (max-width:21rem){
+/* Reserve a full touch target for refresh even with wider Korean fonts and counts. */
+@container (max-width:24rem){
   #reopen{min-width:44px;justify-content:center}
   .reopen-action{display:none}
-  .tab{padding-inline:2px;font-size:.8125rem}
-  .tab strong{margin-left:1px}
+  nav{flex:auto;max-width:min(100%,15rem)}
+  .tab{display:flex;align-items:center;justify-content:center;flex:auto;padding-inline:1px}
+  .tab strong{margin-left:3px}
+}
+@container (max-width:21.5rem){
+  header{column-gap:0}
+  .tab{font-size:.8125rem}
+  .tab strong{margin-left:2px}
 }
 @container (max-width:18rem){
   .session{padding-inline:8px;gap:4px}

@@ -16,7 +16,8 @@ const sessions = [
     state:'unknown',updatedAt:0,canOpen:true,reviewPending:false},
 ];
 async function load(page, rows = sessions) {
-  await page.setContent(`<script>
+  // Match HTML_PRELUDE in widgets/pc.js. WebKit's quirks mode sizes each card to the whole list.
+  await page.setContent(`<!doctype html><script>
     window.calls=[];
     window.phonebox={on(event, callback){window.receive=callback},
       run(id,value){window.calls.push({id,value})}};
@@ -343,7 +344,7 @@ test('keyboard selection restores focus after review and keeps new focus during 
 
 test('loading, missing first push, cached disconnect and recovery stay distinct', async ({page}) => {
   await page.clock.install();
-  await page.setContent(`<script>window.phonebox={on(e,fn){window.receive=fn},run(){}}</script>${html}`);
+  await page.setContent(`<!doctype html><script>window.phonebox={on(e,fn){window.receive=fn},run(){}}</script>${html}`);
   await expect(page.locator('#live')).toHaveText('연결 중');
   await expect(page.locator('#active strong')).toBeEmpty();
   await page.locator('#search').fill('Example');
@@ -414,6 +415,32 @@ test('the normal toolbar stays on one row with a previous session and leaves roo
       nodes.filter(n => n.getBoundingClientRect().bottom <= bottom).length, list.y+list.height)).toBeGreaterThanOrEqual(minimum);
     await expect(page.locator('#reopen')).toHaveAccessibleName(/직전 세션 열기.*작업 목록 정리/);
     await expect(page.locator('#more')).toBeEmpty();
+  }
+});
+
+test('wide tab labels and two-digit counts leave all five actions on one line at phone width', async ({page}) => {
+  const rows = Array.from({length:24}, (_,i) => ({...sessions[i<12 ? 0 : 2], id:i+1}));
+  await load(page,rows);
+  await push(page,rows,2,{}, {currentId:1,previousId:2,revision:2});
+  await expect(page.locator('nav strong')).toHaveText(['12','12']);
+  // Exercise wider text metrics even on machines with compact system fonts.
+  await page.addStyleTag({content:'.tab { letter-spacing: .08em }'});
+  for (const width of [357,360,375,390]) {
+    await page.setViewportSize({width,height:760});
+    const actions = await page.locator('header button:visible').evaluateAll(buttons =>
+      buttons.map(b => {
+        const {top,width,height} = b.getBoundingClientRect();
+        return {id:b.id,top,width,height,overflow:b.scrollWidth-b.clientWidth};
+      }));
+    expect(actions).toHaveLength(5);
+    for (const b of actions) {
+      const name = `${b.id} at ${width}px`;
+      expect(b.top,name).toBe(actions[0].top);
+      expect(b.width,name).toBeGreaterThanOrEqual(44);
+      expect(b.height,name).toBeGreaterThanOrEqual(44);
+      expect(b.overflow,name).toBeLessThanOrEqual(1);
+    }
+    expect((await page.locator('#list').boundingBox()).y).toBeLessThanOrEqual(60);
   }
 });
 
