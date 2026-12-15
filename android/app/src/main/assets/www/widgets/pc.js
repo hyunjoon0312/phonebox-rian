@@ -2504,17 +2504,29 @@ W.topprocs = {
     const byMem = o.sort === 'mem';
     const list = h('div', 'tp-list');
     box.style.setProperty('--c', '#f472b6');
-    const title = h('div', 'w-title', en(byMem ? 'Top memory' : 'Top CPU'));
+    const heading = en(byMem ? 'Top memory' : 'Top CPU');
+    const full = h('span', 'tp-full', heading);
+    const compact = h('span', 'tp-compact', byMem ? 'RAM' : 'CPU');
+    const title = h('div', 'w-title', full, compact);
+    title.setAttribute('role', 'heading');
+    title.setAttribute('aria-level', '3');
     box.append(title, list);
     const rowMap = new Map();
     return {
       update() {
         const pc = D.state?.pc;
-        if (byMem && pc?.ramTotalGb) {
-          const pct = Math.round((pc.ramUsedGb / pc.ramTotalGb) * 100);
-          title.replaceChildren(en('Top memory'), ` (${pct}% · ${Math.round(pc.ramUsedGb)}/${Math.round(pc.ramTotalGb)} GB)`);
-        } else if (!byMem && pc?.cpu != null) {
-          title.replaceChildren(en('Top CPU'), ` (${Math.round(pc.cpu)}%)`);
+        const pct = byMem
+          ? (pc?.ramTotalGb > 0 && Number.isFinite(pc.ramUsedGb) ? (pc.ramUsedGb / pc.ramTotalGb) * 100 : null)
+          : pc?.cpu;
+        const total = Number.isFinite(pct) ? Math.round(pct) + '%' : '';
+        const memory = byMem && total ? ` · ${Math.round(pc.ramUsedGb)}/${Math.round(pc.ramTotalGb)} GB` : '';
+        const suffix = total ? ` (${total}${memory})` : '';
+        const label = heading.textContent + suffix;
+        if (title.title !== label) {
+          title.title = label;
+          title.setAttribute('aria-label', label);
+          full.replaceChildren(heading, suffix);
+          compact.replaceChildren(byMem ? 'RAM' : 'CPU', h('b', null, total));
         }
         const data = D.procs;
         if (!data?.groups?.length) { rowMap.clear(); list.replaceChildren(h('div', 'empty', t('w.measuring'))); return; }
@@ -2523,19 +2535,21 @@ W.topprocs = {
         const top = [...data.groups].sort((a, b) => (byMem ? b.memMb - a.memMb : b.cpu - a.cpu)).slice(0, n);
         const keep = new Set(top.map((g) => g.name));
         for (const [k, el] of rowMap) if (!keep.has(k)) { el.remove(); rowMap.delete(k); }
-        for (const g of top) {
+        for (const [index, g] of top.entries()) {
           let row = rowMap.get(g.name);
           if (!row) {
-            const ico = h('div', 'p-ico');
+            const ico = h('span', 'p-ico');
+            ico.setAttribute('aria-hidden', 'true');
             fillIcon(ico, g);
-            row = h('div', 'tp-i', ico, h('span', 'tp-n'), h('b'));
+            row = h('button', 'tp-i', ico, h('span', 'tp-n'), h('b'));
+            row.type = 'button';
             row.addEventListener('click', () => { haptic(); openSheet(row._g, canKillAnywhere()); });
             rowMap.set(g.name, row);
           }
           row._g = g;
           row.querySelector('.tp-n').textContent = g.title + (g.count > 1 ? ` ×${g.count}` : '');
           row.querySelector('b').textContent = byMem ? fmtMem(g.memMb) : g.cpu.toFixed(1) + '%';
-          list.appendChild(row);
+          if (list.children[index] !== row) list.insertBefore(row, list.children[index] || null);
         }
       },
     };

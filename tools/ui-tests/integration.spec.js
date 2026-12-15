@@ -71,6 +71,28 @@ test('double-clicking a CPU widget opens live CPU hardware details', async ({ pa
   await expect(dialog).toContainText('72°C');
 });
 
+for (const [width, height, sort, metric] of [[360, 760, 'cpu', 'CPU'], [760, 360, 'mem', 'RAM']]) {
+  test('a small ' + metric + ' ranking keeps its reading and keyboard actions at 200%', async ({ page }) => {
+    await page.setViewportSize({ width, height });
+    await layout(page, [{ ...widget('topprocs', { sort }), w: 2, h: 2 }],
+      { display: { language: 'ko', appearance: { fontScale: 200 } } });
+    const box = page.locator('.w-topprocs');
+    const row = box.getByRole('button').first();
+    await expect(box.locator('.tp-compact')).toContainText(metric);
+    await expect(box.getByRole('heading')).toHaveAccessibleName(/\d+%/);
+    await expect(row).toBeVisible();
+    await expect.poll(() => row.evaluate(el => {
+      const list = el.parentElement;
+      return el.offsetHeight >= 44 && el.offsetHeight <= list.clientHeight + 1 &&
+        list.scrollWidth <= list.clientWidth + 1 && el.querySelector('.tp-n').clientWidth > 35;
+    })).toBe(true);
+    await row.press('Enter');
+    await expect(page.locator('#psTitle')).toHaveText(/\S/);
+    await page.locator('#psClose').click();
+    await expect(row).toBeFocused();
+  });
+}
+
 test('the memory widget selects one GPU VRAM while keeping RAM, swap and disks visible', async ({ page }) => {
   await page.goto('/panel/style.css');
   await page.evaluate(() => {
