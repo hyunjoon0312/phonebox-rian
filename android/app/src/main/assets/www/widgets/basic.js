@@ -1757,8 +1757,21 @@ W.shortcuts = {
     function fitKeys() {
       // The saved column count is a maximum. A narrower panel wraps in the same order.
       const available = grid.parentElement.clientWidth || box.clientWidth;
-      const fit = available ? Math.max(1, Math.floor((available + 8) / 52)) : cols;
-      const used = Math.max(1, Math.min(cols, count, fit));
+      const scale = parseFloat(getComputedStyle(box).getPropertyValue('--widget-font-scale')) || 1;
+      const fit = width => available ? Math.max(1, Math.floor((available + 8) / (width + 8))) : cols;
+      // Use a taller slot for wider keys only if all the rows would still fit.
+      // A shallow slot can use 44px keys to avoid scrolling a single row.
+      let used = Math.max(1, Math.min(cols, count, fit(44)));
+      if (scale >= 1.35) {
+        // Allow four full-width characters and the label's insets. Match the cap in .large-type.
+        used = Math.min(used, fit(Math.ceil(4.5 * Math.min(21, 12 * scale)) + 2));
+      } else {
+        const wider = Math.min(used, fit(64));
+        const rows = Math.floor((grid.parentElement.clientHeight + 8) / 84);
+        if (rows >= 2 && count <= wider * rows) used = wider;
+      }
+      // If wrapping was necessary, balance the new rows (3+3 instead of 5+1).
+      if (used < cols && used < count) used = Math.ceil(count / Math.ceil(count / used));
       grid.style.setProperty('--deck-cols', used);
       grid.style.setProperty('--deck-rows', Math.max(1, Math.ceil(count / used)));
     }
@@ -1802,7 +1815,10 @@ W.shortcuts = {
       }
       const shown = entries.filter(e=>filter==='all'||filter===e.category);
       count = shown.length;
-      fitKeys();
+      // The grid is created off-DOM. Measure once the entire page is attached, before its
+      // first paint, so a narrow screen never shows the saved six columns for a frame.
+      if (box.isConnected) fitKeys();
+      else Promise.resolve().then(() => { if (box.isConnected) fitKeys(); });
       grid.replaceChildren(...shown.map(e=>e.app?pinned(e.app):gridKey(e.shortcut)));
       if (!shown.length) grid.append(h('div','empty',t('gridEdit.empty')));
       applyToggles(box);

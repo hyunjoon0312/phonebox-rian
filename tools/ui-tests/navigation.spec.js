@@ -208,3 +208,60 @@ test('two touch contacts starting on the page-switch card do not delay queued sw
   await step(page, 3500);
   expect(await activeDot(page)).toBe(4);
 });
+
+test('only the current page and the visible switch prompt accept focus',async({page})=>{
+  await show(page);
+  const hidden=async()=>page.evaluate(()=>{
+    const previous=document.activeElement;
+    const reached=[];
+    for(const b of document.querySelectorAll('#navCard button,#navChip button')){
+      b.focus({preventScroll:true});
+      if(document.activeElement===b) reached.push(b.id);
+    }
+    previous?.focus({preventScroll:true});
+    return reached;
+  });
+  expect(await hidden()).toEqual([]);
+  const available=()=>page.locator('#pager > .page:not([inert])').evaluateAll(ps=>ps.map(p=>p.dataset.id));
+  expect(await available()).toEqual(['one']);
+  await holdThree(page);
+  await stepUntil(page,async()=> (await activeDot(page))===2);
+  expect(await available()).toEqual(['three']);
+  await emit(page,'back',{rule:'r1'});
+  await stepUntil(page,async()=> (await page.locator('#navCard.on').count())===1);
+  expect(await hidden()).toEqual(['nvStay','nvGo']);
+  await page.locator('#nvStay').press('Enter');
+  await step(page,300);
+  expect(await hidden()).toEqual([]);
+});
+
+test('reduced motion retains a full size toast action without moving the banner',async({page})=>{
+  await page.emulateMedia({reducedMotion:'reduce'});
+  await show(page);
+  await page.evaluate(async()=>{const m=await import('/panel/main.js');m.toast('Details','ok','',10,()=>{});});
+  const toast=page.locator('#toast');
+  await expect(toast).toHaveCSS('transition-duration','0s');
+  expect((await toast.boundingBox()).height).toBeGreaterThanOrEqual(44);
+  expect(await toast.evaluate(el=>new DOMMatrix(getComputedStyle(el).transform).m42)).toBe(0);
+  await toast.focus();
+  await expect(toast).toBeFocused();
+});
+
+test('the compact page controls use the free width and do not animate when motion is reduced', async ({page}) => {
+  await page.setViewportSize({width:760, height:360});
+  await page.emulateMedia({reducedMotion:'reduce'});
+  await show(page);
+  const nav = page.locator('#dots');
+  const controls = await nav.locator('button').evaluateAll(buttons => buttons.map(b=>{
+    const {x,y,width,height}=b.getBoundingClientRect();
+    return {width,height,hit:b.contains(document.elementFromPoint(x+width/2,y+height/2))};
+  }));
+  expect(controls).toHaveLength(7);
+  for (const {width,height,hit} of controls) {
+    expect(width).toBeGreaterThanOrEqual(32);
+    expect(height).toBeGreaterThanOrEqual(24);
+    expect(hit).toBe(true);
+  }
+  await expect(nav.locator('.dot i').first()).toHaveCSS('transition-duration','0s');
+  await expect(page.locator('#ptitle')).toHaveCSS('transition-duration','0s');
+});

@@ -8,18 +8,25 @@
 <title>Pair PhoneBox</title>
 <link rel="icon" href="../favicon.ico">
 <style>
-:root { --bg: #07090d; --panel: #10141b; --line: #232a35; --text: #eef2f6; --muted: #8a94a3; --accent: #2dd4bf; --warn: #f59e0b; color-scheme: dark; }
+:root { --bg: #07090d; --panel: #10141b; --line: #232a35; --text: #eef2f6; --muted: #8a94a3; --accent: #2dd4bf; --warn: #fbb451; --on-accent: #062b26; color-scheme: dark; }
+@media (prefers-color-scheme: light) {
+  :root { --bg: #f3f5f8; --panel: #fff; --line: #d8dee7; --text: #141e2b; --muted: #4e5b6c; --accent: #076d63; --on-accent: #fff; --warn: #89430a; color-scheme: light; }
+}
 * { box-sizing: border-box; margin: 0; }
-body { background: var(--bg); color: var(--text); font: 16px/1.5 "Segoe UI", system-ui, -apple-system, sans-serif; min-height: 100vh; }
-.wrap { max-width: 520px; margin: 0 auto; padding: 32px 16px; }
+body { background: var(--bg); color: var(--text); font: 16px/1.5 "Segoe UI", system-ui, -apple-system, sans-serif; min-height: 100vh; overflow-wrap: anywhere; -webkit-text-size-adjust: 100%; }
+.wrap { max-width: 520px; margin: 0 auto; padding: 24px clamp(8px, 4vw, 16px); }
 header { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-bottom: 20px; }
 header img { width: 32px; height: 32px; }
 h1 { font-size: 20px; }
-.card { background: var(--panel); border: 1px solid var(--line); border-radius: 16px; padding: 18px; margin-bottom: 14px; }
+.card { background: var(--panel); border: 1px solid var(--line); border-radius: 16px; padding: clamp(12px, 4vw, 20px); margin-bottom: 14px; }
 .card h2 { font-size: 17px; margin-bottom: 6px; }
 .muted { color: var(--muted); font-size: 14px; }
 .btn { display: block; text-align: center; text-decoration: none; font-weight: 600; border-radius: 12px; padding: 14px; margin-top: 14px; }
-.primary { background: var(--accent); color: #062b26; }
+.primary { background: var(--accent); color: var(--on-accent); }
+#check { display: block; direction: ltr; margin-block: 12px 6px; font: 600 clamp(20px, 7vw, 30px)/1.2 ui-monospace, monospace; font-variant-numeric: tabular-nums; letter-spacing: .035em; }
+#pc { unicode-bidi: isolate; }
+.btn:active { opacity: .76; }
+@media (hover: hover) and (pointer: fine) { .secondary:hover { border-color: var(--accent); } }
 .secondary { border: 1px solid var(--line); color: var(--text); }
 .warn { color: var(--warn); }
 code { overflow-wrap: anywhere; font-size: 13px; }
@@ -31,14 +38,15 @@ code { overflow-wrap: anywhere; font-size: 13px; }
   <header><img src="../favicon.ico" alt=""><h1>Pair PhoneBox</h1></header>
 
   <div class="card" id="ok" hidden>
-    <h2>Pair this phone with a computer?</h2>
-    <p class="muted">“<span id="pc"></span>” at <span id="hosts"></span>. Check that the computer's pairing window shows the code
-      <b id="check"></b>, and continue only if you started pairing there.</p>
+    <h2>Pair with <span id="pc"></span>?</h2>
+    <p class="muted" id="hosts"></p>
+    <b id="check"></b>
+    <p class="muted">Continue only if you started pairing on this computer and the code beside its QR code matches.</p>
     <a class="btn primary" id="open" href="#">Open in PhoneBox</a>
     <p class="muted" id="plainWrap" hidden style="margin-top:10px">Did a store open instead? Some browsers send app links there;
       <a id="plain" href="#" style="color:var(--accent)">open the pairing link directly</a>. If Android then asks which app to
       open it with, choose PhoneBox: another app that accepts these links would get the pairing code.</p>
-    <p class="muted" style="margin-top:10px">The pairing code works once, for 5 minutes. If it expired, start pairing again on the computer.</p>
+    <p class="muted" style="margin-top:10px">This link works once and expires in 5 minutes. To get a new one, start pairing again on the computer.</p>
   </div>
 
   <div class="card" id="bad" hidden>
@@ -60,16 +68,7 @@ code { overflow-wrap: anywhere; font-size: 13px; }
       expired.</p>
   </div>
 
-  <div class="card">
-    <h2>No PhoneBox app yet?</h2>
-    <p class="muted">Install it first (Android 5.0 or later), then scan the QR code again.</p>
-    <a class="btn secondary" href="https://github.com/ersinkoc/phonebox/releases/latest">Download the app</a>
-  </div>
-
-  <p class="muted">This page runs only in your browser. The pairing details are in the part of the link after <code>#</code>,
-    which browsers never send to a server, and the page removes them from your history.
-    <a href="https://github.com/ersinkoc/phonebox/blob/main/PRIVACY.md" style="color:var(--accent)">Privacy policy</a></p>
-</div>
+  <!-- Resolve the fragment before the always-visible download link can be painted. -->
 <script>
 (() => {
   const raw = location.hash.slice(1);
@@ -115,5 +114,16 @@ code { overflow-wrap: anywhere; font-size: 13px; }
   document.getElementById('ok').hidden = false;
 })();
 </script>
+
+  <div class="card">
+    <h2>No PhoneBox app yet?</h2>
+    <p class="muted">Install it first (Android 5.0 or later), then scan the QR code again.</p>
+    <a class="btn secondary" href="https://github.com/ersinkoc/phonebox/releases/latest">Download the app</a>
+  </div>
+
+  <p class="muted">This page runs only in your browser. The pairing details are in the part of the link after <code>#</code>,
+    which browsers never send to a server, and the page removes them from your history.
+    <a href="https://github.com/ersinkoc/phonebox/blob/main/PRIVACY.md" style="color:var(--accent)">Privacy policy</a></p>
+</div>
 </body>
 </html>

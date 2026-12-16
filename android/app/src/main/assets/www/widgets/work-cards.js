@@ -50,7 +50,8 @@ export function registerWorkCards(sessionDetails) {
   W['orca-sessions'] = { needs: ['push', 'state', 'work', 'tick'], create: (box, ctx) => create(box, ctx, false) };
   W['work-alert'] = { needs: ['push', 'state', 'work', 'tick'], create: (box, ctx) => create(box, ctx, true) };
 
-  function create(box, { w, at = w, attention }, alerts) {
+  function create(box, ctx, alerts) {
+    const { w, at = w, attention } = ctx;
     const hub = !alerts && w.options?.homeAlerts === true;
     const hasAlerts = alerts || hub;
     const compact = hub || alerts || at.w < 4 || at.h < 3;
@@ -104,7 +105,7 @@ export function registerWorkCards(sessionDetails) {
     box.append(root);
 
     // Render according to the actual space, including portrait reflow and stacked widgets.
-    let queue = [], sheet = null, filter = 'all', undo = [], size = { width: 0, height: 0 };
+    let queue = [], queueSignature, sheet = null, filter = 'all', undo = [], size = { width: 0, height: 0 };
     const cardGrid = hub || !compact;
     const resize = typeof ResizeObserver === 'function' ? new ResizeObserver(([entry]) => {
       if (gone) return;
@@ -174,22 +175,47 @@ export function registerWorkCards(sessionDetails) {
       const time = Number(item.when);
       return time > 0 && Number.isFinite(time) ? ago(Date.now() + time - agentClock()) : '';
     }
+    // Keep the actual press targets alive across "just now" -> "1m ago".
+    // Only visible timestamps subscribe to the existing tick, no extra timers.
+    const cardTimes = [];
+    function watchAge(item, time, key, name, expanded = false) {
+      if (!time) return;
+      const updates = expanded ? sheet.times : cardTimes;
+      updates.push(() => {
+        const next = age(item);
+        if (next === time.data) return;
+        time.data = next;
+        key.title = name();
+        key.setAttribute('aria-label', key.title);
+      });
+    }
     function queueRow(item, expanded, tile = false) {
       const status = label(isOpening(item) ? 'opening' : item.kind);
       const source = item.sub || (item.orca ? 'Orca' : '');
       const elapsed = age(item);
-      const name = [status, item.title, source, elapsed, item.orca ? label('open') : label('details')].filter(Boolean).join(' · ');
-      const meta = tile ? source : [source, elapsed].filter(Boolean).join(' · ');
-      const key = button(name, [
+      const time = elapsed && document.createTextNode(elapsed);
+      const name = () => [status, item.title, source, time?.data, item.orca ? label('open') : label('details')].filter(Boolean).join(' · ');
+      const inline = !tile && time;
+      const meta = (source || inline) && h('small', null, source, source && inline && ' · ', inline);
+      const key = button(name(), [
         h('span', 'queue-state', stateIcon(item), h('span', null, status)),
-        h('span', 'queue-copy', h('strong', null, item.title), meta && h('small', null, meta)),
-        tile && elapsed ? h('span', 'queue-age', elapsed) : !expanded && icon('chevron-right', 'queue-go')
+        h('span', 'queue-copy', h('strong', null, item.title), meta),
+        tile && time ? h('span', 'queue-age', time) : !expanded && icon('chevron-right', 'queue-go')
       ], () => choose(item));
+      watchAge(item, time, key, name, expanded);
       key.disabled = !!pending || PREVIEW;
       const line = h('div', 'queue-row ' + group(item), key);
       line.dataset.key = item.key;
       if (expanded) {
-        const remove = button(label('dismiss') + ' · ' + item.title, icon('x'), () => dismiss(item));
+        const remove = button(label('dismiss') + ' · ' + item.title, icon('x'), () => {
+          if (!sheet || pending || !line.isConnected || !queue.includes(item)) return;
+          // Keep the touched slot. A second tap must not dismiss its neighbour.
+          undo = [];
+          const index = [...sheet.rows.children].indexOf(line);
+          sheet.removed.push({key:item.key, title:item.title, index, height:line.getBoundingClientRect().height});
+          sheet.removed.sort((a,b) => a.index - b.index);
+          dismiss(item);
+        });
         remove.disabled = !!pending;
         line.append(remove);
       }
@@ -223,20 +249,28 @@ export function registerWorkCards(sessionDetails) {
 
     function closeQueue() {
       if (!sheet) return;
-      const { backdrop } = sheet;
+      const { backdrop, opener } = sheet;
+      window.removeEventListener('resize', sheet.fit);
+      // Rotation may have rebuilt the clock behind this dialog.
+      const clock = sheet.clock?.isConnected ? sheet.clock : sheet.clock && box.closest('.page')?.querySelector('.status');
       sheet = null;
       undo = [];
       backdrop.remove();
-      if (!gone) (bell || list.querySelector('button'))?.focus({preventScroll:true});
+      if (gone || !online || D.state?.macSession?.locked) return;
+      // The clock loses its waiting button when the last prompt is read.
+      const target = [opener, clock?.querySelector('.smini'), clock?.querySelector('.clock-summary'), bell, list.querySelector('button:enabled')]
+        .find(b => b?.isConnected && !b.disabled && b.getClientRects().length);
+      target?.focus({preventScroll:true});
     }
 
-    function openQueue() {
+    function openQueue(event, opener = event?.currentTarget) {
       if (PREVIEW || sheet || !online || D.state?.macSession?.locked || (!hub && !queue.length)) return;
       filter = 'all';
       const close = button(label('close'), t('panel.close'), closeQueue);
       const heading = h('h2');
       const tabs = ['all','input','failed','done'].map(kind => {
         const tab = button(label(kind), '', () => {
+          if (kind !== filter) sheet.removed = [];
           filter = kind;
           sheet.rows.scrollTop = 0;
           paintQueue();
@@ -247,6 +281,7 @@ export function registerWorkCards(sessionDetails) {
       const rows = h('div', 'queue-list');
       const clear = button(label('clear'), label('clear'), () => {
         if (pending) return;
+        sheet.removed = [];
         if (undo.length) {
           const keys = undo;
           undo = [];
@@ -277,9 +312,22 @@ export function registerWorkCards(sessionDetails) {
           (e.shiftKey ? last : first).focus();
         }
       };
-      sheet = {backdrop, heading, tabs, rows, footer, clear, close};
+      // Freeze the frame between viewport changes. A portrait row stacks
+      // the status above the title, so undo slots must resize with it.
+      function fit() {
+        dialog.style.height = '';
+        if (sheet.removed.length) {
+          const height = rows.querySelector('.queue-row')?.getBoundingClientRect().height || 0;
+          for (const row of sheet.removed) row.height = height;
+          for (const slot of rows.querySelectorAll('.queue-undo')) slot.style.minHeight = height + 'px';
+        }
+        dialog.style.height = dialog.getBoundingClientRect().height + 'px';
+      }
+      sheet = {backdrop, heading, tabs, rows, footer, clear, close, opener, fit, removed:[], times:[], clock:opener?.closest('.status')};
       document.body.append(backdrop);
       paintQueue();
+      fit();
+      window.addEventListener('resize', fit);
       close.focus({preventScroll:true});
     }
 
@@ -303,14 +351,39 @@ export function registerWorkCards(sessionDetails) {
       }
       const visible = queue.filter(item => filter === 'all' || group(item) === filter);
       const focused = document.activeElement;
-      const old = focused?.closest('.queue-row');
+      const old = focused?.closest('.queue-row, .queue-undo');
       const index = [...rows.children].indexOf(old);
       const top = rows.scrollTop;
+      sheet.times.length = 0;
       const children = visible.map(item => queueRow(item, true));
-      if (!children.length) {
-        const empty = h('p', 'queue-empty', label(queue.length ? 'noMatchFilter' : quietState()));
-        empty.setAttribute('role', 'status');
-        children.push(empty);
+      const removed = sheet.removed;
+      const empty = !children.length;
+      function feedback(quiet) {
+        const message = h('p', quiet ? 'queue-empty' : 'queue-result',
+          label(quiet ? (queue.length ? 'noMatchFilter' : quietState()) : 'dismissed'));
+        message.setAttribute('role', 'status');
+        return message;
+      }
+      if (empty && !removed.length) children.push(feedback(true));
+      // Each removal owns one spot for the life of this view. A second
+      // removal must not collapse the first spot or change its undo target.
+      for (const row of removed) {
+        const multiple = removed.length > 1;
+        const action = multiple ? label('undo') + ' · ' + row.title : label('undo');
+        const restore = button(action, [icon('rotate-ccw'), label('undo')], () => {
+          if (pending || !restore.isConnected || !sheet?.removed.includes(row) || inbox !== alertInbox()) return;
+          sheet.removed = sheet.removed.filter(r => r !== row);
+          markAlerts([row.key], false);
+        });
+        if (!multiple) restore.setAttribute('aria-description', row.title);
+        restore.disabled = !!pending;
+        // When there are several undo buttons the position alone is ambiguous.
+        const result = multiple ? h('div', 'queue-result queue-removed',
+          h('span', null, label('dismissed')), h('bdi', 'queue-origin', row.title)) : feedback(empty);
+        const slot = h('div', 'queue-undo', result, restore);
+        slot.style.minHeight = row.height + 'px';
+        slot.dataset.key = row.key;
+        children.splice(row.index, 0, slot);
       }
       rows.setAttribute('aria-busy', String(!!pending));
       rows.replaceChildren(...children);
@@ -322,7 +395,7 @@ export function registerWorkCards(sessionDetails) {
       clear.disabled = !!pending;
       if (index >= 0) {
         const target = children.find(el => el.dataset.key === old.dataset.key) || children[Math.min(index,children.length-1)];
-        const next = target?.children[old.lastElementChild === focused ? 1 : 0];
+        const next = target?.querySelector(old.lastElementChild === focused ? 'button:last-child' : 'button:first-child');
         (next && !next.disabled ? next : close).focus({preventScroll:true});
       } else if (focused === clear && clear.hidden) close.focus();
     }
@@ -394,6 +467,12 @@ export function registerWorkCards(sessionDetails) {
       const currentInbox = alertInbox();
       if (inbox && inbox !== currentInbox) closeQueue();
       inbox = currentInbox;
+      // A new question in the same session is a different event. Retire
+      // local undo when the original disappears or another panel restores it.
+      if (sheet?.removed.length) {
+        const current = new Set(items.map(item => item.key));
+        sheet.removed = sheet.removed.filter(row => current.has(row.key) && alertRead(row.key, inbox));
+      }
       return items.filter(item => !alertRead(item.key, inbox)).sort(byPriority);
     }
 
@@ -432,15 +511,17 @@ export function registerWorkCards(sessionDetails) {
       const status = label(busy ? 'opening' : item.kind);
       const elapsed = age(item);
       const closed = item.kind === 'closed';
-      const name = [selected && label('selected'), item.sub, status, item.title, elapsed, !closed && label('open')].filter(Boolean);
+      const time = elapsed && document.createTextNode(elapsed);
+      const name = () => [selected && label('selected'), item.sub, status, item.title, time?.data, !closed && label('open')].filter(Boolean).join(' · ');
       const meta = h('span', 'work-meta', item.sub || 'Orca');
       const state = h('span', 'work-status', status);
       const title = h('strong', null, item.title);
-      const extra = (selected || elapsed) && h('span', 'orca-extra', selected && h('span', null, label('selected')), elapsed);
+      const extra = (selected || time) && h('span', 'orca-extra', selected && h('span', null, label('selected')), time);
       const content = cardGrid
         ? [h('span', 'orca-line', state, extra), title, meta]
         : [h('span', 'orca-line', meta, state), title, extra];
-      const key = button(name.join(' · '), content, () => activate(item));
+      const key = button(name(), content, () => activate(item));
+      watchAge(item, time, key, name);
       key.disabled = !!pending || closed || PREVIEW;
       key.setAttribute('aria-busy', String(!!busy));
       if (selected) key.setAttribute('aria-current','true');
@@ -490,7 +571,14 @@ export function registerWorkCards(sessionDetails) {
       const rows = cachedRows;
       if (!alerts && locked && search.value) search.value = query = '';
       const matches = !alerts && query ? rows.filter(r => [r.title, r.sub, r.orca.workspace].join(' ').toLowerCase().includes(query)) : rows;
-      const notices = hasAlerts && !locked && online ? nextAlerts(rows) : [];
+      // Opening the dialog and updates to the cards behind it must not replace the
+      // button under a finger. Keep the item objects too: choose() checks identity.
+      const incoming = hasAlerts && !locked && online ? nextAlerts(rows) : [];
+      const view = hasAlerts && JSON.stringify([!!pending, quietState(), inbox?.scope,
+        sheet?.removed.length ? sheet.removed.map(r => r.key) : null,
+        incoming.map(i => [i.key, i.title, i.sub, i.kind, i.when])]);
+      const queueChanged = hasAlerts && view !== queueSignature;
+      const notices = queueChanged ? incoming : queue;
       const items = locked || !online ? [] : alerts ? notices
         : matches.filter(r => r.history === history).sort(hub ? byPriority : bySession);
       const other = matches.length - items.length;
@@ -499,6 +587,8 @@ export function registerWorkCards(sessionDetails) {
       previous = !alerts && nav.previousId !== nav.currentId &&
         rows.find(r => r.orca.id === nav.previousId && r.kind !== 'closed');
       const multiple = alerts && items.length > 1;
+      // A visible inbox can survive a change to the page grid.
+      const { at = w } = ctx;
       const maxRows = at.h >= 4 ? 6 : at.h >= 3 ? 4 : 3;
       const slots = multiple && at.w > 2 && size.width >= 166 && size.height >= 96
         ? Math.min(items.length, maxRows, Math.floor((size.height - (size.height >= 152 ? 44 : 32)) / (size.height >= 200 ? (at.w >= 6 ? 54 : 42) : 32)))
@@ -512,13 +602,18 @@ export function registerWorkCards(sessionDetails) {
       const empty = locked || !online ? reason : alerts ? quietState() : reason || (query ? 'noMatch' : 'empty');
       const canRefresh = !PREVIEW && ready && hasCommand('orca-sessions-refresh') && online && !locked;
       const next = JSON.stringify([history, query, !!pending, canRefresh, empty, items.length,
-        slots, split, density, other, hasPage, summary,
-        hub && [quietState(), notices.map(i => [i.key, i.title, i.sub, age(i)])],
+        slots, split, density, other, hasPage, summary, view,
         nav.currentId, previous && [previous.key, previous.title, previous.sub],
-        shown.map(i => [i.key, i.title, i.sub, i.kind, age(i)])]);
-      if (next === signature) return;
+        !alerts && shown.map(i => [i.key, i.title, i.sub, i.kind, i.when])]);
+      if (sheet && !queueChanged) for (const tick of sheet.times) tick();
+      if (next === signature) {
+        for (const tick of cardTimes) tick();
+        return;
+      }
+      cardTimes.length = 0;
       signature = next;
       if (hasAlerts) {
+        queueSignature = view;
         queue = notices;
         if (hub) {
           const count = queue.length;
@@ -529,7 +624,7 @@ export function registerWorkCards(sessionDetails) {
           bell.setAttribute('aria-label', label('showAll') + ' · ' + label('count', {n:count}));
           attention?.(count > 0);
         }
-        paintQueue();
+        if (queueChanged) paintQueue();
       }
       if (!alerts) {
         tabs.forEach((tab, i) => {
@@ -605,13 +700,14 @@ export function registerWorkCards(sessionDetails) {
     draw();
     return {
       update: sync,
-      openAlert(key) {
+      keepOpenOnResize: () => !!sheet && online && !D.state?.macSession?.locked && inbox === alertInbox(),
+      openAlert(key, opener) {
         if (!hasAlerts || gone || pending || !online || D.state?.macSession?.locked) return false;
         if (document.querySelector('.session-backdrop') && !sheet) return false;
         const item = key && queue.find(row => row.key === key);
         if (!queue.length || (key && !item)) return false;
         if (item) choose(item);
-        else openQueue();
+        else openQueue(null, opener);
         return true;
       },
       destroy() { gone = true; resize?.disconnect(); closeQueue(); clearTimeout(timer); details?.close(); }

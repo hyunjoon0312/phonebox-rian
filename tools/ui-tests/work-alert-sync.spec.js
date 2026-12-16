@@ -77,12 +77,12 @@ test('iPad dismissal clears the Galaxy queue and both clocks without answering t
     await openPanel(galaxy,post);
     for(const device of [page,galaxy]){
       await update(device,snapshot);
-      await expect(prompt(device)).toHaveText('입력 대기 1건');
+      await expect(prompt(device)).toHaveText('입력 필요 1건');
       await expect(badge(device)).toHaveText('1');
       await prompt(device).click();
       await expect(message(device)).toContainText(request.title);
       await expect(device.locator('.queue-top button')).toHaveText('닫기');
-      await expect(device.locator('.queue-foot')).toContainText('연결된 모든 기기에서 지워집니다');
+      await expect(device.locator('.queue-foot')).toContainText('알림을 지우면 연결된 모든 기기에서 사라집니다.');
     }
     await dismiss(page);
     for(const device of [page,galaxy]){
@@ -98,7 +98,7 @@ test('iPad dismissal clears the Galaxy queue and both clocks without answering t
     // The next prompt on the very same session is a new event.
     const next={...request,since:request.since+1};
     await update(galaxy,snapshot,[next,{...request,id:'old',recent:false}]);
-    await expect(prompt(galaxy)).toHaveText('입력 대기 1건');
+    await expect(prompt(galaxy)).toHaveText('입력 필요 1건');
     await expect(message(galaxy)).toHaveCount(1);
     await message(galaxy).getByText(request.title).click();
     await expect(galaxy.locator('.session-panel')).toContainText(request.title);
@@ -238,4 +238,247 @@ test('a banner opens its request and a remote dismissal retires an already visib
   await expect(toast).not.toHaveClass(/\bon\b/);
   await expect(toast).not.toHaveAttribute('tabindex');
   expect(snapshot.version).toBe(1);
+});
+
+for (const [width,height] of [[760,360],[390,844],[1194,834]]) {
+  test('one dismissal keeps the next target steady and undo restores keyboard focus at '+width, async ({page})=>{
+    const posts=[];
+    await openPanel(page,async url=>{
+      const q=new URL(url,'https://test.invalid').searchParams;
+      posts.push(q);
+      return { ...initial(),version:posts.length, read:q.has('read')?[q.get('read')]:[] };
+    },width,height);
+    await update(page,initial(),[0,1,2].map(i=>({...request,id:'q'+i,title:'문서 '+i,since:request.since-i})));
+    await prompt(page).focus();
+    await page.keyboard.press('Enter');
+    const close=page.locator('.queue-top button');
+    const remove=i=>page.getByRole('button',{name:'이 알림만 지우기 · 문서 '+i,exact:true});
+    await expect(close).toBeFocused();
+    const c=await close.boundingBox(),r=await remove(1).boundingBox();
+    await remove(0).focus();
+    await page.keyboard.press('Enter');
+    await expect(message(page)).toHaveCount(2);
+    expect(Math.abs((await close.boundingBox()).y-c.y)).toBeLessThan(1);
+    expect(Math.abs((await remove(1).boundingBox()).y-r.y)).toBeLessThan(1);
+    const undo=page.locator('.queue-undo button');
+    await expect(undo).toBeFocused();
+    await expect(page.locator('.queue-dialog')).not.toContainText('문서 0');
+    await page.keyboard.press('Enter');
+    await expect(remove(0)).toBeFocused();
+    await expect.poll(()=>posts.length).toBe(2);
+    expect(posts[1].get('unread')).toBe(posts[0].get('read'));
+    await page.locator('.queue-tabs [data-kind=failed]').click();
+    expect(Math.abs((await close.boundingBox()).y-c.y)).toBeLessThan(1);
+    await page.keyboard.press('Escape');
+    await expect(prompt(page)).toBeFocused();
+    expect(await page.evaluate(()=>window.commands)).toEqual([]);
+  });
+}
+
+test('a slow read cannot undo a newer prompt and the last dismissal returns to the clock',async({page})=>{
+  let release;
+  const gate=new Promise(resolve=>{release=resolve;});
+  const posts=[];
+  await openPanel(page,async url=>{
+    posts.push(url);
+    await gate;
+    return {...initial(),version:1,read:[inputMarker(request)]};
+  });
+  try{
+    await update(page,initial());
+    await prompt(page).click();
+    await dismiss(page);
+    await expect(page.locator('.queue-undo button')).toBeVisible();
+    await update(page,initial(),[{...request,title:'새 질문',since:request.since+10}]);
+    await expect(message(page)).toHaveText([/새 질문/]);
+    await expect(page.locator('.queue-undo')).toHaveCount(0);
+    await page.keyboard.press('Escape');
+    await expect(prompt(page)).toBeFocused();
+    await prompt(page).click();
+    await dismiss(page);
+    await page.keyboard.press('Escape');
+    await expect(page.locator('.clock-summary')).toBeFocused();
+    expect(posts).toHaveLength(1);
+  } finally { release(); }
+});
+
+test('rotation keeps the focused alert, filter and undo, and locking still hides them', async ({page})=>{
+  const read = new Set();
+  let version = 0;
+  await openPanel(page, async url=>{
+    const qs = new URL(url,'https://test.invalid').searchParams;
+    if (qs.has('read')) read.add(qs.get('read'));
+    if (qs.has('unread')) read.delete(qs.get('unread'));
+    return {...initial(), version:++version, read:[...read]};
+  });
+  await update(page,initial(),[request,{...request,id:'two',title:'문서 2',since:request.since-1}]);
+  await prompt(page).click();
+  const input = page.locator('.queue-tabs [data-kind=input]');
+  await input.click();
+  await dismiss(page);
+  const undo = page.locator('.queue-undo button');
+  await undo.focus();
+  await page.setViewportSize({width:375,height:812});
+  await expect(page.locator('.w-orca-sessions')).toHaveCSS('grid-column-start','1');
+  await expect(input).toHaveAttribute('aria-pressed','true');
+  await expect(undo).toBeFocused();
+  await page.keyboard.press('Enter');
+  await expect(message(page)).toHaveCount(2);
+  await page.keyboard.press('Escape');
+  await expect(prompt(page)).toBeFocused();
+  await expect.poll(()=>read.size).toBe(0);
+
+  await prompt(page).click();
+  await dismiss(page);
+  await page.setViewportSize({width:760,height:360});
+  await expect(page.locator('.w-orca-sessions')).toHaveCSS('grid-column-start','6');
+  await expect(undo).toBeVisible();
+  await page.evaluate(()=>{m.D.state.macSession.locked=true; m.emit('state');});
+  await expect(page.locator('.queue-dialog')).toHaveCount(0);
+  await expect(page.locator('.queue-undo')).toHaveCount(0);
+  await page.evaluate(()=>{m.D.state.macSession.locked=false; m.emit('state');});
+  await prompt(page).click();
+  await expect(page.locator('.queue-dialog')).toBeVisible();
+  await page.evaluate(()=>{m.setOnline(false); m.emit('state');});
+  await expect(page.locator('.queue-dialog')).toHaveCount(0);
+  expect(await page.evaluate(()=>window.commands)).toEqual([]);
+});
+
+test('a custom upright page that omits the alert widget cannot leave a detached dialog',async({page})=>{
+  await openPanel(page,async()=>initial());
+  await page.evaluate(()=>{
+    const home=m.cfg.pages[0];
+    home.upright=true;
+    home.widgets[0].upright={x:0,y:0,w:6,h:6};
+    m.buildLayout();
+  });
+  await update(page,initial());
+  await prompt(page).click();
+  await expect(page.locator('.queue-dialog')).toBeVisible();
+  await page.setViewportSize({width:375,height:812});
+  await expect(page.locator('.w-orca-sessions')).toHaveCount(0);
+  await expect(page.locator('.queue-dialog')).toHaveCount(0);
+  await page.setViewportSize({width:760,height:360});
+  await expect(badge(page)).toHaveText('1');
+  await expect(page.locator('.queue-dialog')).toHaveCount(0);
+});
+
+test('consecutive dismissals keep the next row in place and can be undone separately', async ({page})=>{
+  const read = new Set();
+  let version = 0;
+  await openPanel(page, async url=>{
+    const q = new URL(url,'https://test.invalid').searchParams;
+    if (q.has('read')) read.add(q.get('read'));
+    if (q.has('unread')) read.delete(q.get('unread'));
+    return {...initial(),version:++version,read:[...read]};
+  },390,844);
+  const items = [0,1,2].map(i=>({...request,id:'r'+i,title:'문서 '+i,since:request.since-i}));
+  await update(page,initial(),items);
+  await prompt(page).click();
+  const remove = i=>page.getByRole('button',{name:'이 알림만 지우기 · 문서 '+i,exact:true});
+  const prior = await remove(2).boundingBox();
+  await remove(0).click();
+  const second = await remove(1).boundingBox();
+  await remove(1).click();
+  expect(await remove(2).boundingBox()).toEqual(prior);
+  await page.mouse.click(second.x+20,second.y+20);
+  await expect(remove(2)).toBeVisible();
+  const undo = page.locator('.queue-undo button');
+  await expect(undo).toHaveCount(2);
+  await expect(page.locator('.queue-origin')).toHaveText(['문서 0', '문서 1']);
+  await expect(page.locator('.queue-removed > span')).toHaveText(['알림을 지웠습니다', '알림을 지웠습니다']);
+  await expect(undo.first()).toHaveAccessibleName('되돌리기 · 문서 0');
+  await expect(undo.last()).toHaveAccessibleName('되돌리기 · 문서 1');
+  // The two undo slots used to keep their tall portrait height and hide
+  // part of the only remaining row behind the footer in landscape.
+  await page.setViewportSize({width:812,height:375});
+  await expect(page.locator('.w-orca-sessions')).toHaveCSS('grid-column-start','6');
+  const list = page.locator('.queue-list');
+  expect(await list.evaluate(el=>el.scrollHeight-el.clientHeight)).toBeLessThanOrEqual(1);
+  await expect(undo).toHaveCount(2);
+  await undo.last().click();
+  await expect(remove(1)).toBeVisible();
+  await expect(remove(0)).toHaveCount(0);
+  await undo.click();
+  await expect(badge(page)).toHaveText('3');
+  await expect.poll(()=>read.size).toBe(0);
+  expect(await page.evaluate(()=>window.commands)).toEqual([]);
+});
+
+test('undo during a slow read restores just that event on the second panel', async ({page,browser,baseURL})=>{
+  const phone=await browser.newPage({baseURL});
+  let release;
+  const delayed=new Promise(resolve=>{release=resolve;});
+  let snapshot=initial();
+  const ops=[];
+  const post=async url=>{
+    const q=new URL(url,'https://test.invalid').searchParams;
+    const op=q.has('unread')?'unread':'read';
+    ops.push([op,q.get(op)]);
+    if(op==='read') await delayed;
+    snapshot={...initial(),version:ops.length,read:op==='read'?[q.get(op)]:[]};
+    await update(phone,snapshot);
+    return snapshot;
+  };
+  try {
+    await openPanel(page,post,1194,834);
+    await openPanel(phone,post);
+    for(const device of [page,phone]) {
+      await update(device,snapshot);
+      await prompt(device).click();
+    }
+    await dismiss(page);
+    await noWaiting(page);
+    await page.locator('.queue-undo button').click();
+    await expect(badge(page)).toHaveText('1');
+    await expect.poll(()=>ops.length).toBe(1);
+    release();
+    await expect.poll(()=>ops.length).toBe(2);
+    expect(ops).toEqual([['read',inputMarker(request)],['unread',inputMarker(request)]]);
+    for(const device of [page,phone]) {
+      await expect(badge(device)).toHaveText('1');
+      await expect(prompt(device)).toHaveText('입력 필요 1건');
+      await expect(message(device)).toContainText(request.title);
+      await expect(device.locator('.queue-undo')).toHaveCount(0);
+      expect(await device.evaluate(()=>window.commands)).toEqual([]);
+    }
+  } finally {release();await phone.close();}
+});
+
+test('an inbox refresh between pressing and releasing does not swallow the first tap', async ({page})=>{
+  const writes=[];
+  await page.clock.install({time:new Date('2026-01-01T12:00:00Z')});
+  await openPanel(page, url=>{
+    const key=new URL(url,'https://test.invalid').searchParams.get('read');
+    writes.push(key);
+    return {...initial(),version:writes.length,read:writes};
+  });
+  await page.clock.pauseAt(new Date('2026-01-01T12:01:00Z'));
+  const now=await page.evaluate(()=>m.agentClock());
+  const sessions=[{...request,since:now-59_990},{...request,id:'two',title:'다른 작업',since:now-69_000}];
+  await update(page,initial(),sessions);
+  await prompt(page).click();
+  const first=page.getByRole('button',{name:'이 알림만 지우기 · 홈 카드 검토',exact:true});
+  const box=await first.boundingBox();
+  await page.mouse.move(box.x+box.width/2, box.y+box.height/2);
+  await page.mouse.down();
+  const detail=message(page).first().locator('button').first();
+  await expect(detail).toHaveAccessibleName(/방금/);
+  // A clock change must update the text, including its accessible name, in place.
+  await page.clock.fastForward(20);
+  const connected=await first.evaluate(button=>{
+    m.emit('tick');
+    m.emit('state');
+    const data=m.D.push['orca-sessions'].data;
+    m.D.push['orca-sessions'].data={...data, sessions:[{id:81,title:'별도 세션',state:'working',updatedAt:m.agentClock()}]};
+    m.emit('push');
+    return button.isConnected;
+  });
+  await expect(detail).not.toHaveAccessibleName(/방금/);
+  await expect(detail.locator('small')).toHaveText(/1.+전/);
+  await page.mouse.up();
+  expect(connected).toBe(true);
+  await expect(message(page)).toHaveCount(1);
+  await expect(message(page)).toContainText('다른 작업');
+  expect(writes).toHaveLength(1);
 });

@@ -26,7 +26,12 @@ import android.os.Build
 import android.os.VibrationEffect
 import android.provider.AlarmClock
 import android.os.Vibrator
+import android.text.SpannableString
+import android.text.Spanned
 import android.text.format.DateFormat
+import android.text.style.RelativeSizeSpan
+import android.text.style.StyleSpan
+import android.text.style.TypefaceSpan
 import android.util.Log
 import android.view.Gravity
 import android.view.InputDevice
@@ -632,9 +637,18 @@ class MainActivity : Activity(), SensorEventListener {
         val pairing = AgentLink.PairLink.parse(intent?.data) ?: return
         intent?.data = null // not again after a configuration change
         val context = pairingContext()
+        // Keep both groups together without changing the translated sentence or the value used for pairing.
+        val check = pairing.check.replace(' ', '\u00a0')
+        val message = SpannableString(context.getString(R.string.pair_message, pairing.pc, pairing.hosts.joinToString(), pairing.port, check))
+        val start = message.lastIndexOf(check)
+        if (start >= 0) {
+            for (style in listOf(TypefaceSpan("monospace"), StyleSpan(android.graphics.Typeface.BOLD), RelativeSizeSpan(1.22f))) {
+                message.setSpan(style, start, start + check.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+            }
+        }
         AlertDialog.Builder(this)
             .setTitle(context.getString(R.string.pair_title))
-            .setMessage(context.getString(R.string.pair_message, pairing.pc, pairing.hosts.joinToString(), pairing.port, pairing.check))
+            .setMessage(message)
             .setPositiveButton(context.getString(R.string.pair_positive)) { _, _ -> pair(pairing, context) }
             .setNegativeButton(context.getString(R.string.pair_negative), null)
             .setOnDismissListener { hideSystemUi() }
@@ -645,7 +659,14 @@ class MainActivity : Activity(), SensorEventListener {
     /** Dialog buttons as written: the default all-caps follows the phone's language ("PAİR" on a Turkish phone). */
     private fun AlertDialog.pairingButtons(context: Context): AlertDialog = apply {
         window?.decorView?.layoutDirection = context.resources.configuration.layoutDirection
-        listOf(AlertDialog.BUTTON_POSITIVE, AlertDialog.BUTTON_NEGATIVE, AlertDialog.BUTTON_NEUTRAL).forEach { getButton(it)?.isAllCaps = false }
+        val target = (48 * resources.displayMetrics.density).toInt()
+        listOf(AlertDialog.BUTTON_POSITIVE, AlertDialog.BUTTON_NEGATIVE, AlertDialog.BUTTON_NEUTRAL).forEach {
+            getButton(it)?.apply {
+                isAllCaps = false
+                minimumHeight = maxOf(minimumHeight, target)
+                minimumWidth = maxOf(minimumWidth, target)
+            }
+        }
     }
 
     /**
@@ -669,8 +690,9 @@ class MainActivity : Activity(), SensorEventListener {
         }
         val pad = (20 * resources.displayMetrics.density).toInt()
         val input = android.widget.EditText(this).apply {
+            id = View.generateViewId()
             setText(info.manual.joinToString(", "))
-            hint = context.getString(R.string.conn_hint)
+            textDirection = View.TEXT_DIRECTION_LTR
             minHeight = (48 * resources.displayMetrics.density).toInt()
             isSingleLine = true
             inputType = android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_VARIATION_URI
@@ -687,12 +709,17 @@ class MainActivity : Activity(), SensorEventListener {
                 text = context.getString(R.string.conn_message, info.name.ifBlank { "PC" }, info.paired.joinToString().ifBlank { none },
                     info.found ?: none, via)
             })
+            addView(TextView(context).apply {
+                text = context.getString(R.string.conn_hint)
+                labelFor = input.id
+                setPadding(0, pad / 2, 0, 0)
+            })
             addView(input)
             // off by default: searching every address of a network can trip alarms on office and school networks
             addView(automatic)
             addView(TextView(context).apply {
                 text = context.getString(R.string.conn_auto_hint)
-                alpha = 0.7f
+                alpha = 0.85f
             })
         }
         val reconnect = { stream.stop(); if (resumed) stream.start() }

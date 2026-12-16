@@ -217,3 +217,33 @@ test('automatic desktop and panel grids omit value-only Orca commands and keep e
   await expect(grids.last().locator('.key')).toHaveCount(5);
   await expect(grids.last().locator('.key').last()).toHaveAttribute('data-id',keys[3]);
 });
+
+for (const fontScale of [100,200]) test('shortcut names fit a phone and six columns return on a tablet at '+fontScale+'%',async({page})=>{
+  const labels=['캘린더','메일','메모','파일','브라우저','채팅'];
+  await page.setViewportSize({width:417,height:597});
+  // Layout must already fit when the first frame paints, even before ResizeObserver runs.
+  await page.addInitScript(() => {
+    const observer = new MutationObserver(() => {
+      if (!document.querySelector('.deck-grid .key')) return;
+      observer.disconnect();
+      requestAnimationFrame(() => {
+        window.firstRows = new Set([...document.querySelectorAll('.deck-grid .key')].map(el=>el.offsetTop)).size;
+      });
+    });
+    observer.observe(document, {subtree:true,childList:true});
+  });
+  await page.addInitScript(data=>localStorage.setItem('pb-demo-config',JSON.stringify(data)),{
+    night:{enabled:false},rules:[],display:{language:'ko',appearance:{fontScale}},
+    shortcuts:labels.map((label,i)=>({id:'test'+i,label,icon:'📅',cmd:'builtin:keys'})),
+    pages:[{id:'home',title:'Home',widgets:[{id:'grid',type:'shortcuts',x:0,y:3,w:12,h:3,options:{columns:6}}]}]
+  });
+  await page.goto('/panel/');
+  const names=page.locator('.deck-grid .k-label');
+  await expect.poll(()=>page.evaluate(()=>window.firstRows)).toBe(2);
+  for (const [width,height,rows] of [[417,597,2],[375,812,2],[430,900,2],[1194,834,1],[760,360,1]]) {
+    await page.setViewportSize({width,height});
+    await expect(names).toHaveText(labels);
+    await expect.poll(()=>names.evaluateAll(nodes=>new Set(nodes.map(n=>n.closest('.key').offsetTop)).size)).toBe(rows);
+    expect(await names.evaluateAll(nodes=>nodes.filter(n=>n.scrollWidth>n.clientWidth+1||n.scrollHeight>n.clientHeight+1).length)).toBe(0);
+  }
+});

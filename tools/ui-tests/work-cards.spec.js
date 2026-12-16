@@ -96,6 +96,41 @@ test('Orca navigation, search, single request, receipt matching and stale sessio
   await expect(full).toContainText('갱신 필요');
   await expect(rows).toHaveCount(0);
 });
+test('elapsed time updates in place on Orca cards and the alert widget without interrupting a press',async({page})=>{
+  await page.clock.install({time:new Date('2026-01-01T12:00:00Z')});
+  await open(page);
+  await page.clock.pauseAt(new Date('2026-01-01T12:01:00Z'));
+  await page.evaluate(()=>{
+    const now=m.agentClock();
+    const source=m.D.push['orca-sessions'];
+    source.data={...source.data,updatedAt:now,sessions:source.data.sessions.map(s=>
+      s.id===2 ? {...s,completedAt:now-59_990} : s)};
+    m.emit('push');
+  });
+  const title='새 모바일 빌드 완료';
+  const session=page.locator('.w-orca-sessions .work-entry button').filter({hasText:title}).first();
+  const preview=page.locator('.w-work-alert .queue-row button').filter({hasText:title}).first();
+  const handles=[];
+  for (const node of [session,preview]) {
+    await expect(node).toHaveAccessibleName(/방금/);
+    handles.push(await node.elementHandle());
+  }
+  const box=await session.boundingBox();
+  await page.mouse.move(box.x+box.width/2,box.y+box.height/2);
+  await page.mouse.down();
+  await page.clock.fastForward(20);
+  await page.evaluate(()=>m.emit('tick'));
+  for (const node of handles) {
+    const [connected,visible,name,tooltip]=await node.evaluate(e=>[e.isConnected,e.textContent,e.getAttribute('aria-label'),e.title]);
+    expect(connected).toBe(true);
+    expect(visible).toMatch(/1.+전/);
+    expect(name).toMatch(/1.+전/);
+    expect(tooltip).toBe(name);
+  }
+  await page.mouse.up();
+  expect(await page.evaluate(()=>window.sent)).toEqual([['/agent/api/run/orca-session-open-completed?value=22','POST']]);
+});
+
 test('choose a specific alert, priority, dismissal, details and privacy on lock',async({page})=>{
   await open(page);
   const alert=page.locator('.w-work-alert');

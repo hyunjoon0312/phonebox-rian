@@ -5,6 +5,9 @@ struct UnpairedView: View {
     @EnvironmentObject private var pairing: PairingStore
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
     @Environment(\.sizeCategory) private var sizeCategory
+    @ScaledMetric private var twoColumnHeight: CGFloat = 420
+    @ScaledMetric private var stackedHeight: CGFloat = 700
+    @FocusState private var editingLink: Bool
     @State private var pasteInvalid = false
     @State private var pendingLink: PairLink?
     @State private var showScanner = false
@@ -40,6 +43,9 @@ struct UnpairedView: View {
             background
             GeometryReader { proxy in
                 let wide = proxy.size.width >= 820 && !sizeCategory.isAccessibilityCategory
+                // Balance the welcome view on a tall iPad. Use the same anchor for
+                // ready and error states so the scanner and paste buttons stay put.
+                let contentHeight = (wide ? twoColumnHeight : stackedHeight) + (addingAnother ? 100 : 0)
                 ScrollView {
                     VStack(alignment: .leading, spacing: wide ? 28 : 18) {
                         header
@@ -54,9 +60,10 @@ struct UnpairedView: View {
                         }
                     }
                     .padding(.horizontal, horizontalSizeClass == .compact ? 16 : 24)
-                    .padding(.vertical, 24)
+                    .padding(.top, max(24, (proxy.size.height - contentHeight) / 2))
+                    .padding(.bottom, 24)
                     .frame(maxWidth: wide ? 970 : 620, alignment: .leading)
-                    .frame(maxWidth: .infinity, minHeight: proxy.size.height)
+                    .frame(maxWidth: .infinity, minHeight: proxy.size.height, alignment: .top)
                 }
             }
         }
@@ -86,9 +93,10 @@ struct UnpairedView: View {
 
     private var connection: some View {
         VStack(alignment: .leading, spacing: 16) {
-            if let message = pairing.errorMessage { errorBox(message) }
-            if let message = pairing.linkErrorMessage { errorBox(message) }
             buttons
+            // A link opened by the system presents its own confirmation sheet.
+            if pairing.incomingPairLink == nil, let message = pairing.errorMessage { errorBox(message) }
+            if let message = pairing.linkErrorMessage { errorBox(message) }
             footer
         }
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -141,6 +149,7 @@ struct UnpairedView: View {
                 .font(.subheadline)
                 .fixedSize(horizontal: false, vertical: true)
         }
+        .accessibilityElement(children: .combine)
     }
 
     private func errorBox(_ message: String) -> some View {
@@ -165,6 +174,7 @@ struct UnpairedView: View {
                 Label("Scan the pairing QR code", systemImage: "qrcode.viewfinder")
                     .font(.headline)
                     .foregroundStyle(.black)
+                    .fixedSize(horizontal: false, vertical: true)
                     .frame(maxWidth: .infinity)
                     .padding(.vertical, 4)
             }
@@ -175,6 +185,7 @@ struct UnpairedView: View {
                 showPaste = true
             } label: {
                 Label("Paste a pairing link", systemImage: "link")
+                    .fixedSize(horizontal: false, vertical: true)
                     .frame(maxWidth: .infinity)
                     .padding(.vertical, 4)
             }
@@ -187,6 +198,8 @@ struct UnpairedView: View {
                     pairing.linkErrorMessage = nil
                     onDone()
                 }
+                .keyboardShortcut(.cancelAction)
+                .frame(minHeight: 44)
                 .controlSize(.large)
             }
         }
@@ -217,16 +230,13 @@ struct UnpairedView: View {
             Form {
                 Section("Pairing link") {
                     pasteField
+                        .focused($editingLink)
+                        .onAppear { editingLink = true }
                         .textInputAutocapitalization(.never)
                         .autocorrectionDisabled()
                         .font(.system(.footnote, design: .monospaced))
                         .accessibilityLabel("Pairing link")
                         .onChange(of: pastedLink) { _ in pasteInvalid = false }
-                    if pasteInvalid {
-                        Label("Paste the entire PhoneBox pairing link from your computer.", systemImage: "exclamationmark.triangle")
-                            .foregroundStyle(.orange)
-                            .fixedSize(horizontal: false, vertical: true)
-                    }
                 }
                 Section {
                     Button("Use this link") {
@@ -234,6 +244,12 @@ struct UnpairedView: View {
                     }
                     .disabled(pastedLink.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
                 } footer: {
+                    if pasteInvalid {
+                        Label("Paste the entire PhoneBox pairing link from your computer.", systemImage: "exclamationmark.triangle")
+                            .foregroundStyle(.orange)
+                            .fixedSize(horizontal: false, vertical: true)
+                            .padding(.bottom, 6)
+                    }
                     Text("Keep this link private. It contains a one-time pairing code.")
                 }
             }
@@ -242,6 +258,7 @@ struct UnpairedView: View {
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     Button("Cancel") { showPaste = false }
+                        .keyboardShortcut(.cancelAction)
                 }
             }
         }
@@ -253,6 +270,8 @@ struct UnpairedView: View {
         guard let link = PairLink(urlString: trimmed) else {
             if showPaste {
                 pasteInvalid = true
+                editingLink = true
+                UIAccessibility.post(notification: .announcement, argument: String(localized: "Paste the entire PhoneBox pairing link from your computer."))
             } else {
                 pairing.linkErrorMessage = String(localized: "Scan the pairing QR code in PhoneBox settings on your computer.")
             }

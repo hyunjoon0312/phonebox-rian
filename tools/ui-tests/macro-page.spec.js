@@ -50,5 +50,13 @@ test('a page: step waits while page switching is paused', async ({ page }) => {
   await emit(page, { page: 'three', countdown: 0, now: true });
   await step(page, 5000);
   expect(await activeDot(page)).toBe(0);
-  await expect(page.locator('#navCard')).toBeVisible();
+  // A paused request shows the waiting chip, not the countdown. Opacity alone
+  // used to leave the inactive countdown visible to Playwright and the keyboard.
+  await expect(page.locator('#navChip.on #ncGo')).toBeVisible();
+  await expect(page.locator('#ncText')).toContainText('Three');
+  await expect(page.locator('#ncWhy')).toHaveText('page paused');
+  await expect(page.locator('#navCard')).toBeHidden();
+  await page.locator('#ncX').click();
+  await expect(page.locator('#navChip')).not.toHaveClass(/\bon\b/);
+  expect(await activeDot(page)).toBe(0);
 });

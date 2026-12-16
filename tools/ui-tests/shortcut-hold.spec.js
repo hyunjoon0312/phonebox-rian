@@ -122,3 +122,63 @@ test('the key editor offers the other keys as the long press, and not the key it
   await select.selectOption({ index: 1 });
   await expect(select).not.toHaveValue('');
 });
+
+test('holding Space uses the same secondary action once, and moving focus cancels it', async({page})=>{
+  const key=await open(page);
+  await key(0).focus();
+  await page.keyboard.press('Space');
+  await expect.poll(()=>runs(page)).toEqual(['tap']);
+  await page.keyboard.down('Space');
+  await expect(key(0)).toHaveClass(/holding-space/);
+  await expect(key(0).locator('.key-hold')).toHaveCSS('transition-duration','0s');
+  await page.keyboard.up('Space');
+  await expect.poll(()=>runs(page)).toEqual(['tap','tap']);
+  await page.keyboard.down('Space');
+  await page.waitForTimeout(620);
+  await page.keyboard.up('Space');
+  await expect.poll(()=>runs(page)).toEqual(['tap','tap','tap?hold=true']);
+  await page.keyboard.down('Space');
+  await key(1).focus();
+  await page.waitForTimeout(600);
+  await page.keyboard.up('Space');
+  expect(await runs(page)).toEqual(['tap','tap','tap?hold=true']);
+});
+
+test('only configured keys show the hold track, which clears on cancel, blur or pause',async({page})=>{
+  const key=await open(page);
+  await expect(key(2).locator('.key-hold')).toHaveCount(0);
+  const track=key(0).locator('.key-hold');
+  await expect(key(0)).toHaveAccessibleDescription(/half a second/);
+  const begin=()=>key(0).dispatchEvent('pointerdown',{pointerId:10,pointerType:'touch'});
+  await begin();
+  expect(await track.evaluate(n=>getComputedStyle(n).transitionDuration)).toBe('0.5s');
+  await key(0).dispatchEvent('pointercancel',{pointerId:10,pointerType:'touch'});
+  await expect(key(0)).not.toHaveClass(/holding/);
+  await page.emulateMedia({reducedMotion:'reduce'});
+  await begin();
+  await expect(track).toHaveCSS('transition-duration','0s');
+  await expect(key(0)).toHaveCSS('transform','none');
+  await page.evaluate(()=>window.dispatchEvent(new Event('blur')));
+  await expect(key(0)).not.toHaveClass(/holding/);
+  await begin();
+  await page.evaluate(()=>window.onAppPause(true));
+  await expect(key(0)).not.toHaveClass(/holding/);
+  await page.waitForTimeout(550);
+  expect(await runs(page)).toEqual([]);
+});
+
+test('a late WebView click after scrolling or pausing does not run a shortcut', async ({ page }) => {
+  const key = (await open(page))(0);
+  const touch = { pointerType: 'touch', pointerId: 11, clientX: 50, clientY: 50 };
+  await key.dispatchEvent('pointerdown', touch);
+  await key.dispatchEvent('pointermove', { ...touch, clientY: 85 });
+  await key.dispatchEvent('pointerup', { ...touch, clientY: 85 });
+  await key.dispatchEvent('click');
+  await key.dispatchEvent('pointerdown', touch);
+  await page.evaluate(() => window.onAppPause(true));
+  await key.dispatchEvent('click');
+  await page.evaluate(() => window.onAppPause(false));
+  expect(await runs(page)).toEqual([]);
+  await key.click();
+  await expect.poll(() => runs(page)).toEqual(['tap']);
+});

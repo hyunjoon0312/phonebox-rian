@@ -206,10 +206,12 @@ test('an interrupted first load leaves no editable defaults and retry reads a co
   await expect(retry).toBeVisible();
   await expect(page.locator('#startup')).toContainText(/Could not load settings/);
   await expect(page.locator('#pageEditor')).toBeHidden();
+  await expect(page.locator('#hdr')).toBeHidden();
   await page.keyboard.press('Control+s');
   expect(await page.evaluate(() => document.querySelector('#save').disabled)).toBe(true);
   await retry.click();
   await expect(page.locator('#startup')).toBeHidden();
+  await expect(page.locator('#hdr')).toBeVisible();
   await expect(page.locator('#canvas .wb').first()).toBeVisible();
   await expect(page.locator('#save')).toBeDisabled();
 });
@@ -428,4 +430,53 @@ test('search favors the control people name and reindexes after a language chang
   await page.locator('#langSel').selectOption('ko');
   await search.fill('구역 제목');
   await expect(rows.first()).toContainText('구역 제목');
+});
+
+test('page name, visibility and actions fit a narrow window at 200% zoom', async ({page}) => {
+  await page.setViewportSize({width:188,height:406});
+  await openEditor(page);
+  await expect(page.locator('#peHead .check').first()).toBeVisible();
+  expect(await page.locator('#hdr,#peHead,#peHead .check,#peHead .row').evaluateAll(nodes =>
+    nodes.filter(el => el.scrollWidth > el.clientWidth + 1).map(el => el.id || el.className))).toEqual([]);
+  const visibility = page.locator('#peHead .check').first();
+  expect((await visibility.boundingBox()).width).toBeGreaterThan(80);
+  expect((await visibility.boundingBox()).height).toBeLessThan(60);
+});
+
+test('the page strip keeps its outer gutter when the settings index is on the right', async ({ page }) => {
+  await openEditor(page, 'pages', 'ar');
+  for (const width of [801, 900, 1024, 1194]) {
+    await page.setViewportSize({ width, height: 768 });
+    const strip = await page.locator('#pageTabs').boundingBox();
+    expect(strip.x).toBeGreaterThanOrEqual(0);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+  }
+});
+
+for (const language of ['ko', 'ar']) test('new page stays reachable as the page strip scrolls · ' + language, async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 812 });
+  await page.addInitScript(language => localStorage.setItem('pb-demo-config', JSON.stringify({
+    display: { language }, rules: [], shortcuts: [],
+    pages: Array.from({length: 10}, (_, i) => ({ id: 'page'+i, title: 'Workspace '+i, widgets: [] })),
+  })), language);
+  await page.goto('/settings/#pages');
+  const add = page.locator('#pageTabs .pt-add');
+  await expect(add).toHaveAccessibleName(/.+/);
+  await expect(add.locator('svg')).toBeVisible();
+  const start = await add.boundingBox();
+  expect(start.width).toBeGreaterThanOrEqual(44);
+  expect(start.height).toBeGreaterThanOrEqual(44);
+  await page.locator('#pageTabs .ptab').last().press('Enter');
+  await expect(page.locator('#pageTabs .ptab.on')).toContainText('Workspace 9');
+  await expect.poll(async () => Math.abs((await add.boundingBox()).x - start.x)).toBeLessThan(1);
+  await add.click();
+  await page.locator('.tpl').first().click();
+  await expect(page.locator('#pageTabs .ptab')).toHaveCount(11);
+  const selected = page.locator('#pageTabs .ptab.on');
+  await expect(selected).toBeInViewport({ ratio: 0.95 });
+  await expect.poll(async () => {
+    const s = await selected.boundingBox(), a = await add.boundingBox();
+    return s.x + s.width <= a.x + 1 || a.x + a.width <= s.x + 1;
+  }).toBeTruthy();
+  await expect.poll(async () => Math.abs((await add.boundingBox()).x - start.x)).toBeLessThan(1);
 });

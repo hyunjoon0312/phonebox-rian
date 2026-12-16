@@ -658,3 +658,126 @@ test('undoing a name edit keeps the saved id after rows are rebuilt', async ({ p
   expect(saved).toHaveLength(1);
   expect(saved[0].id).toBe('home-server-2');
 });
+
+test('the compact index keeps the editor still and returns focus on Escape or keyboard navigation', async ({page}) => {
+  await page.setViewportSize({width:390,height:844});
+  await page.goto('/settings/#pages');
+  await settled(page);
+  const input = page.locator('#idxFilter'), menu = page.locator('#mobileIndex');
+  const top = () => page.locator('#stage').evaluate(el => el.getBoundingClientRect().top + window.scrollY);
+  const initial = await top();
+  await page.keyboard.press('Control+k');
+  await expect(input).toBeFocused();
+  await expect(menu).toHaveAttribute('aria-expanded','true');
+  await input.fill('zzz');
+  await expect(page.locator('#idxEmpty')).toBeVisible();
+  expect(await top()).toBe(initial);
+  await input.press('Escape');
+  await expect(menu).toHaveAttribute('aria-expanded','false');
+  await expect(menu).toBeFocused();
+  await expect(input).toHaveValue('');
+  expect(await top()).toBe(initial);
+  for (let i=0; i<2; i++) {
+    await page.keyboard.press('Control+k');
+    await input.fill('Shortcuts');
+    await input.press('Enter');
+    await expect(page.locator('#shortcuts > h2')).toBeFocused();
+    await expect(menu).toHaveAttribute('aria-expanded','false');
+    expect(await page.locator('#shortcuts').evaluate(section => getComputedStyle(section).animationName)).toBe('none');
+  }
+});
+
+test('the first edit does not push header actions aside', async ({page}) => {
+  await page.setViewportSize({width:1280,height:850});
+  await page.goto('/settings/#s/connections/mqtt');
+  await settled(page);
+  const buttons = () => page.locator('#openPhone,#save,#revert,#langSel').evaluateAll(nodes =>
+    nodes.map(node => {const {x,y,width,height} = node.getBoundingClientRect(); return [node.id,x,y,width,height];}));
+  const before = await buttons();
+  const field = page.locator('#general [data-bind="mqtt.host"]');
+  await field.fill('broker.test');
+  await expect(page.locator('#save')).toBeEnabled();
+  await expect(field).toBeFocused();
+  expect(await buttons()).toEqual(before);
+});
+
+async function delayInfo(page) {
+  await page.addInitScript(() => {
+    window.__demoOs = 'macos';
+    const gate = new Promise(resolve => { window.finishInfo = resolve; });
+    const wrap = fn => async (url, init) => {
+      if (url === '/api/info') await gate;
+      return fn(url, init);
+    };
+    let fetch = wrap(window.fetch.bind(window));
+    Object.defineProperty(window, 'fetch', {configurable:true, get() { return fetch; }, set(fn) { fetch = wrap(fn); }});
+  });
+}
+
+test('platform-specific rows are ready before a slow live status and do not displace the first match', async ({page}) => {
+  await page.setViewportSize({width:1440,height:900});
+  await delayInfo(page);
+  await page.goto('/settings/#pages');
+  await page.locator('body:not(.starting)').waitFor();
+  const platform = () => page.evaluate(() => ['phoneMicCard','deviceBatteriesCard','computerTimeCard','bridgeCard'].map(id => {
+    const card = document.getElementById(id);
+    const link = document.querySelector('#idxList a[data-slug="' + card.dataset.slug + '"]');
+    return !!link && !link.classList.contains('idx-off');
+  }));
+  expect(await platform()).toEqual([false,false,false,true]);
+  const input = page.locator('#idxFilter');
+  const first = page.locator('#idxList');
+  const y = async () => (await first.boundingBox()).y;
+  const top = await y();
+  await input.fill('Pages');
+  await expect(page.locator('#idxMatchCount')).not.toBeEmpty();
+  expect(await y()).toBe(top);
+  await page.evaluate(() => window.finishInfo());
+  await expect(page.locator('#ver')).not.toBeEmpty();
+  await expect(input).toBeFocused();
+  await expect(input).toHaveValue('Pages');
+  expect(await platform()).toEqual([false,false,false,true]);
+  expect(await y()).toBe(top);
+  await input.press('Escape');
+  expect(await y()).toBe(top);
+});
+
+test('the Advanced editor and selection stay in place when agent paths arrive', async ({page}) => {
+  await page.setViewportSize({width:390,height:844});
+  await delayInfo(page);
+  await page.goto('/settings/#advanced');
+  await page.locator('body:not(.starting)').waitFor();
+  const editor = page.locator('#json');
+  await editor.focus();
+  await editor.evaluate(el => el.setSelectionRange(5, 12));
+  const before = await editor.boundingBox();
+  await page.evaluate(() => window.finishInfo());
+  await expect(page.locator('#info dd')).toHaveCount(4);
+  expect(await editor.boundingBox()).toEqual(before);
+  await expect(editor).toBeFocused();
+  expect(await editor.evaluate(el => [el.selectionStart, el.selectionEnd])).toEqual([5, 12]);
+});
+
+test('webhook examples are local and polling keeps the focused Copy and LAN buttons', async ({page}) => {
+  await delayInfo(page);
+  await page.goto('/settings/#webhooks');
+  await page.locator('body:not(.starting)').waitFor();
+  const copy = page.locator('#whExamples button').first();
+  const clear = page.locator('#whClear');
+  // Local examples do not need a completed request for the computer or LAN status.
+  await expect(page.locator('#whExamples code').first()).toContainText('/api/push/temperature');
+  await copy.focus();
+  const before = await clear.boundingBox();
+  await page.evaluate(() => window.finishInfo());
+  const key = page.locator('#whNewKey');
+  await expect(key).toBeVisible();
+  expect(await clear.boundingBox()).toEqual(before);
+  await expect(copy).toBeFocused();
+  await key.focus();
+  await page.evaluate(() => loadInfo());
+  await expect(key).toBeFocused();
+  await key.click();
+  await expect(key).toBeFocused();
+  await expect(page.locator('#whLan button').first()).toBeDisabled();
+  await expect(page.locator('#whLan code[role="button"]')).toHaveAttribute('aria-disabled', 'true');
+});

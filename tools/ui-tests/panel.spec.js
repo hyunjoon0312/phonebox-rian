@@ -839,3 +839,19 @@ test('a gauge keeps its ring while the value does not change, and redraws it whe
   });
   expect(r).toEqual({ same: true, redrawn: true, rings: 1, offset: '66.0' });
 });
+
+test('pairing keeps long names inside the card and keyboard focus on the app link', async ({page}) => {
+  await page.setViewportSize({width:188,height:406});
+  const pc = 'A'.repeat(64);
+  await page.goto('/pair/#v=1&pc='+pc+'&fp='+'ab'.repeat(32)+'&port=8766&h=192.168.1.10&c='+'A'.repeat(22));
+  await expect(page.locator('#pc')).toHaveText(pc);
+  await expect(page.locator('#check')).toHaveText('ABAB ABAB');
+  for (const colorScheme of ['light','dark']) {
+    await page.emulateMedia({colorScheme});
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+    expect(await page.locator('#check').evaluate(el => parseFloat(getComputedStyle(el).fontSize))).toBeGreaterThanOrEqual(20);
+  }
+  await page.keyboard.press('Tab');
+  await expect(page.locator('#open')).toBeFocused();
+  expect((await page.locator('#open').boundingBox()).height).toBeGreaterThanOrEqual(44);
+});

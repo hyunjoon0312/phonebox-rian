@@ -41,7 +41,7 @@ test.beforeEach(async ({ page }) => {
 const calls = (page, part) => page.evaluate((p) => window.__calls.filter((u) => u.includes(p)), part);
 const center = async (locator, fx = 0.5) => { const b = await locator.boundingBox(); return { x: b.x + b.width * fx, y: b.y + b.height / 2 }; };
 
-async function touch(page, from, to, { holdMs = 0, steps = 8, during = null } = {}) {
+async function touch(page, from, to, { holdMs = 0, steps = 8, during = null, fixedFrames = false } = {}) {
   const cdp = await page.context().newCDPSession(page);
   const pt = (p) => [{ x: Math.round(p.x), y: Math.round(p.y), id: 1 }];
   await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: pt(from) });
@@ -49,7 +49,8 @@ async function touch(page, from, to, { holdMs = 0, steps = 8, during = null } = 
   if (holdMs) await page.waitForTimeout(holdMs);
   for (let i = 1; i <= steps; i++) {
     await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: pt({ x: from.x + (to.x - from.x) * i / steps, y: from.y + (to.y - from.y) * i / steps }) });
-    await page.waitForTimeout(16);
+    if (fixedFrames) await page.clock.runFor(16);
+    else await page.waitForTimeout(16);
   }
   await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
   await cdp.detach();
@@ -80,8 +81,15 @@ test('holding the position bar still, then moving, seeks on release', async ({ p
 
 test('a quick swipe on the volume changes it; swiping outside turns the page', async ({ page }) => {
   const from = await center(guard(page), 0.9);
-  await touch(page, from, { x: from.x - 520, y: from.y });
-  await expect.poll(() => calls(page, '/volume?level=')).toHaveLength(1);
+  // A slow CDP round trip can exceed the 120 ms debounce. Model continuous
+  // movement at 16 ms per frame, then let the final level reach the agent.
+  await page.clock.install({ time: new Date('2026-01-01T12:00:00Z') });
+  await page.clock.pauseAt(new Date('2026-01-01T12:01:00Z'));
+  await touch(page, from, { x: from.x - 520, y: from.y }, { fixedFrames: true });
+  expect(await calls(page, '/volume?level=')).toEqual([]);
+  await page.clock.runFor(120);
+  expect(await calls(page, '/volume?level=')).toHaveLength(1);
+  await page.clock.resume();
   const level = Number(new URL((await calls(page, '/volume?level='))[0], 'http://x').searchParams.get('level'));
   expect(level).toBeLessThan(20);
   expect(await scrolled(page)).toBe(0);

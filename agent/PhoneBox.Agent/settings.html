@@ -32,7 +32,7 @@ header .ver { color: var(--muted); font-size: 12px; }
 .pill.on i { background: var(--ok); box-shadow: 0 0 6px var(--ok); }
 .spacer { flex: 1; }
 .btn { border: 1px solid var(--line); background: var(--panel); padding: 7px 14px; border-radius: 9px; cursor: pointer; white-space: nowrap; }
-.btn:hover { border-color: color-mix(in srgb, var(--accent) 50%, var(--line)); }
+@media (hover: hover) and (pointer: fine) { .btn:hover { border-color: color-mix(in srgb, var(--accent) 50%, var(--line)); } }
 .btn.primary { background: var(--accent); color: var(--accent-ink); border-color: transparent; font-weight: 600; }
 .btn.primary:disabled { opacity: .45; cursor: default; }
 .btn.danger { color: var(--danger); }
@@ -45,7 +45,7 @@ header .ver { color: var(--muted); font-size: 12px; }
 .layout { display: grid; grid-template-columns: 170px minmax(0, 1fr); gap: 24px; max-width: 1400px; margin: 0 auto; padding: 24px; }
 nav { position: sticky; top: 76px; align-self: start; display: flex; flex-direction: column; gap: 2px; }
 nav a { padding: 8px 12px; border-radius: 8px; color: var(--text); text-decoration: none; }
-nav a:hover { background: var(--panel-2); }
+@media (hover: hover) and (pointer: fine) { nav a:hover { background: var(--panel-2); } }
 nav a.on { background: var(--panel); box-shadow: var(--shadow); font-weight: 600; border: 1px solid var(--line); }
 section { display: none; }
 section.on { display: block; }
@@ -99,8 +99,9 @@ input:focus, select:focus, textarea:focus { border-color: var(--accent); }
   max-height: max(144px, calc(100vh - var(--hdr-h, 61px) - 24px)); overflow-y: auto;
   padding: 4px; margin: -4px; scroll-padding: 4px; display: flex; flex-direction: column; gap: 4px; }
 #pageTabs > * { flex: none; }
+#pageTabs .pt-add .ico { display: none; }
 .ptab { font: inherit; color: inherit; background: transparent; text-align: start; display: flex; align-items: center; gap: 8px; padding: 7px 10px; border-radius: 9px; cursor: pointer; border: 1px solid transparent; user-select: none; }
-.ptab:hover { background: var(--panel-2); }
+@media (hover: hover) and (pointer: fine) { .ptab:hover { background: var(--panel-2); } }
 .ptab.on { background: var(--panel); border-color: var(--line); box-shadow: var(--shadow); font-weight: 600; }
 .ptab.off .pt-name, .ptab.off .pt-ico { opacity: .4; text-decoration: line-through; }
 .ptab.dragging { opacity: .4; }
@@ -158,7 +159,7 @@ input[type=search] { background: var(--panel-2); border: 1px solid var(--line); 
 .local-font-note { flex: none; font-size: 11.5px; color: var(--muted); white-space: nowrap; }
 .local-font-list > .hint { margin: 8px 10px; }
 .pal { display: flex; gap: 10px; align-items: center; text-align: start; padding: 6px 8px; border-radius: 9px; border: 1px solid transparent; background: none; cursor: pointer; }
-.pal:hover { background: var(--panel-2); border-color: var(--line); }
+@media (hover: hover) and (pointer: fine) { .pal:hover { background: var(--panel-2); border-color: var(--line); } }
 .pal-ico { font-size: 20px; width: 28px; text-align: center; }
 .pal b { display: block; font-size: 13px; }
 #paletteModes { display: flex; margin-bottom: 10px; }
@@ -192,8 +193,11 @@ button.pic-crop { padding: 0; height: 54px; border-radius: 6px; border: 1px soli
 button.pic-crop:hover { border-color: var(--accent); }
 #picCrop { margin: 12px auto; border-radius: 10px; cursor: grab; touch-action: none; user-select: none; }
 #picCrop:active { cursor: grabbing; }
-body.starting .layout { visibility: hidden; }
+/* The parser may receive the status and actions separately. Reveal the complete,
+   translated toolbar with the form once it is interactive. */
+body.starting .layout, body.starting #hdr { visibility: hidden; }
 body.starting #hdr { pointer-events: none; }
+#startup [role="status"] { align-self: stretch; }
 #startup { position: fixed; inset: 0; z-index: 46; display: flex; gap: 14px; flex-direction: column;
   align-items: center; justify-content: center; padding: 26px; color: var(--text); text-align: center; }
 #picCrop:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
@@ -246,7 +250,7 @@ body.starting #hdr { pointer-events: none; }
 .changelog hr { border: 0; border-top: 1px solid var(--line); margin: 10px 0; }
 .tpl-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 12px; }
 .tpl { display: flex; flex-direction: column; gap: 4px; text-align: start; padding: 10px; border-radius: 12px; border: 1px solid var(--line); background: var(--panel-2); cursor: pointer; }
-.tpl:hover { border-color: var(--accent); }
+@media (hover: hover) and (pointer: fine) { .tpl:hover { border-color: var(--accent); } }
 .tpl small { color: var(--muted); font-size: 12px; }
 .mini { aspect-ratio: 2.26; display: grid; grid-template-columns: repeat(12, 1fr); grid-template-rows: repeat(6, 1fr); gap: 2px; background: #06080b; border-radius: 8px; padding: 4px; margin-bottom: 4px; }
 .mini span { background: #1f2937; border-radius: 3px; display: grid; place-items: center; font-size: 12px; overflow: hidden; }
@@ -316,7 +320,7 @@ table.items td.val { font-family: Consolas, monospace; font-size: 12px; max-widt
 .site-icon[hidden] { display: none; }
 #editor .shortcut-palette button { width: 40px; height: 40px; }
 .shortcut-palette button[aria-pressed="true"] { outline: 2px solid var(--accent); outline-offset: -2px; }
-.emojis button:hover { background: var(--panel-2); }
+@media (hover: hover) and (pointer: fine) { .emojis button:hover { background: var(--panel-2); } }
 input[type=color] { width: 42px; height: 34px; border: 1px solid var(--line); border-radius: 8px; background: var(--panel-2); padding: 2px; }
 .icon-input { width: 70px; text-align: center; font-size: 20px; }
 .custom-icon-preview { width: 30px; height: 30px; object-fit: contain; border-radius: 6px; background: var(--panel-2); }
@@ -435,7 +439,7 @@ button.stack-row-name:focus-visible { outline: 2px solid var(--accent); outline-
 .results { display: flex; flex-direction: column; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; margin-top: 6px; }
 .results button { text-align: start; border: 0; background: var(--panel); padding: 8px 10px; cursor: pointer; border-bottom: 1px solid var(--line); }
 .results button:last-child { border-bottom: 0; }
-.results button:hover { background: var(--panel-2); }
+@media (hover: hover) and (pointer: fine) { .results button:hover { background: var(--panel-2); } }
 .results small { color: var(--muted); }
 
 /* Technical editors and sliders keep physical left-to-right navigation in RTL settings. */
@@ -464,9 +468,11 @@ dd { margin: 0; word-break: break-all; }
 .toast.on { opacity: 1; transform: translate(-50%, 0); }
 .toast.err { background: #bc2525; color: #fff; }
 .dirty-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--warn); }
-.dirty { display: none; align-items: center; gap: 7px; font-size: 12px; color: var(--muted); white-space: nowrap; }
-.is-dirty .dirty { display: inline-flex; animation: pb-in .18s var(--ease) backwards; }
-@media (max-width: 1000px) { .dirty span { display: none; } }
+.save-state { display: inline-grid; flex: none; justify-items: center; align-items: center; }
+.save-state > * { grid-area: 1 / 1; }
+.dirty { display: inline-flex; visibility: hidden; align-items: center; gap: 7px; font-size: 12px; color: var(--muted); white-space: nowrap; }
+.is-dirty .dirty { visibility: visible; }
+@media (max-width: 1160px) { .dirty span { display: none; } }
 .split { position: relative; display: inline-flex; }
 .split #openPhonePick { padding-inline: 8px; margin-inline-start: -1px; border-start-start-radius: 0; border-end-start-radius: 0; }
 .split:has(#openPhonePick:not([hidden])) #openPhone { border-start-end-radius: 0; border-end-end-radius: 0; }
@@ -486,7 +492,7 @@ dd { margin: 0; word-break: break-all; }
 /* ---------------------------------------------------------------- feel: feedback, targets, focus, motion
    Fitts: bigger hit areas, nothing moves under the pointer. Doherty: every control answers within 100 ms
    (hover, press, busy). Zeigarnik: unsaved work is named. Only transform/opacity animate (plus colours). */
-:root { --ease: cubic-bezier(.2, .7, .2, 1); }
+:root { --ease: cubic-bezier(.23, 1, .32, 1); }
 html { scrollbar-gutter: stable; -webkit-tap-highlight-color: transparent; }
 body { -webkit-font-smoothing: antialiased; }
 ::selection { background: color-mix(in srgb, var(--accent) 30%, transparent); }
@@ -502,20 +508,24 @@ input, select, textarea {
 }
 .btn { min-height: 36px; }
 .btn.sm { min-height: 32px; }
-.btn:hover:not(:disabled) { background: var(--panel-2); }
-.btn.primary:hover:not(:disabled) { background: color-mix(in srgb, var(--accent) 88%, #000); }
 .btn:disabled { cursor: not-allowed; }
-.btn:active:not(:disabled), .icon-btn:active:not(:disabled), .seg button:active, .day:active { transform: scale(.97); }
+.btn:active:not(:disabled), .icon-btn:active:not(:disabled), .seg button:active, .day:active {
+  opacity: .78; transition-duration: 0s;
+}
 .icon-btn { width: 36px; height: 36px; }
-.icon-btn:hover:not(:disabled) { background: var(--panel-2); border-color: color-mix(in srgb, var(--accent) 50%, var(--line)); }
 .seg button { min-height: 34px; }
-.seg button:hover:not(.on) { background: var(--panel-2); }
 nav a { border: 1px solid transparent; padding: 10px 12px; }
 .ptab { min-height: 40px; }
-.ptab:active { background: var(--panel-2); }
-.wb:hover:not(.sel) { border-color: color-mix(in srgb, var(--accent) 55%, #2c3647); }
-.key:hover:not(.sel):not(.add) { border-color: color-mix(in srgb, var(--k) 75%, transparent); }
-.key.add:hover { color: var(--text); border-color: var(--accent); }
+.ptab:active { background: var(--panel-2); transition-duration: 0s; }
+@media (hover: hover) and (pointer: fine) {
+  .btn:hover:not(:disabled) { background: var(--panel-2); }
+  .btn.primary:hover:not(:disabled) { background: color-mix(in srgb, var(--accent) 88%, #000); }
+  .icon-btn:hover:not(:disabled) { background: var(--panel-2); border-color: color-mix(in srgb, var(--accent) 50%, var(--line)); }
+  .seg button:hover:not(.on) { background: var(--panel-2); }
+  .wb:hover:not(.sel) { border-color: color-mix(in srgb, var(--accent) 55%, #2c3647); }
+  .key:hover:not(.sel):not(.add) { border-color: color-mix(in srgb, var(--k) 75%, transparent); }
+  .key.add:hover { color: var(--text); border-color: var(--accent); }
+}
 .rz { width: 20px; height: 20px; }
 .rule .day { min-height: 28px; padding: 3px 8px; }
 .emojis button { width: 32px; height: 32px; }
@@ -540,10 +550,11 @@ nav a { border: 1px solid transparent; padding: 10px 12px; }
   border: 2px solid var(--accent-ink); border-right-color: transparent; animation: pb-spin .7s linear infinite; }
 
 /* moving between sections and opening dialogs: short, transform only */
-@keyframes pb-in { from { transform: translateY(6px); } }
+@keyframes pb-in { from { transform: translateY(4px); } }
 @keyframes pb-pop { from { transform: scale(.98); } }
 @keyframes pb-spin { to { transform: rotate(360deg); } }
-section.on { animation: pb-in .18s var(--ease) backwards; }
+section.on.enter { animation: pb-in .16s var(--ease) backwards; }
+section > h2:focus-visible { outline: 2px solid var(--accent); outline-offset: 4px; border-radius: 4px; }
 .modal-box { animation: pb-pop .18s var(--ease) backwards; }
 
 /* the toast confirms (peak-end) and keeps an error up longer */
@@ -569,7 +580,7 @@ nav a { display: flex; align-items: center; gap: 10px; color: var(--muted); font
 nav a::before { content: ""; width: 18px; height: 18px; flex: none; background: currentColor; -webkit-mask: center / contain no-repeat; mask: center / contain no-repeat; }
 /* a setting row is a name and a value: the icon box above belongs to the links back to the old sections only */
 nav a[href^="#s/"]::before { content: none; }
-nav a:hover { color: var(--text); }
+@media (hover: hover) and (pointer: fine) { nav a:hover { color: var(--text); } }
 nav a.on { background: color-mix(in srgb, var(--accent) 13%, var(--panel)); border-color: color-mix(in srgb, var(--accent) 38%, var(--line)); color: var(--text); font-weight: 650; box-shadow: none; }
 nav a.on::before { color: var(--accent); }
 .ptab.on { background: color-mix(in srgb, var(--accent) 12%, var(--panel)); border-color: color-mix(in srgb, var(--accent) 38%, var(--line)); box-shadow: none; }
@@ -638,10 +649,6 @@ body.solo #general > h2, body.solo #general > .lead { display: none; }
 #peHead .card > .row + .row .btn.sm.danger:hover:not(:disabled) { background: color-mix(in srgb, var(--danger) 10%, transparent); border-color: color-mix(in srgb, var(--danger) 35%, transparent); }
 #peHead .card > .row + .row .btn.sm:has(.ico.m) { border-color: var(--line); color: var(--text); }
 
-/* Save, the one thing waiting for the user: a single pulse the moment there is something to save */
-#save { position: relative; }
-.is-dirty #save::before { content: ""; position: absolute; inset: -2px; border-radius: 11px; border: 2px solid var(--accent); pointer-events: none; animation: pb-ring .9s ease-out 1 both; }
-@keyframes pb-ring { from { transform: scale(1); opacity: .9; } to { transform: scale(1.22, 1.5); opacity: 0; } }
 @media (pointer: coarse) {
   .btn { min-height: 44px; } .btn.sm { min-height: 44px; } .icon-btn { width: 44px; height: 44px; }
   .seg button, .ptab, .idx-filter input, #nav a { min-height: 44px; } .rule .day { min-height: 36px; padding: 4px 10px; }
@@ -656,6 +663,7 @@ body.solo #general > h2, body.solo #general > .lead { display: none; }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: .001ms !important; animation-iteration-count: 1 !important; transition-duration: .001ms !important; }
   .toast { transform: translate(-50%, 0); }
+  section.on.enter, .modal-box { animation: none; }
 }
 
 @media (max-width: 800px) {
@@ -726,10 +734,27 @@ body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sa
 
 /* Settings workspace */
 body { background:var(--bg); }
-header#hdr { gap:12px; background:color-mix(in srgb,var(--panel) 92%,transparent); }
+/* The locale, build, connection and dirty flag arrive separately. Keep
+   the language picker and action buttons still through those updates. */
+#hdr #langSel { width: 140px; }
+#hdr #ver { min-width: 46px; font-variant-numeric: tabular-nums; }
+#hdr #phone { min-width: 102px; }
+#hdr #save { min-width: 64px; }
+#hdr #revert { min-width: 80px; }
+#hdr #openPhone { min-width: 130px; }
+@media (min-width:1161px) {
+  .save-state { min-width: 132px; }
+}
+/* Let the actions wrap together, independently of the language picker. */
+.hdr-actions {
+  display:flex; align-items:center; gap:inherit; flex-wrap:wrap; margin-inline-start:auto; max-width:100%;
+  min-width:min(100%, 298px); /* three minimum button widths and two gaps, even during parsing */
+}
+#hdr h1 { line-height: 36px; }
+header#hdr { flex-wrap: wrap; gap:12px; min-height:61px; background:color-mix(in srgb,var(--panel) 92%,transparent); }
 #savedLabel,#activeSetting { font-size:13px; color:var(--muted); }
 #activeSetting { padding-inline-start:15px; border-inline-start:1px solid var(--line); max-width:20vw; overflow:hidden; white-space:nowrap; text-overflow:ellipsis; }
-#hdr.is-dirty #savedLabel { display:none; }
+#hdr.is-dirty #savedLabel { visibility:hidden; }
 #hdr.is-dirty #save { box-shadow:0 0 0 3px color-mix(in srgb,var(--accent) 17%,transparent); }
 #nav { background:color-mix(in srgb,var(--panel) 65%,var(--bg)); border-inline-end:1px solid var(--line); padding:14px; }
 #nav .idx-filter { padding-block:0 8px; margin:0; background:var(--panel); }
@@ -769,7 +794,7 @@ main .card { box-shadow:none; border:1px solid var(--line); border-radius:16px; 
 #pageEditor .back-layout { margin-block:0 10px; }
 #stage,.back-layout,.ed-cols > .card { scroll-margin-top:calc(var(--hdr-h,60px) + 10px); }
 @media(min-width:801px){
- .layout { grid-template-columns:238px minmax(0,1fr);max-width:1680px; padding:0 24px 60px 0;gap:24px; }
+ .layout { grid-template-columns:238px minmax(0,1fr);max-width:1680px; padding:0 0 60px; padding-inline-end:24px;gap:24px; }
  main { padding-top:18px; }
  #pageEditor .canvas-wrap { margin-inline:auto; }
  .ed-cols { grid-template-columns:minmax(0,1fr) minmax(340px,1fr); }
@@ -781,7 +806,8 @@ main .card { box-shadow:none; border:1px solid var(--line); border-radius:16px; 
  #nav .idx-group a,#idxShortcuts a {min-height:44px;}
  #idxShortcuts {display:none}
  .layout {gap:14px;padding:10px;}
- header#hdr {gap:7px;}
+ header#hdr {gap:7px;min-height:0;}
+ #hdr h1 {line-height:32px;}
  #peHead .card { padding:10px; }
  .stage-bar > * {max-width:100%;}
  #pageEditor .add-here {margin-inline-start:0;}
@@ -800,16 +826,19 @@ main .card { box-shadow:none; border:1px solid var(--line); border-radius:16px; 
  #nav .idx-filter {display:flex;gap:6px; padding:0}
  #nav .idx-filter input { min-width:0; }
  #nav .idx-filter svg {inset-inline-start:10px;}
- @media(max-width:500px){ #mobileIndex {display:block; order:1; flex:none;} }
  #mobileIndex::after {content:' ▾'}
  #mobileIndex[aria-expanded=true]::after {content:' ▴'}
- @media(max-width:500px){ #nav:not(.expanded) #idxList {display:none} }
- #nav.expanded {max-height:52vh;}
- #nav.expanded .idx-filter {padding-bottom:8px}
- @media(max-width:500px){ #nav {max-height:none;} }
  #pageTabs {position:static; flex-direction:row; align-items:center; overflow:auto; max-height:none; scroll-snap-type:x proximity;}
  #pageTabs > * {width:auto!important; margin-top:0!important; scroll-snap-align:start;}
- #pageTabs .ptab { max-width:180px; padding:7px; }
+ #pageTabs {scroll-padding-inline-end:56px;}
+ #pageTabs .ptab {max-width:min(180px, calc(100% - 52px)); padding:7px;}
+ #pageTabs .pt-add {
+   order:1; position:sticky; inset-inline-end:0; z-index:1; margin-inline-start:auto;
+   min-width:44px; min-height:44px; padding:0; display:grid; place-items:center;
+   box-shadow:0 0 0 4px var(--bg); scroll-snap-align:none;
+ }
+ #pageTabs .pt-add .ico {display:inline-flex;}
+ #pageTabs .pt-add .pt-label {display:none;}
  #pageTabs .pt-num,#pageTabs .pt-ico {display:none}
  .pages-layout {grid-template-columns:minmax(0,1fr);gap:10px;}
  #stage .stage-bar {gap:6px;}
@@ -819,17 +848,64 @@ main .card { box-shadow:none; border:1px solid var(--line); border-radius:16px; 
  .layout {gap:4px;}
  #hdr #ver {display:none;}
  #hdr #langSel {max-width:86px!important;}
- #hdr button.btn {padding:6px 9px;}
- #hdr #openPhoneSplit {margin-inline-end:auto;}
+ #hdr #save {min-width:52px;}
+ #hdr #revert {min-width:68px;}
+ #hdr #openPhone {min-width:120px;}
+ .hdr-actions {min-width:min(100%, 254px);}
+ #hdr button.btn { padding:6px 9px; white-space:normal; overflow-wrap:anywhere; max-width:100%; }
+ #hdr #openPhoneSplit {margin-inline-end:auto;max-width:100%;}
+ #peHead .row .hint, #peHead .row .hint select, #peHead .check { max-width:100%; min-width:0; overflow-wrap:anywhere; }
+ #peHead .check { margin-inline-end:0; }
+ #peHead .row .hint { display:flex; flex-wrap:wrap; align-items:center; gap:4px; }
  #hdr {padding:8px 10px;}
  .layout main {padding-top:4px;}
  #pages h2 {margin-bottom:5px;}
 }
-@media(max-width:500px){#palette .layout-mini.sample{display:none}}
+#idxResults { display:block; }
+@media(max-width:500px){
+  #hdr .hdr-actions {flex-basis:100%;}
+  #palette .layout-mini.sample { display:none; }
+  /* The phone index is a disclosure. Opening it, typing and clearing a
+     filter must not move the canvas underneath the user's hand. */
+  #mobileIndex { display:block; order:1; flex:none; }
+  #nav { position:relative; z-index: 6; max-height:none; overflow:visible; }
+  #nav:not(.expanded) #idxResults {display:none;}
+  #nav.expanded #idxResults {
+    display:block; position:absolute; inset-inline:0; top:100%; padding:0 8px 8px;
+    max-height: min(46vh, 390px); overflow-y:auto; overscroll-behavior:contain;
+    background:var(--panel); border:1px solid var(--line); border-radius:0 0 14px 14px;
+    box-shadow:0 12px 20px #0002;
+  }
+  #nav.expanded { border-radius:14px 14px 0 0; }
+  #nav .idx-group a {min-height:44px;}
+}
+@media(max-width:360px) {
+  #hdr #phone { min-width:0; padding-inline:6px; }
+  #hdr #langSel { width:76px; }
+  #peHead .card > .row:first-child { grid-template-columns:minmax(0,1fr) minmax(0,1fr); }
+  #peHead .icon-input + input, #peHead .check { grid-column:1 / -1; margin-inline-end:0; }
+  #peHead .icon-btn { width:100%; }
+  #peHead .card > .row { flex-basis:100%; min-width:0; }
+  #peHead .card > details { width:100%; min-width:0; }
+  #peHead input, #peHead select { max-width:100%; min-width:0 !important; }
+}
+@media(max-width:270px) {
+  #hdr h1 { flex:1; }
+  #hdr #langSel { width:100%; max-width:100% !important; }
+  #hdr #openPhoneSplit { flex-basis:100%; }
+  #hdr #openPhone { flex:1; min-width:0; }
+  #hdr .save-state { position:absolute; inset-inline-end:14px; top:18px; }
+  #hdr #phone { max-width:100%; white-space:normal; }
+  #hdr #save, #hdr #revert { flex:1; }
+  #nav .idx-filter { flex-wrap:wrap; }
+  #mobileIndex { width:100%; }
+  #stage .seg { flex-wrap:wrap; }
+  #pageEditor .btn, #pageEditor input { max-width:100%; }
+}
 /* Shortcut grids are edited in the desktop layout and inspector. */
 .sg-tile { align-self:start; justify-self:end; z-index:3; margin:6px; display:flex; gap:4px; align-items:center; cursor:pointer;
   font:inherit; font-size:12px; font-weight:600; border:1px solid #61918f; background:#183b40; color:#f4fffe; border-radius:7px; padding:6px 8px; }
-.sg-tile:hover { background:#225358; }
+@media (hover: hover) and (pointer: fine) { .sg-tile:hover { background:#225358; } }
 .sg-tile:focus-visible { outline:2px solid white; }
 .sg-head,.sg-row,.sg-results button,.sg-tabs { display:flex; align-items:center; gap:6px; }
 .sg-head { justify-content:space-between; flex-wrap:wrap; }
@@ -911,7 +987,9 @@ main .card { box-shadow:none; border:1px solid var(--line); border-radius:16px; 
 }
 
 #idxHintKey { position: absolute; inset-inline-end: 9px; top: 10px; color: var(--muted); font: inherit; font-size: 12px; line-height: 20px; pointer-events: none; }
-#idxMatchCount { margin-block: 6px; font-size: 12px; color: var(--muted); }
+/* Put the count below the results. Its appearance must not displace
+   the first match or shrink the search field during composition. */
+#idxMatchCount { position: sticky; bottom: 0; padding: 6px; font-size: 12px; color: var(--muted); background: var(--panel); text-align: end; }
 #idxMatchCount:empty, .idx-filter:focus-within #idxHintKey { display: none; }
 @media (min-width: 801px) {
   #nav .idx-filter { background: var(--panel); }
@@ -940,34 +1018,40 @@ main .card { box-shadow:none; border:1px solid var(--line); border-radius:16px; 
   <img src="/favicon.ico" alt="" width="28" height="28" onerror="this.hidden = true">
   <h1>PhoneBox</h1><span class="ver" id="ver"></span>
   <span class="pill" id="phone"><i></i><span data-i18n="s.phoneStatus">Phone…</span></span>
+  <select id="langSel" data-i18n-title="lang.label" title="Language" aria-label="Language" style="padding:5px 8px;border-radius:8px;border:1px solid var(--line);background:var(--panel-2);color:var(--text);font-size:12.5px;max-width:160px"></select>
   <button class="btn sm upd-top" id="updTop" hidden></button>
   <span id="activeSetting"></span>
   <div class="spacer"></div>
-  <select id="langSel" data-i18n-title="lang.label" title="Language" aria-label="Language" style="padding:5px 8px;border-radius:8px;border:1px solid var(--line);background:var(--panel-2);color:var(--text);font-size:12.5px;max-width:160px"></select>
-  <span id="savedLabel" data-i18n="desk.saved" hidden></span>
-  <span class="dirty" role="status" data-i18n-title="s.unsavedChanges" title="Unsaved changes"><i class="dirty-dot"></i><span data-i18n="s.unsavedChanges">Unsaved changes</span></span>
+  <div class="save-state">
+    <span id="savedLabel" data-i18n="desk.saved" hidden></span>
+    <span class="dirty" role="status" data-i18n-title="s.unsavedChanges" title="Unsaved changes"><i class="dirty-dot"></i><span data-i18n="s.unsavedChanges">Unsaved changes</span></span>
+  </div>
   <button class="btn primary" id="restartBtn" hidden title="Wi-Fi settings change after a restart" data-i18n="s.restartApply" data-i18n-title="s.restartApplyTitle">Restart to apply</button>
-  <span class="split" id="openPhoneSplit">
-    <button class="btn" id="openPhone" data-i18n="s.openOnPhone">Open on phone</button>
-    <button class="btn" id="openPhonePick" hidden aria-haspopup="true" aria-expanded="false" aria-controls="openPhoneMenu" data-i18n-title="s.openOnPhone.pick" data-i18n-aria="s.openOnPhone.pick" title="Choose phones" aria-label="Choose phones"></button>
-    <div class="split-menu" id="openPhoneMenu" role="group" data-i18n-aria="s.openOnPhone.pick" aria-label="Choose phones" hidden></div>
-  </span>
-  <button class="btn" id="revert" disabled data-i18n="s.revert">Revert</button>
-  <button class="btn primary" id="save" disabled data-i18n="s.save">Save</button>
+  <div class="hdr-actions">
+    <span class="split" id="openPhoneSplit">
+      <button class="btn" id="openPhone" data-i18n="s.openOnPhone">Open on phone</button>
+      <button class="btn" id="openPhonePick" hidden aria-haspopup="true" aria-expanded="false" aria-controls="openPhoneMenu" data-i18n-title="s.openOnPhone.pick" data-i18n-aria="s.openOnPhone.pick" title="Choose phones" aria-label="Choose phones"></button>
+      <div class="split-menu" id="openPhoneMenu" role="group" data-i18n-aria="s.openOnPhone.pick" aria-label="Choose phones" hidden></div>
+    </span>
+    <button class="btn" id="revert" disabled data-i18n="s.revert">Revert</button>
+    <button class="btn primary" id="save" disabled data-i18n="s.save">Save</button>
+  </div>
 </header>
 
 <div class="layout" inert>
   <nav id="nav" aria-label="Settings" data-i18n-aria="s.idx.nav">
     <div class="idx-filter">
-      <button id="mobileIndex" class="btn" type="button" aria-controls="idxList" aria-expanded="false" data-i18n="s.idx.nav">Settings</button>
+      <button id="mobileIndex" class="btn" type="button" aria-controls="idxResults" aria-expanded="false" data-i18n="s.idx.nav">Settings</button>
       <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
       <input type="search" id="idxFilter" data-i18n-placeholder="s.idx.filter" data-i18n-title="s.idx.filter" data-i18n-aria="s.idx.filter" aria-controls="idxList" aria-label="Filter settings" placeholder="Filter settings" title="Filter settings">
       <kbd id="idxHintKey" aria-hidden="true"></kbd>
     </div>
     <div id="idxShortcuts"></div>
-    <div id="idxMatchCount" role="status"></div>
-    <div id="idxList"></div>
-    <p id="idxEmpty" hidden><span data-i18n="s.idx.empty" role="status">No setting matches</span><button class="btn sm" id="idxClear" data-i18n="s.idx.clear">Clear</button></p>
+    <div id="idxResults">
+      <div id="idxList"></div>
+      <div id="idxMatchCount" role="status"></div>
+      <p id="idxEmpty" hidden><span data-i18n="s.idx.empty" role="status">No setting matches</span><button class="btn sm" id="idxClear" data-i18n="s.idx.clear">Clear</button></p>
+    </div>
   </nav>
 
   <main>
@@ -1933,19 +2017,16 @@ main .card { box-shadow:none; border:1px solid var(--line); border-radius:16px; 
           Plain text or a number works too. Notifications take <code>title</code>, <code>text</code>, <code>level</code>, <code>vibrate</code>,
           <code>seconds</code>, <code>wake</code> (light up the night screen) and <code>page</code> (switch to it).</p>
       </div>
-      <div class="card"><h3 data-i18n="s.webhooks.otherMachines">From other machines</h3><div id="whLan"></div></div>
       <div class="card">
         <div class="row" style="justify-content:space-between;margin-bottom:8px"><h3 style="margin:0" data-i18n="s.webhooks.currentValues">Current values</h3><button class="btn sm danger" id="whClear" data-i18n="s.webhooks.deleteAll">Delete all</button></div>
         <div class="tbl-scroll"><table class="items"><tbody id="whItems"></tbody></table></div>
       </div>
+      <div class="card"><h3 data-i18n="s.webhooks.otherMachines">From other machines</h3><div id="whLan"><span class="hint" data-i18n="w.loading">Loading…</span></div></div>
     </section>
 
     <section id="advanced">
       <h2 data-i18n="s.nav.advanced">Advanced</h2>
       <p class="lead" data-i18n="s.adv.lead">The raw settings. "Apply JSON" loads your edits into the form; Save writes them to disk.</p>
-      <div class="card">
-        <dl id="info"></dl>
-      </div>
       <div class="card">
         <textarea class="json" id="json" spellcheck="false" aria-label="Settings JSON" aria-describedby="jsonErr jsonLocation"></textarea>
         <div class="row" style="margin-top:10px"><button class="btn" id="applyJson" data-i18n="s.adv.applyJson">Apply JSON</button>
@@ -1953,6 +2034,9 @@ main .card { box-shadow:none; border:1px solid var(--line); border-radius:16px; 
           <span class="hint" id="jsonErr" role="alert" style="color:var(--danger)"></span>
           <span class="hint" id="jsonLocation"></span></div>
         <p class="hint" data-i18n="s.adv.privacy">The settings file includes your shortcut commands, tokens and keys: keep it private.</p>
+      </div>
+      <div class="card">
+        <dl id="info"><dt data-i18n="w.loading">Loading…</dt></dl>
       </div>
     </section>
   </main>
@@ -2717,14 +2801,23 @@ function renderPages() {
     row.prepend(miniature(p));
     dragSort(row, cfg.pages, (from, to) => { selPage = to; renderPages(); changed(); });
     return row;
-  }), h('button', { class: 'btn', style: { width: '100%', marginTop: '8px' }, onclick: () => openTemplates(null) }, t('s.js.newPage')),
+  }), h('button', { class: 'btn pt-add', type: 'button', title: t('s.js.newPage'), 'aria-label': t('s.js.newPage'),
+    style: { width: '100%', marginTop: '8px' }, onclick: () => openTemplates(null) },
+    icon('plus','m'), h('span', { class: 'pt-label' }, t('s.js.newPage'))),
     h('div', { class: 'row', style: { gap: '6px', marginTop: '8px' } },
       h('button', { class: 'btn sm', style: { flex: '1' }, title: t('s.js.saveAllPages'), onclick: () => exportPages(cfg.pages, 'phonebox-pages') }, icon('download', 'm'), t('s.js.export')),
       h('button', { class: 'btn sm', style: { flex: '1' }, title: t('s.js.loadPages'), onclick: importPages }, icon('upload', 'm'), t('s.js.import'))));
   const selected = list.querySelector('.ptab.on');
   if (selected) {
-    const top = selected.getBoundingClientRect().top - list.getBoundingClientRect().top;
+    const item = selected.getBoundingClientRect(), rail = list.getBoundingClientRect();
+    const top = item.top - rail.top;
     if (top < 0 || top + selected.offsetHeight > list.clientHeight) list.scrollTop += top - (list.clientHeight - selected.offsetHeight) / 2;
+    if (list.scrollWidth > list.clientWidth && getComputedStyle(list).flexDirection === 'row') {
+      const add = list.querySelector('.pt-add').getBoundingClientRect();
+      const rtl = getComputedStyle(list).direction === 'rtl';
+      const start = (rtl ? add.right : rail.left) + 4, end = (rtl ? rail.right : add.left) - 4;
+      if (item.left < start || item.right > end) list.scrollLeft += (item.left + item.right - start - end) / 2;
+    }
   }
   renderPageEditor();
 }
@@ -6542,10 +6635,10 @@ async function copySetting(value, message, publicExample) {
       'Could not copy. Check clipboard permissions.'), true);
   }
 }
-function renderWebhooks(lan) {
+// Local examples depend only on the language and port. They are ready with
+// the form and a status poll must not replace a focused Copy button.
+function renderWebhookExamples() {
   const local = `http://127.0.0.1:${location.port || 8765}`;
-  const host = lan?.active && lan.hosts?.length ? `https://${lan.hosts[0]}:${lan.port}` : null;
-  const token = cfg.lan?.webhookToken || '';
   const ex = [
     [t('s.wh.exNumber'), `curl -X POST ${local}/api/push/temperature -d 21.5`],
     [t('s.wh.exStatus'), `curl -X POST ${local}/api/push/build -H "Content-Type: application/json" -d "{\\"value\\":\\"passed\\",\\"sub\\":\\"main · 3m 12s\\"}"`],
@@ -6565,11 +6658,26 @@ function renderWebhooks(lan) {
     return h('div', { class: 'ex' }, h('span', {}, label), code,
       h('button', { type: 'button', class: 'btn sm', 'aria-label': tc('Copy') + ' · ' + label, onclick: copy }, tc('Copy')));
   }));
+}
+
+let webhookView;
+function renderWebhookLan(lan) {
+  const host = lan?.active && lan.hosts?.length ? `https://${lan.hosts[0]}:${lan.port}` : null;
+  const token = cfg.lan?.webhookToken || '';
+  const lang = window.PhoneBoxI18n?.getLang();
+  if (webhookView && webhookView.lang === lang && webhookView.host === host && webhookView.token === token) return;
+  webhookView = { lang, host, token };
   $('whLan').replaceChildren(host
     ? h('div', {}, h('p', { class: 'hint', style: { marginTop: 0 } }, t('s.wh.lanHint')),
       h('div', { class: 'row', style: { gap: '8px', margin: '0 0 8px' } }, h('code', {}, token ? token.slice(0, 6) + '…' : tc('(generated on save)')),
         h('button', { class: 'btn sm', disabled: !token, onclick: () => copySetting(token, t('s.js.webhookKeyCopied')) }, t('s.wh.copyKey')),
-        h('button', { class: 'btn sm', onclick: () => { cfg.lan = { ...(cfg.lan || {}), webhookToken: '' }; changed(); toast(t('s.js.webhookKeyOnSave')); } }, t('s.k.newKey'))),
+        h('button', { class: 'btn sm', id: 'whNewKey', onclick: () => {
+          cfg.lan = { ...(cfg.lan || {}), webhookToken: '' };
+          changed();
+          renderWebhookLan(lanInfo);
+          $('whNewKey')?.focus({ preventScroll: true });
+          toast(t('s.js.webhookKeyOnSave'));
+        } }, t('s.k.newKey'))),
       h('code', { class: 'cmdline', role: 'button', tabindex: token ? '0' : '-1',
         'aria-disabled': String(!token), title: t('s.wh.clickToCopy'),
         onkeydown: e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.currentTarget.click(); } },
@@ -7613,10 +7721,14 @@ function bindLanguage() {
   if (!I18n) return;
   const pref = cfg.display?.language || 'auto';
   applyLanguageUi(pref);
+  renderWebhookExamples();
+  if (lanInfo) renderWebhookLan(lanInfo);
   const onPick = (val) => {
     cfg.display ??= {};
     cfg.display.language = val || 'auto';
     applyLanguageUi(cfg.display.language);
+    renderWebhookExamples();
+    if (lanInfo) renderWebhookLan(lanInfo);
     // every section holds localized strings: rebuild them all, not only the pages editor
     renderAppearanceSettings();
     renderControlSettings();
@@ -7758,11 +7870,31 @@ function renderLanStatus() {
     : lanInfo.active ? t('s.wifi.listening', { port: lanInfo.port }) : t('s.wifi.restartToListen');
 }
 
+// The settings response already identifies the platform. Apply those
+// filters before painting the index, even when live device info is slow.
+function showPlatformSettings() {
+  $('lhmHelp').hidden = osName !== 'windows';
+  $('mediaArtworkCard').hidden = osName !== 'linux';
+  $('cameraAddScreen').hidden = osName !== 'windows'; // ffmpeg's gdigrab needs Windows
+  if ($('phoneMicCard')) $('phoneMicCard').hidden = osName !== 'windows';
+  $('deviceBatteriesCard').hidden = osName !== 'windows';
+  $('computerTimeCard').hidden = osName !== 'windows';
+  $('lockClockOption').hidden = osName !== 'macos';
+  $('followComputerLockOption').style.display = osName === 'macos' ? '' : 'none';
+  $('bridgeCard').style.display = osName === 'macos' ? '' : 'none';
+  $('computerNotificationsCard').style.display = osName === 'linux' ? '' : 'none';
+}
 async function loadInfo() {
   loadWorkBuddyAlways();
   try {
     const i = await (await fetch('/api/info')).json();
     $('ver').textContent = 'v' + i.version;
+    // Agent paths are independent of the LAN, update and hook requests.
+    $('info').replaceChildren(
+      h('dt', { id: 'advancedVersionLabel' }, tc('Version')), h('dd', {}, i.version),
+      h('dt', {}, t('s.adv.settingsFile')), h('dd', {}, h('code', {}, i.configPath)),
+      h('dt', {}, t('s.adv.log')), h('dd', {}, h('code', {}, i.logPath)),
+      h('dt', {}, 'adb'), h('dd', {}, i.adb || '—'));
     const pill = $('phone');
     pill.className = 'pill' + (i.connected ? ' on' : '');
     pill.querySelector('span').textContent = i.connected ? t('s.conn.connected') + (i.via ? ' · ' + i.via : '') : t('s.conn.notConnected');
@@ -7770,8 +7902,7 @@ async function loadInfo() {
     osName = i.os || 'windows';
     if (cfg?.pages && osName!==osBefore && $('palette') && catalog?.widgets) renderPalette();
     if (osName !== osBefore && $('controlSettings')?.childElementCount) renderControlSettings(); // the listening switch is per system
-    $('lhmHelp').hidden = osName !== 'windows';
-    $('mediaArtworkCard').hidden = osName !== 'linux';
+    showPlatformSettings();
     const lhm = i.sensors?.lhm;
     const lhmStatus = $('lhmStatus');
     const lhmKey = lhm === 'connected' ? 's.lhm.connected' : lhm === 'unavailable' ? 's.lhm.unavailable' : 's.lhm.checking';
@@ -7779,15 +7910,8 @@ async function loadInfo() {
     lhmStatus.dataset.i18n = lhmKey;
     if (lhmStatus.textContent !== lhmText) lhmStatus.textContent = lhmText;
     $('cameraScreen').hidden = false;
-    $('cameraAddScreen').hidden = osName !== 'windows'; // ffmpeg's gdigrab: Windows only; a browser tab works everywhere
-    if ($('phoneMicCard')) { $('phoneMicCard').hidden = osName !== 'windows'; if (osName === 'windows') renderPhoneMicState(); }
-    $('deviceBatteriesCard').hidden = osName !== 'windows'; // the Corsair reader is Windows only
-    $('computerTimeCard').hidden = osName !== 'windows'; // recording is Windows only for now
-    $('lockClockOption').hidden = osName !== 'macos';
-    $('followComputerLockOption').style.display = osName === 'macos' ? '' : 'none';
-    $('bridgeCard').style.display = osName === 'macos' ? '' : 'none';
-    $('computerNotificationsCard').style.display = osName === 'linux' ? '' : 'none';
-    refreshIndexStatus(); // the index offers only the settings this system has, so it follows those three lines
+    if ($('phoneMicCard') && osName === 'windows') renderPhoneMicState();
+    refreshIndexStatus();
     // Platform detection can hide the open card or make the requested card available.
     const shown = document.body.classList.contains('solo') ? document.querySelector('#general .card:not(.solo-off)') : null;
     if (shown && (shown.hidden || shown.style.display === 'none'
@@ -7829,9 +7953,9 @@ async function loadInfo() {
       : tc('No LAN or Tailscale address found');
     lanInfo = lan;
     renderLanStatus();
+    renderWebhookLan(lan);
     $('restartBtn').hidden = !lan.restartNeeded && !lan.localPortRestart;
     renderUpdate(await (await fetch('/api/update')).json());
-    renderWebhooks(lan);
     const [claudeHook, codexHook, cursorHook, workbuddyHook, piHook, petHook] = await Promise.all([
       fetch('/api/claude/hook').then((r) => r.json()),
       fetch('/api/codex/hook').then((r) => r.json()),
@@ -7853,12 +7977,13 @@ async function loadInfo() {
       btn.dataset.installed = hk.installed ? '1' : '';
     }
     $('codexHookTrust').style.display = codexHook.installed ? '' : 'none';
-    $('info').replaceChildren(
-      h('dt', { id: 'advancedVersionLabel' }, tc('Version')), h('dd', {}, i.version),
-      h('dt', {}, t('s.adv.settingsFile')), h('dd', {}, h('code', {}, i.configPath)),
-      h('dt', {}, t('s.adv.log')), h('dd', {}, h('code', {}, i.logPath)),
-      h('dt', {}, 'adb'), h('dd', {}, i.adb || '—'));
-  } catch (_) {}
+  } catch (_) {
+    // Keep the last good result, but do not leave a failed first load spinning.
+    for (const el of document.querySelectorAll('#info [data-i18n="w.loading"], #whLan [data-i18n="w.loading"]')) {
+      el.dataset.i18n = 's.phoneMic.setupFailed';
+      el.textContent = t('s.phoneMic.setupFailed');
+    }
+  }
 }
 
 // ---------------------------------------------------------------- load / save
@@ -7927,6 +8052,7 @@ async function load({ keepView = false } = {}) {
   // Only use a version with its matching body. A partial read must not overwrite a newer save.
   // A user can open the widget picker before the first /api/info poll completes.
   osName = reply.os || osName;
+  if (reply.os) showPlatformSettings();
   cfgVersion = reply.version;
   cfg = fresh;
   takeMailSaved(cfg); // before the Mail rows are drawn
@@ -9158,12 +9284,34 @@ function bindIndex() {
     function expand(on) {
       menu.setAttribute('aria-expanded',String(on));
       $('nav').classList.toggle('expanded',on);
-      if (!on) $('nav').scrollTop=0;
+      if (!on) $('nav').scrollTop = $('idxResults').scrollTop = 0;
     }
     menu.onclick=()=>expand(menu.getAttribute('aria-expanded')!=='true');
+    const nav = $('nav');
+    function dismissIndex(e) {
+      if (menu.offsetWidth && !nav.contains(e.target)) expand(false);
+    }
+    document.addEventListener('pointerdown', dismissIndex, true);
+    document.addEventListener('focusin', dismissIndex);
+    nav.addEventListener('keydown', e => {
+      if (e.isComposing || e.key !== 'Escape' || !menu.offsetWidth || !nav.classList.contains('expanded')) return;
+      e.preventDefault();
+      expand(false);
+      menu.focus({preventScroll:true});
+    });
     input.addEventListener('focus',()=>expand(true));
     input.addEventListener('input',()=>expand(true));
-    $('idxList').addEventListener('click',e=>{if(e.target.closest('a')) expand(false);});
+    $('idxList').addEventListener('click', e => {
+      const link = e.target.closest('a');
+      if (!link || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+      expand(false);
+      // Re-selecting the current result produces no hashchange. Move
+      // keyboard focus out of the closing menu in this case too.
+      if (keyboardNavigation && link.hash === location.hash) {
+        e.preventDefault();
+        route();
+      }
+    });
     input.setAttribute('aria-keyshortcuts','Meta+k Control+k');
     input.addEventListener('keydown', e => {
       if (e.key === 'ArrowDown' && !e.isComposing) {
@@ -9175,8 +9323,11 @@ function bindIndex() {
         if (first) { e.preventDefault(); input.value = ''; filterIndex(''); first.click(); }
       }
     });
-    input.addEventListener('input', () => filterIndex(input.value));
-    input.addEventListener('keydown', (e) => { if (e.key === 'Escape') { input.value = ''; filterIndex(''); } });
+    input.addEventListener('input', () => {
+      filterIndex(input.value);
+      if (menu.offsetWidth) $('idxResults').scrollTop = 0;
+    });
+    input.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !e.isComposing) { input.value = ''; filterIndex(''); } });
   }
   const clear = $('idxClear');
   if (clear) clear.addEventListener('click', () => { if (input) { input.value = ''; input.focus(); } filterIndex(''); });
@@ -9184,16 +9335,33 @@ function bindIndex() {
 
 // A save or a language change draws the same setting again, and the reader keeps the place and the field they were in:
 // only a real navigation scrolls to the top and moves the focus onto the setting its address names.
+let keyboardNavigation = false;
+document.addEventListener('keydown', () => { keyboardNavigation = true; }, true);
+document.addEventListener('pointerdown', () => { keyboardNavigation = false; }, true);
 function route({ keepView = false } = {}) {
   const r = currentRoute();
   const focused = !r.legacy && r.area !== 'layout';
   const id = r.legacy || (focused ? 'general' : 'pages');
-  document.querySelectorAll('section').forEach((s) => s.classList.toggle('on', s.id === id));
+  for (const section of document.querySelectorAll('section')) {
+    const show = section.id === id;
+    if (show && !section.classList.contains('on')) {
+      section.classList.toggle('enter', !keepView && !keyboardNavigation && !document.body.classList.contains('starting'));
+    }
+    section.classList.toggle('on', show);
+  }
   applyFocus(focused ? r : null, keepView);
   markIndex({ reveal: !keepView });
   if (id === 'pages' && !keepView && cfg?.pages && $('palette') && catalog?.widgets) renderPalette(true);
   if (id === 'webhooks') loadPushed();
   if (focused && !keepView) window.scrollTo(0, 0);
+  if (!keepView && !focused && keyboardNavigation) {
+    const heading = $(id)?.querySelector('h2');
+    if (heading) {
+      heading.tabIndex = -1;
+      heading.focus({preventScroll:true});
+      heading.scrollIntoView({block:'nearest'});
+    }
+  }
   fitLeads();
 }
 window.addEventListener('hashchange', () => route());

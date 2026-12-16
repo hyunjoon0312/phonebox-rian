@@ -112,8 +112,14 @@ test('a phone-sized widget stacks the two sides and keeps the buttons named', as
   await show(page, { size: { w: 6, h: 6 }, viewport: { width: 780, height: 360 } });
   const left = page.locator('.dcf-left'), right = page.locator('.dcf-right');
   await expect(left).toBeVisible();
-  const [l, r] = [await left.boundingBox(), await right.boundingBox()];
-  expect(r.y).toBeGreaterThan(l.y + l.height - 2); // stacked, not side by side
+  await expect(right).toBeVisible();
+  // Initial updates replace both columns. Read both live rectangles in one
+  // frame so a column cannot detach between measurements.
+  const { bottom, top } = await page.locator('.w-discord.dcf').evaluate(box => ({
+    bottom: box.querySelector('.dcf-left').getBoundingClientRect().bottom,
+    top: box.querySelector('.dcf-right').getBoundingClientRect().top,
+  }));
+  expect(top).toBeGreaterThan(bottom - 2); // stacked, not side by side
   await expect(page.locator('.dcf-call.mute .dcf-cl')).toBeHidden();
   await expect(page.locator('.dcf-call.mute')).toHaveAttribute('aria-label', /.+/);
 });

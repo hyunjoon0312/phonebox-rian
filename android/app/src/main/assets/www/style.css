@@ -1,4 +1,5 @@
 :root {
+  --ease-out: cubic-bezier(.23, 1, .32, 1);
   --bg: #06080b;
   --card-rgb: 255, 255, 255;
   --card-alpha: .045;
@@ -56,6 +57,22 @@ html, body {
   -webkit-tap-highlight-color: transparent;
   -webkit-touch-callout: none;
 }
+
+/* Keep the message centred when the option to retry appears, even in a short landscape window. */
+#pbStartup {
+  position: fixed; z-index: 80; top: 50%; left: 50%; transform: translate(-50%, -50%);
+  width: calc(100% - 32px); text-align: center; color: var(--text); font-size: 16px;
+}
+#pbRetry {
+  position: absolute; top: calc(100% + 12px); left: 50%; transform: translateX(-50%);
+  min-height: 44px; padding: 8px 16px; border: 1px solid currentColor; border-radius: 12px;
+  width: max-content; max-width: 100%; cursor: pointer;
+}
+/* A long error report can use the bottom 60% of the viewport. Keep reload above it. */
+#pbStartup.failed { top: 19%; }
+#pbStartup.failed #pbRetry { display: block; position: static; transform: none; margin: 8px auto 0; }
+#pbRetry:active { opacity: .7; }
+#pbRetry:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
 
 body::before {
   content: "";
@@ -163,14 +180,14 @@ button { font: inherit; color: inherit; background: none; border: 0; }
 }
 /* the dot stays small; the button around it is the size of a fingertip, and shrinks when there are many pages */
 #dots .dot {
-  /* --n is the number of pages: 24 px each while they fit, narrower when there are many */
-  display: inline-flex; align-items: center; justify-content: center; flex: none; width: clamp(10px, calc((100vw - 96px) / var(--n, 8)), 24px); height: 24px;
+  /* Expand along the rail, leaving the widget area and the two end controls alone. */
+  display: inline-flex; align-items: center; justify-content: center; flex: none;
+  width: clamp(8px, calc((100vw - 108px) / var(--n, 8)), clamp(28px, 8vw, 40px)); height: 24px;
   padding: 0; border: none; background: transparent; cursor: pointer; outline: none; touch-action: none;
 }
 #dots .dot:focus-visible i { box-shadow: 0 0 0 1.5px var(--accent, #fff); }
 #dots .dot.aim i { background: rgba(255, 255, 255, 0.9); transform: scale(1.5); }
-#dots i { transition: width .25s, background .25s, transform .15s; }
-body.dots-hidden #dots { display: none; }
+body.dots-hidden #dots, #dots:empty { display: none; }
 /* the page bar (Settings › Display › Page navigation): the same buttons with the page's icon and name */
 #dots .dot-ic, #dots .dot-nm { display: none; }
 #dots.pagebar {
@@ -231,10 +248,9 @@ body.pagebar-docked.pagebar-right #dots.pagebar.pb-vertical { left: auto; right:
   padding: 3px 5px; margin: 0 2px 0 4px; min-width: 22px; min-height: 22px;
   border-radius: 999px; cursor: pointer; outline: none; touch-action: manipulation;
 }
-.page-all svg { width: 10px; height: 10px; fill: currentColor; pointer-events: none; }
-.page-all:hover { color: rgba(255, 255, 255, 0.9); }
+.page-all svg { width: 18px; height: 18px; fill: currentColor; pointer-events: none; }
 .page-all:focus-visible { box-shadow: 0 0 0 1.5px var(--accent, #fff); }
-#dots i { width: 6px; height: 6px; border-radius: 3px; background: rgba(255, 255, 255, 0.22); transition: width .25s, background .25s; }
+#dots i { width: 6px; height: 6px; border-radius: 3px; background: rgba(255, 255, 255, .38); transition: background-color .14s, transform .12s; }
 #dots i.on { width: 16px; background: rgba(255, 255, 255, 0.7); }
 #dots.paused { border-color: rgba(245, 158, 11, 0.55); background: rgba(20, 16, 8, 0.78); }
 #dots.paused i.on { background: #f59e0b; }
@@ -245,12 +261,18 @@ body.pagebar-docked.pagebar-right #dots.pagebar.pb-vertical { left: auto; right:
   border-radius: 999px; cursor: pointer; outline: none; touch-action: manipulation;
 }
 .page-pause::before { content: ''; position: absolute; top: -6px; right: -8px; bottom: -5px; left: 0; }
-.page-pause svg { width: 10px; height: 10px; fill: currentColor; pointer-events: none; }
+.page-pause svg { width: 18px; height: 18px; fill: currentColor; pointer-events: none; }
 .page-pause .i-pause { display: block; }
 .page-pause .i-play { display: none; }
 .page-pause.on .i-pause { display: none; }
 .page-pause.on .i-play { display: block; }
-.page-pause:hover { color: rgba(255, 255, 255, 0.9); }
+#dots:not(.pagebar):not(.dots-vertical) .page-all,
+#dots:not(.pagebar):not(.dots-vertical) .page-pause { min-width: 32px; min-height: 24px; margin: 0; }
+#dots:not(.pagebar) .page-pause::before { content: none; }
+@media (hover: hover) and (pointer: fine) {
+  .page-all:hover, .page-pause:hover { color: rgba(255, 255, 255, .9); }
+}
+#dots .page-all:active, #dots .page-pause:active, #dots .dot:active { opacity: .7; }
 .page-pause:focus-visible { box-shadow: 0 0 0 1.5px #f59e0b; }
 .page-pause.on { color: #f59e0b; }
 
@@ -421,12 +443,12 @@ body.night.shifted #wake { right: calc(var(--pad-r) + 4vmin); transform: transla
 
 /* ---------- calm page switching ---------- */
 #navCard {
-  position: fixed; z-index: 18; left: 50%; bottom: 22px; transform: translate(-50%, 30px);
+  position: fixed; z-index: 18; left: 50%; bottom: 22px; transform: translate(-50%, 8px);
   display: flex; align-items: center; gap: 14px; width: max-content; max-width: min(760px, 94vw);
   padding-block: 12px; padding-inline: 12px 14px; border-radius: 18px;
   background: rgba(16, 20, 26, .97); border: 1px solid rgba(var(--ambient), .45);
   box-shadow: 0 12px 40px rgba(0, 0, 0, .55), 0 0 0 1px rgba(0, 0, 0, .4);
-  opacity: 0; pointer-events: none; transition: opacity .3s, transform .3s;
+  opacity: 0; pointer-events: none; visibility: hidden;
 }
 #navCard.on { opacity: 1; transform: translate(-50%, 0); pointer-events: auto; }
 .nv-ring { position: relative; width: 52px; height: 52px; flex: 0 0 auto; display: grid; place-items: center; }
@@ -440,28 +462,34 @@ body.night.shifted #wake { right: calc(var(--pad-r) + 4vmin); transform: transla
 .nv-text span { font-size: 13.5px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .nv-text small { font-size: 12px; color: var(--muted); opacity: .8; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .nv-text small:empty { display: none; }
-.nv-btn { flex: 0 0 auto; padding: 10px 16px; border-radius: 12px; font-size: 14px; font-weight: 600; background: rgba(255, 255, 255, .08); }
+.nv-btn { flex: 0 0 auto; min-height: 44px; padding: 10px 16px; border-radius: 12px; font-size: 14px; font-weight: 600; background: rgba(255, 255, 255, .08); }
 .nv-btn.go { background: rgba(var(--ambient), .22); color: #fff; }
-.nv-btn:active { transform: scale(.96); }
+.nv-btn:active, #navChip button:active { opacity: .72; }
+@media (max-width: 480px) {
+  #navCard { gap: 8px; flex-wrap: wrap; }
+  #navCard .nv-text { flex-basis: calc(100% - 64px); }
+  #navCard .nv-btn { flex: 1 1 42%; padding-inline: 6px; }
+}
 #navChip {
-  position: fixed; z-index: 17; top: 8px; left: 50%; transform: translate(-50%, -40px);
+  position: fixed; z-index: 17; top: 8px; left: 50%; transform: translate(-50%, -8px);
   display: flex; align-items: center; gap: 2px; width: max-content; max-width: 86vw; border-radius: 999px;
   background: rgba(16, 20, 26, .95); border: 1px solid var(--line);
-  opacity: 0; pointer-events: none; transition: opacity .3s, transform .3s;
+  opacity: 0; pointer-events: none; visibility: hidden;
 }
 #navChip.on { opacity: 1; transform: translate(-50%, 0); pointer-events: auto; }
-#navChip button { display: flex; align-items: center; gap: 7px; padding-block: 5px; padding-inline: 12px 6px; font-size: 12.5px; min-width: 0; }
+#navChip button { min-height: 44px; display: flex; align-items: center; gap: 7px; padding-block: 5px; padding-inline: 12px 6px; font-size: 12.5px; min-width: 0; }
 #navChip b { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 #navChip small { color: var(--muted); white-space: nowrap; }
+#navChip #ncX { justify-content: center; min-width: 44px; }
 #ncX { padding-block: 5px !important; padding-inline: 6px 12px !important; color: var(--muted); }
 body.night #navCard, body.night #navChip { display: none; }
 
 .toast {
-  position: fixed; z-index: 20; left: 50%; bottom: 24px; transform: translate(-50%, 20px);
+  position: fixed; z-index: 20; left: 50%; bottom: 24px; transform: translate(-50%, 8px);
   display: flex; flex-direction: column; align-items: center; max-width: 80vw;
   padding: 8px 16px; border-radius: 12px; font-size: 13px;
   background: rgba(20, 24, 30, .97); border: 1px solid var(--line);
-  opacity: 0; pointer-events: none; transition: opacity .25s, transform .25s;
+  opacity: 0; pointer-events: none;
 }
 .toast span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
 .toast b { font-size: 13.5px; }
@@ -471,7 +499,22 @@ body.night #navCard, body.night #navChip { display: none; }
 .toast.warn { border-color: rgba(245, 158, 11, .5); color: #fde68a; }
 /* a finish toast that carries a change summary takes a tap: only that one, so a plain toast still lets the panel
    underneath have the tap (the base rule keeps pointer-events: none) */
-.toast.tap { pointer-events: auto; cursor: pointer; }
+.toast.tap { min-height: 44px; justify-content: center; pointer-events: auto; cursor: pointer; }
+#navCard, #navChip, .toast {
+  transition: opacity .12s ease-out, transform .12s ease-out, visibility 0s linear .12s;
+}
+#navCard.on, #navChip.on, .toast.on {
+  visibility: visible; transition: opacity .16s ease-out, transform .18s var(--ease-out);
+}
+#navCard button:focus-visible, #navChip button:focus-visible, .toast.tap:focus-visible {
+  outline: 2px solid currentColor; outline-offset: -3px;
+}
+@media (prefers-reduced-motion: reduce) {
+  #navCard, #navChip, .toast, #navCard.on, #navChip.on, .toast.on {
+    transform: translateX(-50%); transition: none;
+  }
+  .nv-ring #nvRing { animation: none !important; }
+}
 .tmsg-row { display: flex; align-items: center; }
 .tmsg { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .tchev { color: var(--muted); transition: transform .2s; }
@@ -506,6 +549,9 @@ body.night #navCard, body.night #navChip { display: none; }
 .clock-summary, .status .smini {
   min-height: clamp(26px, 27cqh, 48px);
   font: inherit; color: inherit; border-radius: 8px; text-align: start;
+}
+@container (min-height: 110px) {
+  .clock-summary, .status .smini { min-height: clamp(44px, 27cqh, 48px); }
 }
 .clock-summary {
   display: flex; align-items: center; min-width: 0; width: fit-content; max-width: 100%;
@@ -690,7 +736,7 @@ body.night #navCard, body.night #navChip { display: none; }
 .m-controls { display: flex; align-items: center; gap: 4px; }
 .ic { width: 44px; height: 44px; flex: 0 0 auto; display: grid; place-items: center; border-radius: 50%; transition: transform .12s, background .2s; }
 .ic svg { width: 24px; height: 24px; fill: currentColor; }
-.ic:active { transform: scale(.88); background: var(--card-hi); }
+.ic:active { background: var(--card-hi); opacity: .78; }
 .ic.play { width: 50px; height: 50px; background: var(--text); color: #0b0d10; }
 .ic.play svg { width: 26px; height: 26px; }
 .ic.sm { width: 34px; height: 34px; }
@@ -1167,9 +1213,25 @@ body[data-theme="white"] .p-sheet .ps-btn.armed { background: #a41b25; color: wh
   border-radius: 16px;
   background: linear-gradient(160deg, color-mix(in srgb, var(--k) 22%, transparent), rgba(255, 255, 255, .03));
   border: 1px solid color-mix(in srgb, var(--k) 35%, transparent);
-  transition: transform .1s, filter .2s; overflow: hidden;
+  transition: transform .12s var(--ease-out), opacity .12s var(--ease-out); overflow: hidden;
 }
-.key:active { transform: scale(.94); filter: brightness(1.3); }
+.key:active, .key.holding { opacity: .84; transition-duration: 0s; }
+@media (prefers-reduced-motion: no-preference) {
+  .key:active:not(:focus-visible) { transform: scale(.975); transition-duration: 70ms, 0s; }
+}
+/* Only a key with a second action has a hold track. Its clock is the same
+   one that dispatches the action. Releasing or scrolling clears it at once. */
+.key-hold {
+  position: absolute; left: 12%; right: 12%; bottom: 2px; height: 3px;
+  background: currentColor; border-radius: 3px; pointer-events: none;
+  transform-origin: left; transform: scaleX(0);
+}
+[dir=rtl] .key-hold { transform-origin: right; }
+.holding .key-hold { transform: scaleX(1); transition: transform var(--hold-duration) linear; }
+.holding-space .key-hold { transition: none; }
+@media (prefers-reduced-motion: reduce) {
+  .holding .key-hold { transition: none; }
+}
 /* color-mix() came in Safari 16.2 (and Chrome 111): before that both lines above are dropped and a key loses its
    colour and frame. Draw them from --k on a faded layer behind the content instead (::after is the state ring).
    Toggle keys (their on/off dot) and cover keys (the shade over the picture) already use ::before: they keep it and
@@ -1284,7 +1346,7 @@ body[data-theme="white"] .p-sheet .ps-btn.armed { background: #a41b25; color: wh
 .pomo-btns { display: flex; gap: 8px; margin-top: 4px; }
 .pb { width: clamp(30px, 14cqh, 46px); height: clamp(30px, 14cqh, 46px); border-radius: 50%; background: rgba(255, 255, 255, .08); font-size: clamp(13px, 6cqh, 19px); }
 .pb.main { background: var(--q); color: #06080b; }
-.pb:active { transform: scale(.9); }
+.pb:active { opacity: .78; }
 @container (max-height: 160px) { .w-pomodoro .g-sub { display: none; } }
 
 /* ---------- focus history (#350) ---------- */
@@ -2938,11 +3000,17 @@ body.controls-top .ap-foot { order: -1; margin-bottom: 4px; }
   left: env(safe-area-inset-left); right: auto; max-width: none; max-height: calc(100vh - 8px);
 }
 body.controls-right #dots.dots-vertical { left: auto; right: env(safe-area-inset-right); }
-/* 24 px each while they fit; on a short screen the dots share what the two buttons leave, so nothing is cut off */
-#dots.dots-vertical .dot { width: 24px; height: 24px; flex: 0 1 24px; min-height: 0; }
-#dots.dots-vertical .page-all, #dots.dots-vertical .page-pause { flex: none; }
+/* On short screens the dots share what the two buttons leave. */
+#dots.dots-vertical .dot { width: 24px; height: 24px; flex: 0 1 clamp(28px, 8vh, 40px); min-height: 0; }
+#dots.dots-vertical .page-all, #dots.dots-vertical .page-pause {
+  flex: none; min-width: 24px; min-height: 32px; padding-inline: 3px;
+}
 #dots.dots-vertical i.on { width: 6px; height: 16px; max-height: 80%; }
-#dots.dots-vertical i { transition: height .25s, background .25s, transform .15s; }
+@media (prefers-reduced-motion: reduce) {
+  #dots i, #ptitle, #ptitle.at-edge { transition: none; }
+  #dots .dot.aim i { transform: none; }
+  #ptitle:not(.at-edge) { transform: translateX(-50%); }
+}
 #dots.dots-vertical .page-all { margin: 4px 0 2px; }
 #dots.dots-vertical .page-pause { margin: 0; }
 #dots.dots-vertical .page-pause::before { top: 0; right: -2px; bottom: -4px; left: -2px; }
@@ -3194,7 +3262,8 @@ body[data-theme="white"] .m-swap :is(.sw-pc, .sw-ph) { background: transparent; 
 body[data-theme="white"] .m-swap:not(.phone) .sw-pc,
 body[data-theme="white"] .m-swap.phone .sw-ph { background: var(--text); color: var(--bg); }
 body[data-theme="white"] .ic.play { color: #fff; }
-body[data-theme="white"] :is(.status .smini, .status .upd, .sess .tl, .w-onair.on .oa-sub) { color: var(--muted); }
+body[data-theme="white"] .status .smini { color: #805000; }
+body[data-theme="white"] :is(.status .upd, .sess .tl, .w-onair.on .oa-sub) { color: var(--muted); }
 
 /* Dark-theme accents and translucent white fills need their own palette on a white surface. */
 body[data-theme="white"] :is(.t-label, .s-label, .m-row span:last-child, .ct-n, .aq-v,
@@ -3897,7 +3966,7 @@ body[data-theme="white"] .queue-preview, body[data-theme="white"] .queue-dialog 
 }
 .queue-backdrop { padding: 12px; background: #05091499; }
 .queue-dialog {
-  --edge: 18px; width: min(570px, 100%); height: auto; max-height: min(100%, 690px);
+  --edge: 18px; width: min(570px, 100%); height: auto; min-height: min(100%, 264px); max-height: min(100%, 690px);
   border: 1px solid var(--line); border-radius: 23px; overflow: hidden;
   background: #181c25; color: var(--text); text-align: start;
   box-shadow: 0 18px 58px #0004;
@@ -3926,12 +3995,23 @@ body[data-theme="white"] .queue-dialog { background: #fafbfd; }
   flex: 1 0 auto; padding-inline: 6px; min-height: 44px; font-size: 14px;
   color: var(--queue-second); border-bottom: 2px solid transparent;
 }
-.queue-tabs b { margin-inline-start: 5px; font-size: .9em; }
+.queue-tabs b { display: inline-block; min-width: 2ch; margin-inline-start: 3px; font-size: .9em; font-variant-numeric: tabular-nums; }
 .queue-tabs button[aria-pressed=true] { color: var(--text); border-color: currentColor; font-weight: 700; }
 .queue-tabs [data-kind=input] b { color: var(--input-ink); }
 .queue-tabs [data-kind=failed] b { color: var(--failed-ink); }
 .queue-tabs [data-kind=done] b { color: var(--done-ink); }
-.queue-list { min-height: 0; overflow: auto; overscroll-behavior: contain; padding-inline-end: 7px; }
+.queue-list { flex: 1 1 auto; min-height: 0; overflow: auto; overflow-anchor: none; overscroll-behavior: contain; padding-inline-end: 7px; }
+.queue-undo { display: flex; align-items: center; justify-content: center; margin: 6px 10px; }
+.queue-undo :is(.queue-empty, .queue-result) { min-width: 0; padding: 0 6px; margin: 0; font-size: 14px; color: var(--queue-second); overflow-wrap: anywhere; }
+.queue-removed { display: grid; gap: 2px; text-align: start; }
+.queue-removed span, .queue-removed .queue-origin { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.queue-removed .queue-origin { font-size: 13px; text-decoration: line-through; }
+.queue-undo button {
+  flex: none; max-width: 56%; overflow-wrap: anywhere;
+  display: inline-flex; align-items: center; justify-content: center; gap: 7px; min-height: 44px;
+  padding-inline: 14px; border-radius: 12px; font-size: 15px; color: var(--done-ink); font-weight: 600;
+}
+[dir=rtl] .queue-undo .ico { transform: scaleX(-1); }
 .queue-list .queue-row button:first-child { padding-block: 14px; font-size: 17px; min-height: 60px; }
 .queue-list .queue-state { width: 6.7em; font-size: 13px; }
 .queue-list .queue-copy { overflow-wrap: anywhere; }
@@ -4455,6 +4535,11 @@ body[data-theme=white] .tiles .queue-row { --surface: white; --tint: 12%; }
 }
 @media (prefers-reduced-motion: reduce) {
   .w *, .w *::before, .w *::after { transition-duration: 0s !important; }
+  /* Limit this to press effects. An icon may use a transform for placement. */
+  :is(.key, .ov-tile, .ic, .pgb-b, .obs-pill.can, .obs-sc, .dc-btn, .dc-server,
+      .dcf-chan, .dcf-srv, .dcf-snd, .dcb-btn, .dcq-act, .dcp-btn, .ha-tile.can,
+      .ap-tile, .ap-btn, .ap-opt, .dt-send, .dt-key, .sl-tile, .radio-card):active,
+  .dcf-call:active .dcf-disc { transform: none !important; opacity: .8; }
 }
 
 /* Larger physical dashboards use readable rows without stretching a single item to fill the card. */

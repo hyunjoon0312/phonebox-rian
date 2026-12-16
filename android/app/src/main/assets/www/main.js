@@ -580,7 +580,7 @@ export function icon(name, cls = '') {
 /* Emoji → Lucide icon. Saved configs (shortcut icons, Home Assistant icons, widget catalog) and
    translations still hold emoji as plain text; every place that shows one goes through emo()/rich(),
    so the panel draws the same line icons everywhere and unknown characters (a custom emoji or text) stay as typed. */
-const EMOJI_ICON = { '🏠': 'house', '☀': 'sun', '🌙': 'moon', '🌤': 'cloud-sun', '⛅': 'cloud-sun', '☁': 'cloudy', '🌫': 'cloud-fog', '🌦': 'cloud-sun-rain', '🌧': 'cloud-rain', '🌨': 'cloud-snow', '❄': 'snowflake', '⛈': 'cloud-lightning', '🌡': 'thermometer', '📱': 'smartphone', '⚡': 'zap', '📹': 'video', '🎙': 'mic', '📶': 'signal', '🎛': 'sliders-horizontal', '💬': 'message-square', '🔋': 'battery', '⏭': 'skip-forward', '⏮': 'skip-back', '⏯': 'play', '🔤': 'type', '🕒': 'clock', '🎵': 'music', '📈': 'trending-up', '⏲': 'timer', '⏱': 'timer', '📊': 'chart-column', '💾': 'hard-drive', '🎮': 'gamepad-2', '✳': 'asterisk', '🤖': 'bot', '🐙': 'github', '⚙': 'settings', '🔘': 'circle-dot', '🌍': 'globe', '🌐': 'globe', '📅': 'calendar', '🍅': 'timer', '⏳': 'hourglass', '📝': 'notebook-pen', '💻': 'laptop', '📡': 'radio-tower', '📬': 'mailbox', '🕰': 'alarm-clock', '📆': 'calendar-days', '🔢': 'hash', '🫁': 'wind', '✅': 'circle-check', '🔥': 'flame', '🎯': 'target', '🔊': 'volume-2', '🌅': 'sunrise', '🍃': 'leaf', '📰': 'newspaper', '🗞': 'newspaper', '🖼': 'image', '💱': 'arrow-left-right', '🪙': 'coins', '🖥': 'monitor', '🎧': 'headphones', '🖱': 'mouse', '⌨': 'keyboard', '🖊': 'pen', '🔇': 'volume-x', '🔕': 'bell-off', '📞': 'phone', '💡': 'lightbulb', '🔌': 'plug', '🌀': 'fan', '🪟': 'app-window', '📜': 'scroll-text', '🎬': 'clapperboard', '🧑': 'user', '🧹': 'brush', '📷': 'camera', '💧': 'droplet', '🚪': 'door-open', '🏃': 'footprints', '🧍': 'person-standing', '🫧': 'cloudy', '🔒': 'lock', '📳': 'vibrate', '🔓': 'lock-open', '⚠': 'warn', '🔴': 'radio', '🕙': 'clock-10', '👀': 'eye', '❌': 'circle-x', '⏸': 'pause', '🔔': 'bell', '📧': 'mail', '🧮': 'calculator', '✂': 'scissors', '🚀': 'rocket', '🐳': 'container', '🧪': 'flask-conical', '🛠': 'wrench', '📦': 'package', '⭐': 'star', '🦊': 'cat', '📁': 'folder', '📺': 'tv', '🚿': 'shower-head', '🛋': 'sofa', '🛏': 'bed', '🍳': 'egg-fried', '☕': 'coffee', '🌱': 'sprout', '🪴': 'flower-2', '🚗': 'car', '🧺': 'washing-machine', '🖨': 'printer', '📻': 'radio', '➕': 'plus', '⬆': 'arrow-up', '◻': 'square', '👋': 'hand', '🧭': 'compass', '🗓': 'calendar-range', '🏖': 'umbrella', '🧩': 'puzzle', '🗂': 'folders', '🎚': 'sliders-vertical', '🔉': 'volume-1', '⏩': 'fast-forward', '🔀': 'shuffle', '📂': 'folder-open', '📽': 'projector', '🎶': 'music-2', '🎹': 'piano', '🎨': 'palette', '🗑': 'trash-2' };
+const EMOJI_ICON = { '🏠': 'house', '☀': 'sun', '🌙': 'moon', '🌤': 'cloud-sun', '⛅': 'cloud-sun', '☁': 'cloudy', '🌫': 'cloud-fog', '🌦': 'cloud-sun-rain', '🌧': 'cloud-rain', '🌨': 'cloud-snow', '❄': 'snowflake', '⛈': 'cloud-lightning', '🌡': 'thermometer', '📱': 'smartphone', '⚡': 'zap', '📹': 'video', '🎙': 'mic', '📶': 'signal', '🎛': 'sliders-horizontal', '💬': 'message-square', '🔋': 'battery', '⏭': 'skip-forward', '⏮': 'skip-back', '⏯': 'play', '🔤': 'type', '🕒': 'clock', '🎵': 'music', '📈': 'trending-up', '⏲': 'timer', '⏱': 'timer', '📊': 'chart-column', '💾': 'hard-drive', '🎮': 'gamepad-2', '✳': 'asterisk', '🤖': 'bot', '🐙': 'github', '⚙': 'settings', '🔘': 'circle-dot', '🌍': 'globe', '🌐': 'globe', '📅': 'calendar', '🍅': 'timer', '⏳': 'hourglass', '📝': 'notebook-pen', '💻': 'laptop', '📡': 'radio-tower', '📬': 'mailbox', '🕰': 'alarm-clock', '📆': 'calendar-days', '🔢': 'hash', '🫁': 'wind', '✅': 'circle-check', '🔥': 'flame', '🎯': 'target', '🔊': 'volume-2', '🌅': 'sunrise', '🍃': 'leaf', '📰': 'newspaper', '🗞': 'newspaper', '🖼': 'image', '💱': 'arrow-left-right', '🪙': 'coins', '🖥': 'monitor', '🎧': 'headphones', '🖱': 'mouse', '⌨': 'keyboard', '🖊': 'pen', '🔇': 'volume-x', '🔕': 'bell-off', '📞': 'phone', '💡': 'lightbulb', '🔌': 'plug', '🌀': 'fan', '🪟': 'app-window', '📜': 'scroll-text', '🎬': 'clapperboard', '🧑': 'user', '🧹': 'brush', '📷': 'camera', '💧': 'droplet', '🚪': 'door-open', '🏃': 'footprints', '🧍': 'person-standing', '🫧': 'cloudy', '🔒': 'lock', '📳': 'vibrate', '🔓': 'lock-open', '⚠': 'warn', '🔴': 'radio', '🕙': 'clock-10', '👀': 'eye', '❌': 'circle-x', '⏸': 'pause', '🔔': 'bell', '📧': 'mail', '✉': 'mail', '🧮': 'calculator', '✂': 'scissors', '🚀': 'rocket', '🐳': 'container', '🧪': 'flask-conical', '🛠': 'wrench', '📦': 'package', '⭐': 'star', '🦊': 'cat', '📁': 'folder', '📺': 'tv', '🚿': 'shower-head', '🛋': 'sofa', '🛏': 'bed', '🍳': 'egg-fried', '☕': 'coffee', '🌱': 'sprout', '🪴': 'flower-2', '🚗': 'car', '🧺': 'washing-machine', '🖨': 'printer', '📻': 'radio', '➕': 'plus', '⬆': 'arrow-up', '◻': 'square', '👋': 'hand', '🧭': 'compass', '🗓': 'calendar-range', '🏖': 'umbrella', '🧩': 'puzzle', '🗂': 'folders', '🎚': 'sliders-vertical', '🔉': 'volume-1', '⏩': 'fast-forward', '🔀': 'shuffle', '📂': 'folder-open', '📽': 'projector', '🎶': 'music-2', '🎹': 'piano', '🎨': 'palette', '🗑': 'trash-2' };
 // A mapped emoji only counts when it stands alone: not part of a longer sequence (skin tone, joined with U+200D, or a combining mark: keycap, either variation selector); a selector that is not ours to take must not be given back.
 // No lookbehind for the preceding U+200D: Safari before 16.4 (iOS 15 and older iPads) rejects it and the module
 // fails to load. rich() skips a match that follows U+200D instead, which is the same rule.
@@ -765,8 +765,8 @@ export function toast(msg, kind = '', title = '', seconds = 2.6, onTap = null) {
   return dismiss;
 }
 
-function openVisibleAlert(key) {
-  return mounted.some(m => m.pi === curPage && m.inst.openAlert?.(key));
+function openVisibleAlert(key, opener) {
+  return mounted.some(m => m.pi === curPage && m.inst.openAlert?.(key, opener));
 }
 
 // The short banner, clock and inbox all refer to a particular input request.
@@ -1289,7 +1289,7 @@ export function renderStatus(el, o = {}) {
       prompt.type = 'button';
       prompt.disabled = PREVIEW;
       prompt.setAttribute('aria-haspopup', 'dialog');
-      prompt.onclick = () => { if (!openVisibleAlert()) clockDetails(el); };
+      prompt.onclick = () => { if (!openVisibleAlert(null, prompt)) clockDetails(el); };
       summary.after(prompt);
     }
     prompt.replaceChildren(note, icon('chevron-right'));
@@ -1380,22 +1380,80 @@ export function keyButton(s, { cover = false, label = true } = {}) {
 }
 
 const HOLD_MS = 500, HOLD_SLOP = 12;
+const activeHolds = new Set();
 /** A key with a long press: a tap runs the key, holding it for half a second runs its long-press shortcut instead (and
  *  the tap that ends the hold does nothing). Moving the finger more than a few pixels turns it into a scroll, not a hold.
  *  Only the pointer that started the press counts (a second finger, or a mouse's right button, never starts or ends one). */
 function holdToRun(b, id) {
   let timer = 0, held = false, owner = null, x0 = 0, y0 = 0;
-  const cancel = () => { clearTimeout(timer); timer = 0; };
+  const progress = h('span', 'key-hold');
+  progress.setAttribute('aria-hidden', 'true');
+  progress.style.setProperty('--hold-duration', HOLD_MS + 'ms');
+  b.append(progress);
+  b.setAttribute('aria-description', t('panel.keyHold'));
+  const cancel = () => {
+    // A WebView can deliver a late click after a blur or app pause.
+    held = true;
+    release();
+  };
+  const release = () => {
+    clearTimeout(timer);
+    timer = 0;
+    owner = null;
+    activeHolds.delete(cancel);
+    b.classList.remove('holding', 'holding-space');
+  };
+  const start = source => {
+    owner = source;
+    held = false;
+    activeHolds.add(cancel);
+    b.classList.add('holding');
+    b.classList.toggle('holding-space', source === 'space');
+    timer = setTimeout(() => {
+      timer = 0;
+      // Keep ownership through release. A second finger must not start a
+      // second action after the first timer has fired.
+      held = true;
+      b.classList.remove('holding', 'holding-space');
+      if (!b.isConnected || b.closest('[inert]') || D.state?.macSession?.locked) return cancel();
+      runShortcut(b, id, true);
+    }, HOLD_MS);
+  };
   b.addEventListener('pointerdown', (e) => {
     if (owner !== null || (e.pointerType === 'mouse' && e.button !== 0)) return;
-    owner = e.pointerId; held = false; x0 = e.clientX; y0 = e.clientY; cancel();
-    timer = setTimeout(() => { timer = 0; held = true; runShortcut(b, id, true); }, HOLD_MS);
+    x0 = e.clientX; y0 = e.clientY;
+    start(e.pointerId);
   });
-  b.addEventListener('pointermove', (e) => { if (timer && e.pointerId === owner && Math.hypot(e.clientX - x0, e.clientY - y0) > HOLD_SLOP) cancel(); });
-  // the press is over when its own pointer lifts or is taken over (a scroll); `held` stays set until the click that follows
-  for (const ev of ['pointerup', 'pointercancel', 'pointerleave']) b.addEventListener(ev, (e) => { if (e.pointerId === owner) { cancel(); owner = null; } });
+  b.addEventListener('pointermove', (e) => {
+    if (timer && e.pointerId === owner && Math.hypot(e.clientX - x0, e.clientY - y0) > HOLD_SLOP) {
+      // Preserve an ordinary mouse click within the key. A touch drag belongs to the scroller.
+      if (e.pointerType === 'mouse') release(); else cancel();
+    }
+  });
+  b.addEventListener('pointerup', e => { if (e.pointerId === owner) release(); });
+  for (const ev of ['pointercancel', 'pointerleave']) b.addEventListener(ev, (e) => { if (e.pointerId === owner) cancel(); });
   b.addEventListener('contextmenu', (e) => e.preventDefault()); // Android's WebView opens a menu on a long press
-  b.addEventListener('click', () => { if (held) held = false; else runShortcut(b, id); });
+  b.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter' && owner === null) held = false;
+    if (e.key !== ' ' || e.altKey || e.ctrlKey || e.metaKey) return;
+    e.preventDefault();
+    if (!e.repeat && owner === null) start('space');
+  });
+  b.addEventListener('keyup', (e) => {
+    if (e.key !== ' ') return;
+    e.preventDefault();
+    if (owner === 'space') {
+      release();
+      if (!held) b.click();
+      held = false;
+    }
+  });
+  b.addEventListener('blur', () => { if (owner === 'space') cancel(); });
+  b.addEventListener('click', () => {
+    if (owner !== null) return;
+    if (held) held = false;
+    else runShortcut(b, id);
+  });
 }
 
 /** Shows another shortcut's face on a key: a cycle key shows the key that ran last, with its icon (emoji, program icon or
@@ -2848,7 +2906,7 @@ function pageLayout(page, viewport, designed) {
   return { cols: viewport.cols, rows: packed.rows, at: (w) => packed.pos.get(w) };
 }
 
-export function buildLayout() {
+export function buildLayout({ resizing = false } = {}) {
   const theme = applyTheme();
   const enabled = (cfg.pages || []).filter((p) => p.enabled !== false && Array.isArray(p.widgets));
   const next = enabled.length ? enabled : FALLBACK_PAGES;
@@ -2868,9 +2926,16 @@ export function buildLayout() {
   lastHour12 = h12;
   const prevId = pages[curPage]?.id;
   pages = next;
-  for (const m of mounted) { try { m.inst.destroy?.(); } catch (_) {} }
+  // A grid change can remount the page under a body-level dialog. Keep its
+  // owner alive so focus, undo and in-flight commands stay with that dialog.
+  // Configuration and computer changes still tear everything down.
+  let owner = resizing && !sheet && mounted.find(m => m.pi === curPage && m.inst.keepOpenOnResize?.());
+  for (const m of mounted) {
+    if (m !== owner) { try { m.inst.destroy?.(); } catch (_) {} }
+  }
   mounted = [];
-  closeSheet();
+  if (!owner) closeSheet();
+  for (const cancel of activeHolds) cancel();
   pager.replaceChildren();
   // the old layout's backgrounds are gone: release their pictures and stop their requests
   for (const bg of photoBg.values()) {
@@ -2892,15 +2957,22 @@ export function buildLayout() {
       if (!def) continue;
       const at = layout.at(w);
       if (!at) continue;
-      const box = h('div', `w w-${w.type}${def.bare ? ' bare' : ' card'}`);
+      const keep = owner && owner.pi === pi && p.id === prevId && w.id === owner.ctx.w.id && w.type === owner.ctx.w.type;
+      const box = keep ? owner.ctx.box : h('div', `w w-${w.type}${def.bare ? ' bare' : ' card'}`);
       const appearance = PhoneBoxAppearance.resolve(cfg.display?.appearance, p.appearance, w.appearance);
+      if (appearance.style === 'glass') glass = true;
       box.style.gridArea = `${at.y + 1} / ${at.x + 1} / span ${at.h} / span ${at.w}`;
       grid.appendChild(box);
+      if (keep) {
+        owner.ctx.at = at;
+        mounted.push(owner);
+        owner = null;
+        continue;
+      }
       const ctx = { page: p, w, o: panelOptions(w), box, appearance, at, reflow: () => reflowPage(pi) };
       let inst;
       try { inst = def.create(box, ctx) || {}; } catch (e) { box.replaceChildren(h('div', 'empty', `${w.type}: ${e.message}`)); inst = {}; }
       PhoneBoxAppearance.widget(box, appearance, w.appearance);
-      if (appearance.style === 'glass') glass = true;
       mounted.push({ pi, def: inst.needs ? { ...def, needs: inst.needs, always: inst.always ?? def.always } : def, inst, ctx, dirty: true });
     }
     const sec = h('section', 'page', grid);
@@ -2929,6 +3001,8 @@ export function buildLayout() {
     sec.dataset.id = p.id;
     pager.appendChild(sec);
   });
+  // A custom portrait layout may intentionally leave out the widget.
+  if (owner) owner.inst.destroy();
   // a new layout keeps the page that was showing; the first one (the app just opened), or one without that page, starts
   // on the home page (this device's own, else the one for all devices), the page the idle return and Back key go to.
   // Until the panel leaves the page it opened on, a new layout goes to the home page too: the first one is built from
@@ -3620,6 +3694,9 @@ let navShown = null;
 let navWoken = null; // the waiting request or the countdown that last brightened a dimmed panel
 function renderNav(req = null, why = '') {
   const card = $('navCard'), chip = $('navChip');
+  // A fading prompt stops receiving focus the instant it is retired.
+  card.toggleAttribute('inert', !req || !!why);
+  chip.toggleAttribute('inert', !req || !why);
   if (!req) { card.classList.remove('on'); chip.classList.remove('on'); navShown = null; navWoken = null; return; }
   // a new waiting request or countdown must not be hidden under the dark layer; this runs every 250 ms while one
   // waits, so only its first appearance counts, or the panel would never dim behind a request that keeps waiting
@@ -3710,6 +3787,9 @@ export function onScroll() {
   const prev = curPage;
   if (curPage !== p && pages[curPage]) previousPage = pages[curPage].id;
   curPage = p;
+  // Neighbouring panels stay rendered for a swipe, but tabbing through the
+  // current panel must not scroll to a hidden shortcut or embedded page.
+  for (let i = 0; i < pager.children.length; i++) pager.children[i].toggleAttribute('inert', i !== p);
   // a smooth goPage() over several pages passes the ones between: they are still its move, until it lands or runs out
   const going = !!goingTo && Date.now() < goingTo.until;
   if (!going || goingTo.page === p) goingTo = null;
@@ -4267,6 +4347,7 @@ const ignoredTouches = new Set();
 const UNTRACKED = '#navCard, #navChip, #nTorch, #torch';
 const isNavControl = (e) => !!e.target?.closest?.(UNTRACKED);
 function clearActiveInput() {
+  for (const cancel of activeHolds) cancel();
   activePointers.clear();
   ignoredPointers.clear();
   activeTouchMap.clear();
@@ -4356,7 +4437,7 @@ window.onAndroidBack = () => {
   else openOverview();
 };
 window.addEventListener('resize', () => {
-  buildLayout(); goPage(curPage, true); fitPageBar();
+  buildLayout({ resizing: true }); goPage(curPage, true); fitPageBar();
   if (!$('overview').hidden) sizeOverview();
 });
 
@@ -5012,16 +5093,14 @@ export async function loadConfig() {
     if (first || changed) {
       store.set('cfg', cfg);
       if (JSON.stringify(previousCharge) !== JSON.stringify(cfg.charge)) refreshBatteryReminder?.();
-      if (changed) {
-        nightBeforeBuild();
-        buildLayout();
-        applyDisplay();
-      }
+      if (changed || firstLayoutPending) showLayout();
       loadWeather();
     }
     // A settings change can leave the existing keys mounted with failed image requests.
     pager.querySelectorAll('.key').forEach((key) => key._shortcutIconAttempt?.retry?.());
-  } catch (_) {}
+  } catch (_) {
+    if (firstLayoutPending) showLayout();
+  }
 }
 
 // All-day events have a date but no time zone: the agent sends the UTC midnight of that date. Show them on that date in
@@ -5146,6 +5225,7 @@ export function setOnline(on) {
   }
   if (on && changed) unreachableSince = 0;
   online = on;
+  if (!on && firstLayoutPending) showLayout();
   reconcileUnreachableNight();
   if (!on && changed) invalidateMediaFlight();
   if (on && changed) watchMedia(true);
@@ -5339,11 +5419,25 @@ function beat() {
 }
 
 // ---------------------------------------------------------------- start
-nightBeforeBuild();
-buildLayout();
-applyDisplay();
-tick();
-loadWeather();
+// A warm start, preview or offline connection paints immediately. On a first connection give the
+// existing config request a brief head start so the sample page doesn't flash under the user's fingers.
+let firstLayoutPending = true;
+function showLayout() {
+  nightBeforeBuild();
+  buildLayout();
+  applyDisplay();
+  if (firstLayoutPending) {
+    firstLayoutPending = false;
+    tick();
+    window.__pbReady?.();
+  }
+}
+if (PREVIEW || cfg.pages !== FALLBACK_PAGES) {
+  showLayout();
+  loadWeather();
+} else {
+  setTimeout(() => { if (firstLayoutPending) showLayout(); }, 1500);
+}
 setInterval(loadWeather, 15 * 60_000);
 setInterval(() => { if (online && !idle() && anyNeeds('quotas')) loadQuotas(); }, 30_000);
 setInterval(() => { if (online && !idle() && anyNeeds('llamaswap')) loadLlamaSwap(); }, 30_000);
@@ -5422,9 +5516,5 @@ if (!PREVIEW && bridge?.battery) {
   setInterval(refreshBatteryReminder, 10_000);
 }
 
-// index.html's boot watchdog waits for this: reaching the end of the module means the panel got through its first
-// render, so a throw anywhere above shows up as a message there instead of a black screen.
+// Module loading has finished. The first layout can still be waiting for the agent.
 window.__pbUp = true;
-// A slow module graph can still arrive after the watchdog spoke: with the boot warning left in place the panel would
-// report a failure while working normally.
-if (window.__pbClear) window.__pbClear('the panel did not finish booting');

@@ -64,13 +64,13 @@
 </div>
 
 <!-- calm page switching: countdown before a rule (or the idle return) changes the page, and a chip while it waits -->
-<div id="navCard" role="status">
+<div id="navCard" role="status" inert>
   <div class="nv-ring"><svg viewBox="0 0 44 44"><circle cx="22" cy="22" r="19"/><circle id="nvRing" cx="22" cy="22" r="19" pathLength="100"/></svg><b id="nvNum">3</b></div>
   <div class="nv-text"><b id="nvName"></b><span id="nvLine"></span><small id="nvDetail"></small></div>
   <button class="nv-btn" id="nvStay" data-i18n="panel.stay">Stay</button>
   <button class="nv-btn go" id="nvGo" data-i18n="panel.goNow">Go now</button>
 </div>
-<div id="navChip"><button id="ncGo"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 22h14M5 2h14M17 22v-4.172a2 2 0 0 0-.586-1.414L12 12l-4.414 4.414A2 2 0 0 0 7 17.828V22M7 2v4.172a2 2 0 0 0 .586 1.414L12 12l4.414-4.414A2 2 0 0 0 17 6.172V2"/></svg><b id="ncText"></b><small id="ncWhy"></small></button><button id="ncX" data-i18n-aria="panel.dismiss" aria-label="Dismiss"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg></button></div>
+<div id="navChip" inert><button id="ncGo"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 22h14M5 2h14M17 22v-4.172a2 2 0 0 0-.586-1.414L12 12l-4.414 4.414A2 2 0 0 0 7 17.828V22M7 2v4.172a2 2 0 0 0 .586 1.414L12 12l4.414-4.414A2 2 0 0 0 17 6.172V2"/></svg><b id="ncText"></b><small id="ncWhy"></small></button><button id="ncX" data-i18n-aria="panel.dismiss" aria-label="Dismiss"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg></button></div>
 
 <div class="toast" id="toast" role="status"></div>
 <div id="offline" role="status"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8.5 16.5a5 5 0 0 1 7 0M2 8.82a15 15 0 0 1 4.17-2.65M10.66 5c4.01-.36 8.14.9 11.34 3.76M16.85 11.25a10 10 0 0 1 2.22 1.68M5 13a10 10 0 0 1 5.24-2.76M12 20h.01M2 2l20 20"/></svg><span data-i18n="panel.pcNotConnected">PC not connected</span></div>
@@ -125,6 +125,10 @@
   } catch (_) {}
 })();
 </script>
+<div id="pbStartup" hidden>
+  <span id="pbLoad" role="status" data-i18n="w.loading">Loading…</span>
+  <button id="pbRetry" type="button" hidden data-i18n="s.webhooks.reload">Reload the panel</button>
+</div>
 <div id="jsfail" hidden role="alert" style="position:fixed;left:8px;right:8px;bottom:8px;z-index:200;padding:10px 12px;border-radius:10px;background:rgba(60,10,10,.96);border:1px solid rgba(248,113,113,.6);color:#fecaca;font:12px/1.4 monospace;white-space:pre-wrap;word-break:break-word;max-height:60vh;overflow:auto"></div>
 <script>
 // Anything that throws while the panel boots leaves a black screen with no clue. Show it instead.
@@ -165,18 +169,35 @@
     var r = e && e.reason;
     window.__pbFail('REJECT ' + ((r && (r.stack || r.message)) || String(r)));
   });
-  // main.js sets __pbUp at the end of its boot: a panel that rendered nothing by now never got there.
-  // A slow module graph can still arrive after this fires. The flag turning true means the message is stale, so
-  // take it back instead of leaving a working panel reporting a failure for the rest of the session.
-  setTimeout(function () {
+  // These scripts may still be downloading. Offer a way back without calling a slow connection a failure.
+  // This runs before the locale files, so the first paint must work without them.
+  var startup = document.getElementById('pbStartup'), label = document.getElementById('pbLoad');
+  var retry = document.getElementById('pbRetry');
+  var ko = /^ko\b/i.test(navigator.language || '');
+  function showStartup(canRetry) {
+    if (window.__pbTooOld) return;
+    var i18n = window.PhoneBoxI18n;
+    label.textContent = i18n ? i18n.t('w.loading') : ko ? '불러오는 중…' : 'Loading…';
+    retry.textContent = i18n ? i18n.t('s.webhooks.reload') : ko ? '다시 불러오기' : 'Reload the panel';
+    startup.hidden = false;
+    if (canRetry) retry.hidden = false;
+  }
+  retry.addEventListener('click', function () { location.reload(); });
+  var shortWait = setTimeout(function () { showStartup(false); }, 250);
+  var longWait = setTimeout(function () { showStartup(true); }, 8000);
+  window.__pbReady = function () {
+    clearTimeout(shortWait);
+    clearTimeout(longWait);
+    startup.hidden = true;
+  };
+  // DOMContentLoaded waits for the module graph. If execution stopped, keep the actual error and a working retry.
+  document.addEventListener('DOMContentLoaded', function () {
     if (window.__pbUp || window.__pbTooOld) return;
-    window.__pbFail('the panel did not finish booting in 8s\nUA: ' + navigator.userAgent);
-    var watch = setInterval(function () {
-      if (!window.__pbUp) return;
-      clearInterval(watch);
-      window.__pbClear('the panel did not finish booting');
-    }, 500);
-  }, 8000);
+    window.__pbReady();
+    showStartup(true);
+    startup.className = 'failed';
+    label.textContent = ko ? '패널을 열지 못했습니다.' : 'The panel could not start.';
+  });
 })();
 </script>
 <script src="compat.js"></script>

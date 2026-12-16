@@ -470,3 +470,65 @@ test('compact search keeps active filters visible on rotation and resets on clos
   await expect(toggle).toBeFocused();
   await expect(toggle).toHaveAttribute('aria-expanded','false');
 });
+
+test('live totals and previous-session updates leave search and clear under the same finger', async ({page}) => {
+  for (const width of [320, 390, 420, 700, 1194]) {
+    await page.setViewportSize({width,height:760});
+    await load(page, [sessions[0]]);
+    const search = page.locator('#search');
+    const toggle = page.locator('#toggle-search');
+    const narrow = await toggle.isVisible();
+    const target = narrow ? toggle : search;
+    const initial = await target.boundingBox();
+    if (narrow) await toggle.click();
+    await search.fill('Example');
+    const clear = page.locator('#clear');
+    const clearBox = await clear.boundingBox();
+    const history = await page.locator('#history').boundingBox();
+    const rows = Array.from({length:24}, (_,i) => ({...sessions[0],id:i+1}));
+    await push(page,rows,2,{}, {currentId:1,previousId:2,revision:2});
+    await expect(search).toBeFocused();
+    await expect(search).toHaveValue('Example');
+    await expect(page.locator('#active strong')).toHaveText('24');
+    expect(await target.boundingBox(), 'search at ' + width).toEqual(initial);
+    expect(await clear.boundingBox(), 'clear at ' + width).toEqual(clearBox);
+    expect(await page.locator('#history').boundingBox(), 'history at ' + width).toEqual(history);
+  }
+});
+
+test('a lost pointer release cannot freeze updates or open a vanished session', async ({page}) => {
+  await load(page);
+  const row = page.locator('[data-session-id="1"]');
+  await row.dispatchEvent('pointerdown');
+  await push(page,[sessions[1]],2);
+  await expect(row).toBeVisible();
+  await row.dispatchEvent('click');
+  expect(await page.evaluate(() => window.calls)).toEqual([]);
+  await page.evaluate(() => window.dispatchEvent(new Event('blur')));
+  await expect(row).toHaveCount(0);
+  await push(page,[sessions[0]],3);
+  await expect(row).toBeVisible();
+});
+
+test('a magnified landscape toolbar keeps both syllables of the previous-session action together', async ({page}) => {
+  await page.setViewportSize({width:760,height:360});
+  await load(page, sessions);
+  await page.evaluate(() => { document.documentElement.style.fontSize = '200%'; });
+  const refresh = page.locator('#refresh');
+  const before = await refresh.boundingBox();
+  await push(page, sessions, 2, {}, {currentId:1,previousId:2,revision:2});
+  await expect(page.locator('#reopen')).toBeVisible();
+  const lines = await page.locator('.recent-label').evaluate(el => {
+    const range = document.createRange();
+    range.selectNodeContents(el.firstChild);
+    return range.getClientRects().length;
+  });
+  expect(lines).toBe(1);
+  expect(await refresh.boundingBox()).toEqual(before);
+});
+
+test('the Orca list uses the same running and input labels as the panel', async ({page}) => {
+  await load(page, [sessions[0], {...sessions[0], id:20, state:'waiting', title:'Waiting for input'}]);
+  await expect(page.locator('.working .status')).toHaveText('진행 중');
+  await expect(page.locator('.waiting .status')).toHaveText('입력 필요');
+});
