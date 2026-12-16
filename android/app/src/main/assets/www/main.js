@@ -3897,7 +3897,7 @@ function sizeOverview() {
   const count = pages.length;
   const portrait = innerHeight > innerWidth;
   const limit = innerWidth < 270 ? 1 : innerWidth < 360 || (innerWidth < 540 && count <= 4) ? 2 :
-    portrait || innerWidth < 680 || count === 5 || count === 6 ? 3 : 4;
+    portrait || innerWidth < 540 || count === 5 || count === 6 ? 3 : 4;
   const cols = Math.max(1, Math.min(limit, count));
   container.style.setProperty('--cols', cols);
   container.style.setProperty('--rows', Math.max(1, Math.min(3, Math.ceil(count / cols))));

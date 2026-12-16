@@ -56,6 +56,59 @@ for (const [width, height] of [[760, 360], [390, 844]]) {
   });
 }
 
+test('a two-line page name leaves all eight landscape targets in place', async ({ page }) => {
+  await page.setViewportSize({ width: 760, height: 360 });
+  await open(page);
+  const before = await positions(page);
+  await page.evaluate(async () => {
+    const panel = await import('/panel/main.js');
+    panel.cfg.pages[5].title = '작업 알림과 오늘의 일정 모아보기';
+    panel.buildLayout();
+  });
+  const tile = page.locator('.ov-tile').nth(5);
+  await expect(tile).toHaveText(/오늘의 일정 모아보기/);
+  expect(await tile.locator('.ov-name').evaluate(el =>
+    Math.round(el.clientHeight / parseFloat(getComputedStyle(el).lineHeight)))).toBe(2);
+  expect(await positions(page)).toEqual(before);
+  await expect(page.locator('.ov-tile').last()).toBeInViewport({ ratio: 0.99 });
+  const [preview, panel] = await page.evaluate(() => {
+    const ratio = node => node.clientWidth / node.clientHeight;
+    return [ratio(document.querySelectorAll('.ov-map')[5]), ratio(document.querySelector('#pager .grid'))];
+  });
+  expect(preview).toBeCloseTo(panel, 1);
+});
+
+test('short landscape phones keep two rows of four below the computer switcher', async ({ page }) => {
+  await page.setViewportSize({ width: 667, height: 375 });
+  await open(page);
+  for (const [width, height] of [[667, 375], [640, 360], [568, 320]]) {
+    await page.setViewportSize({ width, height });
+    const tiles = page.locator('.ov-tile');
+    await expect.poll(() => tiles.evaluateAll(items => {
+      const grid = document.getElementById('ovGrid');
+      const top = items.map(item => item.offsetTop);
+      return [top.filter(y => y === top[0]).length, top.filter(y => y === top[7]).length, grid.scrollHeight - grid.clientHeight];
+    })).toEqual([4, 4, 0]);
+    await expect(tiles.last()).toBeInViewport({ ratio: 0.99 });
+    await expect(page.locator('#ovClose')).toBeInViewport({ ratio: 0.99 });
+  }
+});
+
+test('a translated toolbar keeps words legible and can rotate to a single column', async ({ page }) => {
+  await page.setViewportSize({width: 540, height: 300});
+  await open(page, {language: 'de'});
+  const title = page.locator('#ovTitle');
+  expect(await title.evaluate(el =>
+    el.clientHeight / parseFloat(getComputedStyle(el).lineHeight))).toBeLessThan(2.1);
+  await expect(page.locator('#ovClose')).toBeInViewport({ratio: 0.99});
+  await page.setViewportSize({width: 188, height: 406});
+  const first = page.locator('.ov-tile').first();
+  await expect(first).toBeFocused();
+  await expect.poll(() => first.evaluate(el =>
+    el.clientWidth / el.parentElement.clientWidth)).toBeGreaterThan(0.9);
+  await expect(first).toBeInViewport({ratio: 0.99});
+});
+
 test('rule updates reserve both clock widths and ignore duplicate taps until the Mac answers', async ({ page }) => {
   await page.setViewportSize({width: 760, height: 360});
   await open(page, {hour12: true});
@@ -155,6 +208,11 @@ test('at 200% zoom on a 375px phone the controls and the current page fit withou
   await open(page, {hour12:true});
   await expect(page.locator('.ov-tile.on')).toBeInViewport({ratio:0.99});
   await expect(page.locator('#ovPcs [aria-current]')).toHaveAttribute('data-position','1/2');
+  await expect(page.locator('#ovClose')).toBeInViewport({ratio:0.99});
+  // Depending on the available typeface, the actions take two or three rows.
+  // Exercise the taller layout even on systems with compact Korean glyphs.
+  await page.addStyleTag({content: '#overview .ov-tools .ov-pc { flex-basis: 100%; }'});
+  await expect(page.locator('.ov-tile.on')).toBeInViewport({ratio:0.99});
   await expect(page.locator('#ovClose')).toBeInViewport({ratio:0.99});
   expect(await page.locator('#overview, .ov-head, .ov-tools, #ovGrid, .ov-name').evaluateAll(nodes =>
     nodes.every(node => node.scrollWidth <= node.clientWidth + 1))).toBe(true);
