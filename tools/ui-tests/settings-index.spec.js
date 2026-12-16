@@ -554,8 +554,11 @@ test('a language change keeps the scroll and the field', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 720 });
   await page.goto('/settings/#s/connections/mqtt');
   await settled(page);
-  // the field first, then the window: focusing scrolls the field into view, and this test scrolls on purpose
-  await page.evaluate(() => { document.querySelector('#general .card[data-slug="mqtt"] input[data-bind="mqtt.host"]').focus(); window.scrollTo(0, 400); });
+  // WebKit can finish the focus scroll after scrollTo, before the language even changes.
+  await page.evaluate(() => {
+    document.querySelector('#general .card[data-slug="mqtt"] input[data-bind="mqtt.host"]').focus({preventScroll:true});
+    window.scrollTo(0, 400);
+  });
   const before = await page.evaluate(() => ({ y: window.scrollY, field: document.activeElement?.dataset?.bind }));
   expect(before.y).toBeGreaterThan(0);
   await page.locator('#langSel').selectOption('es');

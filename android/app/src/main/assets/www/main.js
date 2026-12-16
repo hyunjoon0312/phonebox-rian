@@ -4031,7 +4031,9 @@ export function switchPc(pc) {
 export function closeOverview() {
   pcLookClose?.();
   const ov = $('overview');
-  const restore = ov.contains(document.activeElement) && $('approval').hidden;
+  // On WebKit a tap can blur the current tile before click without focusing the new button.
+  const restore = !ov.hidden && $('approval').hidden &&
+    (ov.contains(document.activeElement) || document.activeElement === document.body);
   ov.hidden = true;
   if (restore) {
     const target = overviewOpener?.isConnected && overviewOpener !== document.body ? overviewOpener : pageAllBtn;

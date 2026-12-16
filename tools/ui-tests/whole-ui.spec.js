@@ -26,6 +26,26 @@ for (const [width, height] of [[375, 812], [780, 360]]) {
   });
 }
 
+test('dismissing the overview after a WebKit pointer blur restores the opener without stealing focus', async ({ page }) => {
+  await page.goto('/panel/');
+  const opener = page.locator('#dots .page-all');
+  const close = page.locator('#ovClose');
+  await opener.press('Enter');
+  await expect(page.locator('.ov-tile.on')).toBeFocused();
+  // WebKit can blur the selected tile on pointer down without focusing the button being clicked.
+  await close.evaluate(button => {
+    document.activeElement.blur();
+    button.click();
+  });
+  await expect(opener).toBeFocused();
+  await page.keyboard.press('Enter');
+  await expect(page.locator('.ov-tile.on')).toBeFocused();
+  const other = page.locator('#dots .page-pause');
+  await other.focus();
+  await close.evaluate(button => button.click());
+  await expect(other).toBeFocused();
+});
+
 for (const language of ['ko', 'en', 'ar']) {
   test('the narrow editors fit and retain keyboard selection in ' + language, async ({ page }) => {
     await page.setViewportSize({ width: 375, height: 812 });

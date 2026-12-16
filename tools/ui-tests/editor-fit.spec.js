@@ -49,7 +49,9 @@ test('selection shortcuts reach the inspector and repeat navigation without chan
   await openEditor(page);
   const cell = page.locator('#canvas .wb').last();
   await cell.focus();
-  await cell.press('Enter');
+  await expect(cell).toBeFocused();
+  await expect(page.locator('.layout')).toHaveCSS('transition-duration', '0s');
+  await page.keyboard.press('Enter');
   await expect(cell).toHaveAttribute('aria-pressed', 'true');
   await expect(page.locator('#inspector :focus')).toHaveCount(1);
   await page.locator('#selectionBar .edit-selection').click();
@@ -463,7 +465,10 @@ for (const language of ['ko', 'ar']) test('new page stays reachable as the page 
   const add = page.locator('#pageTabs .pt-add');
   await expect(add).toHaveAccessibleName(/.+/);
   await expect(add.locator('svg')).toBeVisible();
+  await expect(add).toBeInViewport({ ratio: 1 });
   const start = await add.boundingBox();
+  const first = await page.locator('#pageTabs .ptab').first().boundingBox();
+  expect(language === 'ar' ? start.x + start.width <= first.x : first.x + first.width <= start.x).toBeTruthy();
   expect(start.width).toBeGreaterThanOrEqual(44);
   expect(start.height).toBeGreaterThanOrEqual(44);
   await page.locator('#pageTabs .ptab').last().press('Enter');

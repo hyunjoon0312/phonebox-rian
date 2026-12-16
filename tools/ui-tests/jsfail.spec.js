@@ -58,7 +58,9 @@ test('a slow module still offers reload without a false failure, then clears the
 });
 
 test('failed startup keeps the real error and can reload from the keyboard', async ({ page }) => {
-  await page.route('**/panel/main.js', route => route.abort(), { times: 1 });
+  // WebKit may request the same module twice on the first navigation.
+  const unavailable = route => route.abort();
+  await page.route('**/panel/main.js', unavailable);
   await page.goto('/panel/');
   await expect(page.locator('#jsfail')).toContainText('LOAD FAIL');
   await expect(page.locator('#pbLoad')).toContainText('could not start');
@@ -68,6 +70,7 @@ test('failed startup keeps the real error and can reload from the keyboard', asy
   await expect(retry).toBeVisible();
   await retry.click({ trial: true });
   await retry.focus();
+  await page.unroute('**/panel/main.js', unavailable);
   await page.keyboard.press('Enter');
   await page.waitForFunction(() => window.__pbUp);
   await expect(page.locator('#pager .page').first()).toBeVisible();

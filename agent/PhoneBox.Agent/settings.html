@@ -661,7 +661,8 @@ body.solo #general > h2, body.solo #general > .lead { display: none; }
 }
 @media (max-width: 600px) { header { position: static; } } /* a wrapped sticky header would eat a third of the screen */
 @media (prefers-reduced-motion: reduce) {
-  *, *::before, *::after { animation-duration: .001ms !important; animation-iteration-count: 1 !important; transition-duration: .001ms !important; }
+  /* Even a sub-frame visibility transition can leave the first keypress on the body in WebKit. */
+  *, *::before, *::after { animation-duration: .001ms !important; animation-iteration-count: 1 !important; transition: none !important; }
   .toast { transform: translate(-50%, 0); }
   section.on.enter, .modal-box { animation: none; }
 }
@@ -828,19 +829,20 @@ main .card { box-shadow:none; border:1px solid var(--line); border-radius:16px; 
  #nav .idx-filter svg {inset-inline-start:10px;}
  #mobileIndex::after {content:' ▾'}
  #mobileIndex[aria-expanded=true]::after {content:' ▴'}
- #pageTabs {position:static; flex-direction:row; align-items:center; overflow:auto; max-height:none; scroll-snap-type:x proximity;}
+ /* Keep Add outside the scrolling area. In RTL WebKit a sticky child can scroll away with the tabs. */
+ .pages-layout {position:relative; grid-template-columns:minmax(0,1fr); gap:10px;}
+ #pageTabs {position:static; flex-direction:row; align-items:center; overflow:auto; max-height:none;
+   margin-inline-end:48px; scroll-snap-type:x proximity;}
  #pageTabs > * {width:auto!important; margin-top:0!important; scroll-snap-align:start;}
- #pageTabs {scroll-padding-inline-end:56px;}
- #pageTabs .ptab {max-width:min(180px, calc(100% - 52px)); padding:7px;}
+ #pageTabs .ptab {max-width:min(180px, 100%); padding:7px;}
  #pageTabs .pt-add {
-   order:1; position:sticky; inset-inline-end:0; z-index:1; margin-inline-start:auto;
+   position:absolute; inset-block-start:2px; inset-inline-end:0;
    min-width:44px; min-height:44px; padding:0; display:grid; place-items:center;
-   box-shadow:0 0 0 4px var(--bg); scroll-snap-align:none;
+   scroll-snap-align:none;
  }
  #pageTabs .pt-add .ico {display:inline-flex;}
  #pageTabs .pt-add .pt-label {display:none;}
  #pageTabs .pt-num,#pageTabs .pt-ico {display:none}
- .pages-layout {grid-template-columns:minmax(0,1fr);gap:10px;}
  #stage .stage-bar {gap:6px;}
  #pageEditor .add-here {order:-1; min-height:40px;}
  #inspector:has(.map) {display:none}
@@ -2813,10 +2815,8 @@ function renderPages() {
     const top = item.top - rail.top;
     if (top < 0 || top + selected.offsetHeight > list.clientHeight) list.scrollTop += top - (list.clientHeight - selected.offsetHeight) / 2;
     if (list.scrollWidth > list.clientWidth && getComputedStyle(list).flexDirection === 'row') {
-      const add = list.querySelector('.pt-add').getBoundingClientRect();
-      const rtl = getComputedStyle(list).direction === 'rtl';
-      const start = (rtl ? add.right : rail.left) + 4, end = (rtl ? rail.right : add.left) - 4;
-      if (item.left < start || item.right > end) list.scrollLeft += (item.left + item.right - start - end) / 2;
+      if (item.left < rail.left + 4 || item.right > rail.right - 4)
+        list.scrollLeft += (item.left + item.right - rail.left - rail.right) / 2;
     }
   }
   renderPageEditor();
