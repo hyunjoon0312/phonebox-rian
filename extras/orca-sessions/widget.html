@@ -22,7 +22,8 @@ button:disabled,button[aria-disabled=true]{cursor:default}
 nav{gap:2px;max-width:100%}
 .tab{border:1px solid transparent;color:var(--dim);font-size:var(--label);padding:6px 8px}
 .tab.active{color:#f1f6ff;background:#2d4562;border-color:#52759c}
-.tab strong{display:inline-block;min-width:2ch;text-align:center;font-weight:600;margin-left:5px;font-variant-numeric:tabular-nums}
+/* Two tabular digits can round slightly wider than 2ch. Keep label tracking out of the count. */
+.tab strong{display:inline-block;min-width:calc(2ch + .5px);letter-spacing:normal;text-align:center;font-weight:600;margin-left:5px;font-variant-numeric:tabular-nums}
 .search{flex:1 1 10rem;min-width:0;position:relative}
 .search input{width:100%;min-height:44px;border:1px solid #455e7a;border-radius:10px;background:#152235;padding:4px 12px;font-size:1rem;padding-inline-end:44px}
 .search input::placeholder{color:var(--dim);font-size:var(--label)}

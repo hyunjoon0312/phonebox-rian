@@ -496,6 +496,19 @@ test('live totals and previous-session updates leave search and clear under the 
   }
 });
 
+test('wider tab text does not move the next target as the count grows', async ({page}) => {
+  await page.setViewportSize({width:420,height:760});
+  await load(page, [sessions[0]]);
+  // The character spacing of the tab label must not inflate the second digit.
+  await page.addStyleTag({content:'.tab { letter-spacing: .08em }'});
+  const history = page.locator('#history');
+  const before = await history.boundingBox();
+  const rows = Array.from({length:24}, (_,i) => ({...sessions[0],id:i+1}));
+  await push(page, rows, 2);
+  await expect(page.locator('#active strong')).toHaveText('24');
+  expect(await history.boundingBox()).toEqual(before);
+});
+
 test('a lost pointer release cannot freeze updates or open a vanished session', async ({page}) => {
   await load(page);
   const row = page.locator('[data-session-id="1"]');
