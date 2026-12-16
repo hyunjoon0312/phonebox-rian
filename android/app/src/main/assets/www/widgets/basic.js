@@ -1236,7 +1236,7 @@ function sessionDetails() {
       const timer = setInterval(render, 1000);
       return () => clearInterval(timer);
     };
-    const openDetails = (s) => {
+    const openDetails = (s, trigger) => {
       haptic();
       if (openDetail) { const prev = openDetail; openDetail = null; prev.dismiss(); }
       const backdrop = h('div', 'session-backdrop');
@@ -1249,7 +1249,14 @@ function sessionDetails() {
       let stopConversation = () => {};
       let stopUsage = () => {}; // the usage block's frame follower, stopped with the panel
       const onKey = (e) => { if (e.key === 'Escape') dismiss(); };
-      const dismiss = () => { stopConversation(); stopUsage(); backdrop.remove(); document.removeEventListener('keydown', onKey); if (openDetail && openDetail.dismiss === dismiss) openDetail = null; };
+      const dismiss = () => {
+        stopConversation();
+        stopUsage();
+        backdrop.remove();
+        document.removeEventListener('keydown', onKey);
+        if (openDetail?.dismiss === dismiss) openDetail = null;
+        if (trigger?.isConnected && document.activeElement === document.body) trigger.focus({ preventScroll: true });
+      };
       close.addEventListener('click', dismiss);
       backdrop.addEventListener('click', (e) => { if (e.target === backdrop) dismiss(); });
       panel.append(h('div', 'session-panel-head', h('span', null, toolIcon(s.tool) + ' ' + toolTitle(s.tool)), close), title);
@@ -1298,14 +1305,14 @@ function sessionDetails() {
       document.body.append(backdrop);
       close.focus();
       document.addEventListener('keydown', onKey);
-      openDetail = { id: s.id, titleEl: title, hadTitle: !!s.title, dismiss };
+      openDetail = { id: s.id, tool: s.tool, titleEl: title, hadTitle: !!s.title, dismiss };
     };
     const sync = (sessions) => {
         // keep an open details dialog's heading in sync with the latest frame: a title that was shared and is now
         // removed (title sharing turned off) closes the dialog instead of keeping the stale title. A session missing
         // from a frame leaves the dialog open, as before: it may have just ended while it is being read.
         if (openDetail) {
-          const s = sessions.find((x) => x.id === openDetail.id);
+          const s = sessions.find((x) => x.id === openDetail.id && x.tool === openDetail.tool);
           if (s && openDetail.hadTitle && !s.title) { const d = openDetail; openDetail = null; d.dismiss(); }
           else if (s) { openDetail.titleEl.textContent = titleOf(s); openDetail.hadTitle = !!s.title; }
         }
@@ -1332,7 +1339,31 @@ W.sessions = {
     const sum = h('span', 'w-sum');
     const head = h('div', 'w-head', h('span', 's-label', t('w.sessions')), light, sum);
     // Grid (the default): as many sessions side by side as fit; List: one per row, with room for the whole title (#1147)
-    const list = h('div', 's-list' + (o.layout === 'list' ? ' s-rows' : ''), h('div', 'empty', t('sess.waitingData')));
+    const empty = h('div', 'empty', t('sess.waitingData'));
+    const list = h('div', 's-list' + (o.layout === 'list' ? ' s-rows' : ''), empty);
+    // A tick or a work frame can arrive between pointerdown and click. Keep
+    // the button, its hit target and its focus with the same session.
+    let cards = new Map();
+    function makeCard(tool) {
+      const name = h('span', 'nm'), meta = h('span', 'sess-meta'), time = h('span', 'ds');
+      const main = h('span', 'sess-main', name, meta);
+      const row = h('button', 'sess', h('span', 'st'), h('span', 'tl ' + tool, toolIcon(tool)), main, time);
+      const card = { row, main, name, meta, time };
+      row.type = 'button';
+      row.addEventListener('click', () => {
+        if (row.isConnected && D.work?.sessions?.includes(card.session)) openDetails(card.session, row);
+      });
+      return card;
+    }
+    function write(el, value) {
+      if (el.textContent !== value) el.textContent = value;
+    }
+    function updateExtra(parent, before, after) {
+      if (before === after || before?.isEqualNode(after)) return before;
+      before?.remove();
+      if (after) parent.append(after);
+      return after;
+    }
     box.append(head, list);
     box.style.setProperty('--c', '#d97757');
     return {
@@ -1361,7 +1392,7 @@ W.sessions = {
         // the statuses that mean a turn is over count together as finished; unknown gets its own
         // fragment so a list of rows never reads as "no open sessions"
         const done = (counts.completed || 0) + (counts.failed || 0) + (counts.stopped || 0);
-        sum.textContent = [
+        write(sum, [
           counts.busy + counts.shell ? tpv('{n} working', { n: counts.busy + counts.shell }) : '',
           counts.waiting ? tpv('{n} waiting', { n: counts.waiting }) : '',
           counts.idle ? tpv('{n} idle', { n: counts.idle }) : '',
@@ -1370,7 +1401,7 @@ W.sessions = {
         ].filter(Boolean).join(' · ')
           // rows that are all terminal or unknown are still sessions: the headline
           // names them instead of contradicting the list with "no open sessions"
-          || (sessions.length ? tpv('{n} sessions', { n: sessions.length }) : t('w.noOpenSessions'));
+          || (sessions.length ? tpv('{n} sessions', { n: sessions.length }) : t('w.noOpenSessions')));
         const rank = s => s.status === 'completed' && s.since > agentClock()-900000 ? 1.5 : S_ORDER[s.status] ?? 9;
         const sorted = [...sessions].sort((a, b) => rank(a) - rank(b) || b.since - a.since);
         // How far a session row itself draws a chat's step list: the agent's switch (a "compact"
@@ -1378,7 +1409,13 @@ W.sessions = {
         // off here — the row stays as it was, and the steps keep living in the details panel.
         const detail = D.work?.workbuddy?.progressDetail === 'compact' ? 'compact'
           : D.work?.workbuddy?.progressDetail === 'full' ? 'full' : 'off';
-        const rows = sorted.length ? sorted.map((s) => {
+        const next = new Map();
+        for (const s of sorted) {
+          const id = JSON.stringify([s.tool, s.id]);
+          const key = !s.id || next.has(id) ? s : id;
+          const card = cards.get(key) || makeCard(s.tool);
+          next.set(key, card);
+          card.session = s;
           // a stale row is one the agent itself judged not recent (WorkBuddy's flag, judged on the
           // computer's clock — the phone never compares its own clock to the computer's): it dims
           // and gets the badge, because the dot it shows is only as fresh as the feed. Other tools
@@ -1398,27 +1435,38 @@ W.sessions = {
           const bar = prog && detail === 'compact' && prog.total > 0 ? h('span', 'sess-steps sess-steps-bar',
             prog.steps?.length ? prog.steps.map((st) => h('i', 'step-seg ' + st.status)) : Array.from({ length: Math.min(prog.total, 50) }, () => h('i', 'step-seg'))) : null;
           // full: every step's name and status expanded under the meta line, in the list's own order
-          const list = prog && detail === 'full' && prog.steps?.length ? h('span', 'sess-steps sess-steps-list',
+          const steps = prog && detail === 'full' && prog.steps?.length ? h('span', 'sess-steps sess-steps-list',
             prog.steps.map((st) => h('span', 'sess-step ' + st.status,
               h('span', 'sess-step-mark', st.status === 'completed' ? '✓' : st.status === 'in_progress' ? '◌' : '○'),
               h('span', 'sess-step-subject', st.subject || '—')))) : null;
-          const row = h('button', 'sess ' + s.status + (stale ? ' stale' : ''),
-            h('span', 'st'), h('span', 'tl ' + s.tool, toolIcon(s.tool)),
-            // inside the name's column, so the bar and the list sit under the meta line across its width
-            h('span', 'sess-main', h('span', 'nm', titleOf(s)), h('span', 'sess-meta', [
-              ...(['waiting', 'failed'].includes(s.status) ? [statusText(s), folderOf(s), s.model, s.effort]
-                : [folderOf(s), [s.model, s.effort].filter(Boolean).join(' · ') || statusText(s)]),
-              // the running step's name, unless the full list below already shows it (past the 50 steps sent, it doesn't)
-              prog ? tpv('{done}/{total} steps', { done: prog.done, total: prog.total })
-                + (prog.current && (detail !== 'full' || !prog.steps?.some((st) => st.status === 'in_progress')) ? ' · ' + prog.current : '') : '',
-            ].filter(Boolean).join(' · ')), bar, list),
-            h('span', 'ds', shortDur(Date.now() - s.since)),
-            stale ? h('span', 'stale-badge', tp('stale')) : null);
-          row.type = 'button';
-          row.addEventListener('click', () => openDetails(s));
-          return row;
-        }) : [h('div', 'empty', t('w.noAiSessions'))];
-        list.replaceChildren(...rows);
+          const cls = 'sess ' + s.status + (stale ? ' stale' : '');
+          if (card.row.className !== cls) card.row.className = cls;
+          write(card.name, titleOf(s) || '');
+          write(card.meta, [
+            ...(['waiting', 'failed'].includes(s.status) ? [statusText(s), folderOf(s), s.model, s.effort]
+              : [folderOf(s), [s.model, s.effort].filter(Boolean).join(' · ') || statusText(s)]),
+            // Show the current step unless the full list already includes it.
+            prog ? tpv('{done}/{total} steps', { done: prog.done, total: prog.total })
+              + (prog.current && (detail !== 'full' || !prog.steps?.some((st) => st.status === 'in_progress')) ? ' · ' + prog.current : '') : '',
+          ].filter(Boolean).join(' · '));
+          write(card.time, shortDur(Date.now() - s.since));
+          card.progress = updateExtra(card.main, card.progress, bar || steps);
+          card.badge = updateExtra(card.row, card.badge, stale ? h('span', 'stale-badge', tp('stale')) : null);
+        }
+        for (const [key, card] of cards) if (!next.has(key)) card.row.remove();
+        cards = next;
+        if (!cards.size) {
+          write(empty, t('w.noAiSessions'));
+          if (!empty.parentNode) list.append(empty);
+        } else if (empty.parentNode) empty.remove();
+        let index = 0;
+        for (const { row } of cards.values()) {
+          const at = list.children[index++];
+          if (at === row) continue;
+          const focused = document.activeElement === row;
+          list.insertBefore(row, at || null);
+          if (focused) row.focus({ preventScroll: true });
+        }
         sync(sessions);
       },
       destroy: close,

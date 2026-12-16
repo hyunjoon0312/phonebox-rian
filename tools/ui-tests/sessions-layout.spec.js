@@ -5,8 +5,8 @@ const { test, expect } = require('@playwright/test');
 // longer than two lines at full width, so the List has to wrap it and then clamp it
 const LONG = 'Refactor the settings index so every area folds and keeps its state across reloads, with the tests and the docs. '.repeat(3).trim();
 
-async function show(page, options) {
-  await page.setViewportSize({ width: 780, height: 360 });
+async function show(page, options, viewport = { width: 780, height: 360 }) {
+  await page.setViewportSize(viewport);
   await page.goto('/panel/style.css');
   await page.evaluate((options) => {
     localStorage.clear();
@@ -56,4 +56,64 @@ test('List: one session per row across the widget, a long title on at most two l
   expect(height).toBeGreaterThan(font * 1.5); // the long title does wrap
   // more of the title shows than the grid's narrow cell allowed
   expect(await nm.evaluate((e) => e.getBoundingClientRect().width)).toBeGreaterThan(400);
+});
+
+test('a narrow widget keeps the whole button and duration inside the list', async ({ page }) => {
+  await show(page, {}, { width: 188, height: 406 });
+  const list = page.locator('.s-list');
+  expect(await list.evaluate(el => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1);
+  await expect(list.locator('.ds').first()).toBeInViewport({ ratio: 0.99 });
+  await expect(list.locator('button.sess').first()).toBeInViewport({ ratio: 0.99 });
+});
+
+test('a press survives a timer tick and opens the current session data', async ({ page }) => {
+  await show(page, {});
+  const title = page.locator('button.sess .nm').nth(1);
+  const rect = await title.boundingBox();
+  await page.mouse.move(rect.x + rect.width / 2, rect.y + rect.height / 2);
+  await page.mouse.down();
+  await page.evaluate(async () => {
+    const { D, emit } = await import('/panel/main.js');
+    emit('tick');
+    D.work.sessions = D.work.sessions.map((s) => s.id === 'claude:2' ? { ...s, title: 'Updated' } : s);
+    emit('work');
+  });
+  await page.mouse.up();
+  await expect(page.locator('.session-panel h2')).toHaveText('Updated');
+});
+
+test('keyboard focus follows the same session through sorting and closing details', async ({ page }) => {
+  await show(page, { layout: 'list' });
+  const row = page.locator('button.sess').filter({ hasText: 'Second' });
+  await row.focus();
+  await page.evaluate(async () => {
+    const { D, emit } = await import('/panel/main.js');
+    D.work.sessions = D.work.sessions.map((s) => s.id === 'claude:2' ? { ...s, since: s.since + 1000 } : s);
+    emit('work');
+    emit('tick');
+  });
+  await expect(page.locator('button.sess').first()).toContainText('Second');
+  await expect(row).toBeFocused();
+  await page.keyboard.press('Enter');
+  await expect(page.locator('.session-panel h2')).toHaveText('Second');
+  await page.keyboard.press('Escape');
+  await expect(row).toBeFocused();
+});
+
+test('a different session in the same position cannot inherit an in-flight press', async ({ page }) => {
+  await show(page, {});
+  const row = page.locator('button.sess').nth(1);
+  const rect = await row.boundingBox();
+  await page.mouse.move(rect.x + rect.width / 2, rect.y + rect.height / 2);
+  await page.mouse.down();
+  await page.evaluate(async () => {
+    const { D, emit } = await import('/panel/main.js');
+    D.work.sessions[1] = { ...D.work.sessions[1], id: 'claude:4', title: 'Replacement' };
+    emit('work');
+  });
+  await page.mouse.up();
+  await expect(row).toContainText('Replacement');
+  await expect(page.locator('.session-panel')).toHaveCount(0);
+  await row.click();
+  await expect(page.locator('.session-panel h2')).toHaveText('Replacement');
 });
