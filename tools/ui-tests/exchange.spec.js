@@ -463,6 +463,10 @@ test('TRM history refreshes after one hour instead of remaining cached for the w
   await expect(row.locator('.fx-v')).toHaveText('4,100');
   expect(requests).toBe(1);
 
+  // Freeze the old page before expiry so its next tick cannot start a refresh
+  // that the reload aborts. The new page must fetch the expired entry once.
+  await page.clock.pauseAt(new Date('2026-11-14T12:59:00'));
+  expect(requests).toBe(1);
   await page.clock.setFixedTime(new Date('2026-11-14T13:01:00'));
   await page.reload();
   await expect(row.locator('.fx-v')).toHaveText('4,200');

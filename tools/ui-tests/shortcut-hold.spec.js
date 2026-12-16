@@ -123,25 +123,57 @@ test('the key editor offers the other keys as the long press, and not the key it
   await expect(select).not.toHaveValue('');
 });
 
-test('holding Space uses the same secondary action once, and moving focus cancels it', async({page})=>{
-  const key=await open(page);
+test('holding Space uses the same secondary action once, and moving focus cancels it', async ({ page }) => {
+  await page.clock.install({ time: new Date('2026-01-01T12:00:00Z') });
+  const key = await open(page);
+  await page.clock.pauseAt(new Date('2026-01-01T12:01:00Z'));
+  // The fetch spy sees a run before the key is ready for a second command.
+  const completed = async (expected) => {
+    await expect(key(0)).toHaveClass(/\bok\b/);
+    expect(await runs(page)).toEqual(expected);
+  };
   await key(0).focus();
   await page.keyboard.press('Space');
-  await expect.poll(()=>runs(page)).toEqual(['tap']);
+  await completed(['tap']);
   await page.keyboard.down('Space');
   await expect(key(0)).toHaveClass(/holding-space/);
-  await expect(key(0).locator('.key-hold')).toHaveCSS('transition-duration','0s');
+  await expect(key(0).locator('.key-hold')).toHaveCSS('transition-duration', '0s');
+  await page.clock.runFor(499);
   await page.keyboard.up('Space');
-  await expect.poll(()=>runs(page)).toEqual(['tap','tap']);
+  await completed(['tap', 'tap']);
   await page.keyboard.down('Space');
-  await page.waitForTimeout(620);
+  await page.clock.runFor(499);
+  expect(await runs(page)).toEqual(['tap', 'tap']);
+  await page.clock.runFor(1);
+  await completed(['tap', 'tap', 'tap?hold=true']);
   await page.keyboard.up('Space');
-  await expect.poll(()=>runs(page)).toEqual(['tap','tap','tap?hold=true']);
   await page.keyboard.down('Space');
   await key(1).focus();
-  await page.waitForTimeout(600);
+  await page.clock.runFor(600);
   await page.keyboard.up('Space');
-  expect(await runs(page)).toEqual(['tap','tap','tap?hold=true']);
+  expect(await runs(page)).toEqual(['tap', 'tap', 'tap?hold=true']);
+});
+
+test('Space does not send another command while the same key awaits its reply', async ({ page }) => {
+  const key = (await open(page))(0);
+  await page.evaluate(() => {
+    const send = window.fetch;
+    const gate = new Promise((resolve) => { window.releaseRun = resolve; });
+    window.fetch = async (input, init) => {
+      const reply = send(input, init);
+      if (String(input.url || input).includes('/api/run/')) await gate;
+      return reply;
+    };
+  });
+  await key.focus();
+  await page.keyboard.press('Space');
+  await expect(key).toHaveClass(/\bbusy\b/);
+  await page.keyboard.press('Space');
+  expect(await runs(page)).toEqual(['tap']);
+  await page.evaluate(() => window.releaseRun());
+  await expect(key).toHaveClass(/\bok\b/);
+  await page.keyboard.press('Space');
+  await expect.poll(() => runs(page)).toEqual(['tap', 'tap']);
 });
 
 test('only configured keys show the hold track, which clears on cancel, blur or pause',async({page})=>{
