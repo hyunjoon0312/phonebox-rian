@@ -396,7 +396,7 @@ public sealed class PingConfig
 
 public sealed class NightConfig
 {
-    public bool Enabled { get; set; } = true;
+    public bool Enabled { get; set; }
     public string Start { get; set; } = "00:30";
     public string End { get; set; } = "07:30";
     public double Brightness { get; set; } = 0.02;

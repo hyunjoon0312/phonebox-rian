@@ -83,12 +83,19 @@ test('sliding down the dots picks a page', async ({ page }) => {
   await expect.poll(() => activeDot(page)).toBe(3);
 });
 
-test('a finger sliding down the dots picks a page, and a cancelled touch picks none', async ({ page }) => {
+test('a finger sliding down the dots picks a page, and a cancelled touch picks none', async ({ page, browserName }) => {
   await show(page, { controlsSide: 'left' });
   const [x, y0] = await center(page.locator('#dots .dot').nth(0));
   const [, y3] = await center(page.locator('#dots .dot').nth(3));
-  const cdp = await page.context().newCDPSession(page);
-  const finger = (type, y) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: y === undefined ? [] : [{ x, y, id: 1 }] });
+  // Keep native touch dispatch on Chromium. WebKit exposes the panel's pointer events but has no CDP.
+  const cdp = browserName === 'chromium' ? await page.context().newCDPSession(page) : null;
+  const events = { touchStart: 'pointerdown', touchMove: 'pointermove', touchCancel: 'pointercancel', touchEnd: 'pointerup' };
+  const finger = (type, y) => {
+    if (cdp) return cdp.send('Input.dispatchTouchEvent', { type, touchPoints: y === undefined ? [] : [{ x, y, id: 1 }] });
+    return page.locator('#dots .dot').first().dispatchEvent(events[type], {
+      pointerType: 'touch', pointerId: 1, isPrimary: true, clientX: x, clientY: y ?? y3, buttons: y === undefined ? 0 : 1,
+    });
+  };
   const slide = async () => {
     await finger('touchStart', y0);
     for (let i = 1; i <= 8; i++) await finger('touchMove', y0 + (y3 - y0) * i / 8);

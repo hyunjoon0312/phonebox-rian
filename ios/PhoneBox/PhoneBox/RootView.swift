@@ -85,8 +85,8 @@ private struct PanelScreen: View {
                         showingOptions = true
                     } label: {
                         Image(systemName: "ellipsis.circle")
-                            .font(.system(size: 19))
-                            .frame(width: 44, height: 44)
+                            .font(.title3)
+                            .frame(minWidth: 44, minHeight: 44)
                             .contentShape(Rectangle())
                     }
                     .accessibilityLabel("Paired computers")
@@ -147,7 +147,55 @@ private struct ComputerOptionsView: View {
     @EnvironmentObject private var pairing: PairingStore
     @Environment(\.dismiss) private var dismiss
     @State private var addingComputer = false
-    @State private var confirmForget = false
+    @State private var forgetID: String?
+
+    // The active computer can change while a confirmation is open. Keep the
+    // requested identity, never a row offset or the current selection.
+    private var requestedComputer: PairedComputer? {
+        pairing.computers.first { $0.id == forgetID }
+    }
+
+    private func computerRow(_ item: PairedComputer) -> some View {
+        let selected = item.id == computer.id
+        return Button {
+            pairing.choose(item.id)
+            dismiss()
+        } label: {
+            HStack(spacing: 12) {
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(item.name)
+                        .font(.body.weight(selected ? .semibold : .regular))
+                    Text(item.hosts.joined(separator: ", "))
+                        .font(.subheadline)
+                        .foregroundStyle(.secondary)
+                    if item.id == pairing.preferredID, !selected {
+                        Text("Preferred computer. Opens again when available.")
+                            .font(.footnote)
+                            .foregroundStyle(.secondary)
+                    }
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                if selected {
+                    Image(systemName: "checkmark.circle.fill")
+                        .foregroundStyle(.tint)
+                        .accessibilityHidden(true)
+                }
+            }
+            .frame(minHeight: 44)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityAddTraits(selected ? .isSelected : [])
+        .swipeActions(edge: .trailing, allowsFullSwipe: false) {
+            // A destructive swipe role would animate out the row even on Cancel.
+            Button {
+                forgetID = item.id
+            } label: {
+                Label("Forget this computer", systemImage: "trash")
+            }
+            .tint(.red)
+        }
+    }
 
     var body: some View {
         CompatNavigation {
@@ -165,34 +213,7 @@ private struct ComputerOptionsView: View {
                     }
                 }
                 Section {
-                    ForEach(pairing.computers) { item in
-                        Button {
-                            pairing.choose(item.id)
-                            dismiss()
-                        } label: {
-                            HStack {
-                                VStack(alignment: .leading, spacing: 2) {
-                                    Text(item.name).foregroundStyle(.primary)
-                                    Text(item.hosts.joined(separator: ", "))
-                                        .font(.caption)
-                                        .foregroundStyle(.secondary)
-                                    if item.id == pairing.preferredID, item.id != computer.id {
-                                        Text("Preferred computer. Opens again when available.")
-                                            .font(.caption)
-                                            .foregroundStyle(.orange)
-                                    }
-                                }
-                                Spacer()
-                                if item.id == computer.id {
-                                    Image(systemName: "checkmark").foregroundStyle(.tint)
-                                }
-                            }
-                        }
-                    }
-                    .onDelete { offsets in
-                        // offsets point into the list as it is now: turn them into ids before anything is removed
-                        pairing.forget(Set(offsets.map { pairing.computers[$0].id }))
-                    }
+                    ForEach(pairing.computers, content: computerRow)
                     Button {
                         addingComputer = true
                     } label: {
@@ -203,35 +224,26 @@ private struct ComputerOptionsView: View {
                 } footer: {
                     Text("Select a computer to open its panel. If it stops responding for 30 seconds, PhoneBox switches to another available computer.")
                 }
-                Section("This computer") {
-                    InfoRow("Name", value: computer.name)
-                    InfoRow("Addresses", value: computer.hosts.joined(separator: ", "))
-                    InfoRow("Port", value: String(computer.port))
-                }
-                Section("Certificate") {
-                    Text(computer.fingerprint)
-                        .font(.system(.caption, design: .monospaced))
-                        .textSelection(.enabled)
-                    InfoRow("Check code", value: computer.checkCode)
-                        .font(.system(.body, design: .monospaced))
-                }
                 Section {
                     InfoRow("USB cable", value: usb.isConnected ? String(localized: "Connected") : String(localized: "Not connected"))
                 } footer: {
                     Text("Keep PhoneBox running on the computer to use this pairing over USB.")
                 }
+                Section("This computer") {
+                    InfoRow("Name", value: computer.name)
+                    InfoRow("Addresses", value: computer.hosts.joined(separator: ", "))
+                    InfoRow("Port", value: String(computer.port))
+                    InfoRow("Check code", value: computer.checkCode)
+                        .font(.system(.body, design: .monospaced))
+                    DisclosureGroup("Certificate fingerprint (SHA-256)") {
+                        Text(computer.fingerprint)
+                            .font(.system(.footnote, design: .monospaced))
+                            .textSelection(.enabled)
+                    }
+                }
                 Section {
                     Button("Forget this computer", role: .destructive) {
-                        confirmForget = true
-                    }
-                    .confirmationDialog("Forget this computer?", isPresented: $confirmForget, titleVisibility: .visible) {
-                        Button("Forget this computer", role: .destructive) {
-                            pairing.forget(computer.id)
-                            if pairing.errorMessage == nil { dismiss() }
-                        }
-                        Button("Cancel", role: .cancel) {}
-                    } message: {
-                        Text("You will need to pair again to reconnect.")
+                        forgetID = computer.id
                     }
                 } footer: {
                     Text("Forgetting this computer removes its pairing from the Keychain on this device.")
@@ -245,7 +257,20 @@ private struct ComputerOptionsView: View {
                 }
             }
         }
-        .compatMediumLargeDetents()
+        .alert("Forget this computer?", isPresented: Binding(
+            get: { requestedComputer != nil },
+            set: { if !$0 { forgetID = nil } }
+        ), presenting: requestedComputer) { target in
+            Button("Forget this computer", role: .destructive) {
+                let wasActive = target.id == pairing.activeID
+                pairing.forget(target.id)
+                if wasActive, pairing.errorMessage == nil { dismiss() }
+            }
+            Button("Cancel", role: .cancel) {}
+        } message: { target in
+            let warning = String(localized: "You will need to pair again to reconnect.")
+            Text(verbatim: "\(target.name)\n\(target.hosts.joined(separator: ", "))\n\n\(warning)")
+        }
         .sheet(isPresented: $addingComputer) {
             UnpairedView(addingAnother: true) { addingComputer = false }
                 .environmentObject(pairing)

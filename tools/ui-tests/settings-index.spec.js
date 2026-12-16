@@ -128,6 +128,19 @@ test('a closed setting states its own value in the index', async ({ page }) => {
   await expect(page.locator('#nav a[data-slug="calendars"] .st')).toHaveText('');
 });
 
+test('an unconfigured night schedule is off and its label explains the keep-awake exception', async ({ page }) => {
+  await seed(page, { ...seeded, night: {}, display: { keepAwake: true, language: 'ko' } });
+  await page.goto('/settings/#s/device/night');
+  const schedule = card(page, 'night').getByRole('checkbox', { name: /화면 켜짐 유지/ });
+  await expect(schedule).toBeVisible();
+  await expect(schedule).not.toBeChecked();
+  await page.locator('label[for="nightEnable"]').click();
+  await expect(schedule).toBeChecked();
+  await expect(card(page, 'night').getByLabel('시작 시각')).toHaveValue('00:30');
+  await expect(card(page, 'night').getByLabel('종료 시각')).toHaveValue('07:30');
+  await expect(card(page, 'night').getByRole('slider', { name: /야간 밝기/ })).toHaveValue('0.02');
+});
+
 test('the index label follows an edit without a reload', async ({ page }) => {
   await seed(page, seeded);
   await page.goto('/settings/#s/device/night');

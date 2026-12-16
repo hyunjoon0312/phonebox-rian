@@ -325,58 +325,131 @@ body.controls-top .battery-reminder { top: 84px; }
 .battery-reminder button { font: inherit; color: inherit; background: var(--card); border: 1px solid var(--line); border-radius: 8px; padding: 8px; min-height: 44px; }
 
 #overview {
-  position: fixed; top: 0; right: 0; bottom: 0; left: 0; z-index: 15; padding: 12px var(--pad-r) 14px var(--pad-l);
-  background: #06080b; display: flex; flex-direction: column; gap: 10px; overflow-y: auto;
+  position: fixed; top: 0; right: 0; bottom: 0; left: 0; z-index: 15;
+  padding: max(12px, env(safe-area-inset-top)) var(--pad-r) max(14px, env(safe-area-inset-bottom)) var(--pad-l);
+  background: var(--bg); display: flex; flex-direction: column; gap: 10px; overflow-y: auto;
+  overscroll-behavior: contain;
 }
-.ov-head { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; font-size: 15px; font-weight: 700; }
-.ov-head .ov-pc { min-height: 44px; }
-#ovClose { margin-inline-start: auto; min-width: 44px; font-size: 22px; }
-#overview button:focus-visible, .w :focus-visible { outline: 2px solid currentColor; outline-offset: -4px; }
-.ov-head small { font-size: 13px; font-weight: 400; color: var(--muted); }
+.ov-head {
+  display: flex; align-items: center; flex: none; gap: 8px;
+  font-size: 15px; font-weight: 600;
+}
+#ovTitle { font-size: 18px; overflow-wrap: anywhere; }
+#ovHint { flex: 1 1 220px; font-size: 13px; font-weight: 400; color: var(--muted); }
+.ov-tools { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; margin-inline-start: auto; }
+.ov-head .ov-pc { min-height: 44px; flex: none; max-width: 100%; overflow-wrap: anywhere; }
+.ov-head:lang(ko) { word-break: keep-all; }
+#ovClose { width: 44px; padding: 0; font-size: 22px; }
+#ovRules { display: inline-grid; place-items: center; font-weight: 600; font-variant-numeric: tabular-nums; }
+#ovRules[aria-disabled="true"], #ovRules[aria-busy="true"] { color: var(--muted); }
+#ovRules::before, #ovRules::after, .ov-rule-label { grid-area: 1 / 1; pointer-events: none; }
+#ovRules::before, #ovRules::after { padding-inline-start: 1.35em; visibility: hidden; }
+#ovRules::before { content: attr(data-pause); }
+#ovRules::after { content: attr(data-resume); padding-inline-end: .2em; }
+.ov-rule-label { display: inline-flex; align-items: center; }
+#overview button:focus-visible, .pc-look button:focus-visible, .w :focus-visible { outline: 2px solid currentColor; outline-offset: -4px; }
 #ovGrid {
-  --cols: min(var(--n, 4), var(--limit, 4));
-  display: flex; flex-wrap: wrap; justify-content: center; align-content: flex-start;
-  gap: 12px; margin: auto 0; padding: 4px; min-height: 114px; overflow-y: auto;
+  --ov-gap: 12px; --ov-pad: 9px; --ov-label-gap: 9px; --ov-title: 15px;
+  display: flex; flex: 1 1 0; flex-wrap: wrap; justify-content: center;
+  align-content: flex-start; align-content: safe center;
+  container-type: size; gap: var(--ov-gap); padding: 4px; min-height: 110px;
+  overflow-y: auto; overscroll-behavior: contain; scroll-padding: 4px;
 }
 .ov-tile {
-  flex: none; width: calc((100% + 12px) / var(--cols) - 12px); max-width: min(520px, 66vh);
-  display: flex; flex-direction: column; align-items: center; gap: 9px; padding: 9px; border-radius: 14px;
+  flex: none; width: calc((100% + var(--ov-gap)) / var(--cols) - var(--ov-gap)); max-width: min(520px, 66vh);
+  display: flex; flex-direction: column; align-items: center; gap: var(--ov-label-gap); padding: var(--ov-pad); border-radius: 14px;
   background: #10141a; border: 1px solid var(--line); text-align: center;
 }
-@media (orientation: portrait) {
-  #ovGrid { --limit: 3; }
-  .ov-tile { max-width: min(360px, 62vw); }
+.ov-tile > * { pointer-events: none; }
+/* Fit the actual space below the actions and the optional computer row.
+   Keep the panel's proportions. Long titles and more than three rows scroll. */
+@supports (height: 1cqh) {
+  .ov-tile {
+    --frame: calc(2 * var(--ov-pad) + 2px);
+    --row: calc((100cqh + var(--ov-gap)) / var(--rows) - var(--ov-gap));
+    --map: calc(var(--row) - var(--frame) - var(--ov-label-gap) - 1.35 * var(--ov-title) - 1px);
+    max-width: clamp(108px, calc(var(--map) * var(--ov-ratio, 2) + var(--frame)), 520px);
+  }
 }
-@media (orientation: portrait) and (min-width: 680px) {
-  /* Fit three rows on a tablet, reserving space for the header, labels and gaps. */
-  #ovGrid.ov-three-rows .ov-tile { max-width: calc((100vh - 274px) * var(--ov-ratio) / 3 + 20px); }
+@media (max-width: 1120px), (max-height: 540px) {
+  #ovHint { display: none; }
 }
-/* The paired computers (#340): a row of their own, with larger buttons than the header's */
-.ov-head small { flex: 1 1 260px; }
 @media (max-width: 680px) {
-  .ov-head small { order: 1; flex-basis: 100%; }
-  .ov-head .ov-pc { padding-inline: 8px; }
-  .ov-head { gap: 6px; }
-  #ovGrid { --limit: 3; }
+  .ov-head { flex-wrap: wrap; gap: 6px; }
+  #ovTitle { flex: 1; }
+  .ov-tools { order: 1; flex: 1 0 100%; flex-wrap: nowrap; margin: 0; }
+  .ov-tools .ov-pc { flex: 0 1 auto; min-width: 44px; }
+  #ovAod { flex-shrink: 0; }
+  .ov-head .ov-pc { padding-inline: 7px; }
 }
-@media (max-width: 540px) {
-  #ovGrid { --limit: 2; }
+@media (max-width: 359px) {
+  .ov-tools .ico { display: none; }
+  #ovRules::before, #ovRules::after { padding-inline-start: 0; }
+  .ov-tools .ov-pc { text-wrap: balance; }
+  #ovPcs .ov-pc { padding-inline: 8px; }
+}
+/* In a narrow, upright panel leave room for two rows and two-line names. */
+@media (min-width: 270px) and (max-width: 359px) and (orientation: portrait) {
+  .ov-tile { max-width: none; }
+  .ov-tile .ov-map {
+    max-width: max(62px, calc(((100cqh - var(--ov-gap)) / 2 - var(--frame) - var(--ov-label-gap) - 2.7 * var(--ov-title) - 1px) * var(--ov-ratio)));
+  }
+}
+/* At high browser zoom keep the name beside the preview. */
+@media (max-width: 269px) {
+  #overview { padding-inline: max(6px, env(safe-area-inset-left)) max(6px, env(safe-area-inset-right)); }
+  .ov-tools { flex-wrap: wrap; }
+  .ov-tools .ov-pc { flex: 1 0 auto; }
+  #ovPcs .ov-pc[aria-current] .ico[data-icon="monitor"] { display: none; }
+  .ov-tile { max-width: none; flex-direction: row; }
+  .ov-tile .ov-map { width: 36%; }
+  .ov-tile .ov-name { flex: 1; min-width: 0; text-align: start; }
+}
+@media (max-height: 500px), (max-width: 540px) {
+  #overview { padding-block: max(6px, env(safe-area-inset-top)) max(6px, env(safe-area-inset-bottom)); gap: 6px; }
+  #ovGrid { --ov-gap: 8px; --ov-pad: 6px; --ov-label-gap: 4px; --ov-title: 14px; }
+  .ov-head .ov-pc { padding-inline: 7px; }
+  .ov-head { font-weight: 500; }
+  #ovTitle { font-size: 16px; }
+}
+@media (hover: hover) and (pointer: fine) {
+  #overview button:not([aria-disabled="true"]):hover, .pc-look button:hover { background-color: var(--card-hi); }
 }
 @media (prefers-reduced-motion: reduce) {
   #overview .ov-tile:active { transform: none; }
 }
-.ov-pcs { display: flex; flex-wrap: wrap; gap: 8px; }
+#overview .ov-pc:not([aria-disabled="true"]):active, .pc-look button:active { opacity: .72; }
+.ov-pcs { display: flex; flex: none; gap: 8px; overflow-x: auto; overscroll-behavior-x: contain; }
 .ov-pcs[hidden] { display: none; }
-.ov-pcs .ov-pc { min-height: 48px; max-width: 100%; overflow-wrap: anywhere; font-size: 15px; padding: 10px 18px; }
+.ov-pcs .ov-pc { flex: none; min-height: 48px; max-width: 100%; overflow-wrap: anywhere; font-size: 15px; padding: 8px 14px; }
+.ov-pcs .ov-pc[aria-current]::after {
+  content: ""; display: inline-block; width: 10px; height: 6px; margin-inline-start: .55em;
+  vertical-align: .2em; border: solid currentColor; border-width: 0 0 2px 2px; transform: rotate(-45deg);
+}
 .ov-pcs .pc-tint .ico { color: rgb(var(--ambient)); }
+@media (max-width: 420px) {
+  .ov-pcs .ov-pc[aria-current]::before {
+    content: attr(data-position); display: inline-block; direction: ltr;
+    margin-inline-end: .55em; font-size: 12px; font-variant-numeric: tabular-nums;
+  }
+}
 .pc-look-row { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; }
-.pc-look-row .ov-pc { padding: 9px 12px; font-size: 18px; }
+.pc-look-row .ov-pc, .pc-look .session-close {
+  display: grid; place-items: center; min-width: 44px; min-height: 44px; padding: 0; border-radius: 50%; font-size: 18px;
+}
 .pc-look-row .ico { display: block; }
 .pc-dot { display: block; width: 18px; height: 18px; border-radius: 50%; border: 2px dashed var(--muted); }
 .pc-dot[style] { border: 0; }
 .ov-pc { border: 1px solid var(--line); background: var(--card); color: var(--text); border-radius: 999px; padding: 5px 12px; font: inherit; font-size: 13px; }
 .ov-pc.on { border-color: rgba(var(--ambient), .8); background: rgba(var(--ambient), .16); font-weight: 600; }
 #ovConn { white-space: nowrap; flex: none; }
+@media (min-width: 360px) {
+  #ovConn::after {
+    content: ""; display: inline-block; width: 6px; height: 6px; margin-inline: .5em .2em;
+    vertical-align: .12em; border: solid currentColor; border-width: 1.5px 1.5px 0 0; transform: rotate(45deg);
+  }
+  [dir="rtl"] #ovConn::after { transform: rotate(-135deg); }
+}
 .w-pcswitch { padding: 6px 8px; display: flex; flex-direction: column; gap: 6px; }
 .pcs-row { flex: 1; display: flex; flex-wrap: wrap; align-items: center; align-content: center; gap: 8px; min-height: 0; overflow: hidden; }
 .pcs-row .ov-pc { font-size: 15px; padding: 8px 16px; }
@@ -397,11 +470,11 @@ body.controls-top .battery-reminder { top: 84px; }
 }
 .ov-map i { display: flex; align-items: center; font-size: 14px; font-style: normal; line-height: 1; }
 .ov-map small { display: none; max-width: 96%; font-size: 12px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-@container (min-width: 52px) and (min-height: 44px) {
+@container (min-width: 74px) and (min-height: 44px) {
   .ov-map small { display: block; }
   .ov-map i { font-size: clamp(16px, 26cqmin, 32px); }
 }
-@container (min-width: 36px) and (max-width: 74px) and (min-height: 22px) and (max-height: 43px) {
+@container (min-width: 32px) and (min-height: 18px) and ((width < 74px) or (height < 44px)) {
   .ov-map .ov-metric i { display: none; }
   .ov-map .ov-metric small { display: block; font-size: 11px; }
 }
@@ -412,11 +485,13 @@ body.controls-top .battery-reminder { top: 84px; }
   .ov-map i { font-size: min(14px, 85cqmin); }
 }
 .ov-name {
-  flex: none; width: 100%; font-size: 15px; font-weight: 600; line-height: 1.35; overflow-wrap: anywhere;
-  display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden;
+  flex: none; width: 100%; font-size: var(--ov-title); font-weight: 550; line-height: 1.35;
+  overflow-wrap: anywhere; text-wrap: balance;
 }
+.ov-name:lang(ko) { word-break: keep-all; }
 .ov-name b { color: var(--muted); font-weight: 500; margin-inline-end: 4px; }
-.ov-tile.on .ov-name b { color: var(--accent, var(--text)); font-weight: 700; }
+.ov-tile.on .ov-name b { color: inherit; font-weight: 600; }
+.ov-name .ico[data-icon="check"] { stroke-width: 2.5; }
 
 #offline {
   position: fixed; top: 8px; right: var(--pad-r); z-index: 6; display: none;
@@ -557,6 +632,8 @@ body.night #navCard, body.night #navChip { display: none; }
   display: flex; align-items: center; min-width: 0; width: fit-content; max-width: 100%;
   gap: .9em;
 }
+.clock-summary.waiting-host { flex-basis: 10em; }
+.clock-summary > *, .status .smini > * { pointer-events: none; }
 .status :is(.clock-summary,.smini):active { background: var(--card-hi); }
 .status :is(.clock-summary,.smini):focus-visible, .clock-details .session-close:focus-visible {
   outline: 2px solid var(--text); outline-offset: -2px;
@@ -2637,12 +2714,12 @@ body[data-theme="white"] .cpt-bar { background: var(--line); }
 body.night #night { display: flex; }
 /* Keep keyboard focus out of the covered panel as well. */
 body.mac-clock > :not(#night) { visibility: hidden; }
-body.mac-clock #night { z-index: 10000; touch-action: none; container-type: size; }
-/* Fit the clock to the zoomed panel, leaving room for OLED pixel shift. */
-body.mac-clock #nClock { font-size: min(34cqh, calc(130cqw / var(--n, 5))); }
+body.mac-clock #night { z-index: 10000; touch-action: none; }
+/* Size against the visible panel after zoom. Leave room for OLED pixel shift. */
+#night { --night-w: 100vw; --night-h: 100vh; --night-min: min(var(--night-w), var(--night-h)); }
 body.mac-clock #night > :not(#nClock):not(#nDate) { display: none; }
 body.mac-day-clock #night { color: #c6d4e5; }
-body.mac-day-clock #nDate { color: #a0aec0; font-size: clamp(16px, 5cqmin, 20px); max-width: 90%; text-align: center; }
+body.mac-day-clock #nDate { color: #a0aec0; font-size: clamp(16px, calc(.05 * var(--night-min)), 20px); max-width: 90%; text-align: center; }
 /* the night flashlight (Settings › Night mode): a dim icon under the clock, and the layer that is up while it is on */
 #nTorch { margin-top: 6vmin; width: 56px; height: 56px; border-radius: 50%; border: 1px solid #2a211d; background: none; color: inherit; display: flex; align-items: center; justify-content: center; }
 #nTorch[hidden], #torch[hidden] { display: none; }
@@ -2676,7 +2753,7 @@ body::after { content: ""; position: fixed; top: 0; right: 0; bottom: 0; left: 0
 body.dimmed::after { opacity: .65; pointer-events: auto; }
 body.waking::after { opacity: 0; pointer-events: auto; transition: opacity .2s ease; }
 /* by height, and by width for the characters shown (--n, set with the text): a 5-character time gets 26vw (#1207) */
-#nClock { font-size: 34vh; font-size: min(34vh, calc(130vw / var(--n, 5))); font-weight: 200; letter-spacing: -0.04em; line-height: 1; white-space: nowrap; }
+#nClock { font-size: 34vh; font-size: min(calc(.34 * var(--night-h)), calc(1.3 * var(--night-w) / var(--n, 5))); font-weight: 200; letter-spacing: -0.04em; line-height: 1; white-space: nowrap; }
 #nDate { font-size: 16px; margin-top: 6px; text-transform: capitalize; }
 /* AOD (#859): one weather line under the night clock, and the way out a tap shows for a few seconds */
 #nWx { display: flex; align-items: center; gap: 8px; margin-top: 14px; font-size: 20px; }
@@ -3577,11 +3654,11 @@ body[data-theme="white"] :is(.hm-chip.done b, .hm-column.hm-done .hm-column-name
 
 /* Lock-only faces inherit the night palette and OLED shift. */
 body.mac-clock #nClock[data-style="minimal"] {
-  font-size: min(22cqh, calc(106cqw / var(--n))); letter-spacing: .04em; font-weight: 300;
+  font-size: min(calc(.22 * var(--night-h)), calc(1.06 * var(--night-w) / var(--n))); letter-spacing: .04em; font-weight: 300;
 }
 body.mac-clock #nClock[data-style="flip"] {
   display: flex; gap: .075em; align-items: center; font-variant-numeric: tabular-nums;
-  font-weight: 660; font-size: min(36cqh, calc(119cqw / var(--n))); letter-spacing: -.045em;
+  font-weight: 660; font-size: min(calc(.36 * var(--night-h)), calc(1.19 * var(--night-w) / var(--n))); letter-spacing: -.045em;
 }
 .flip-card {
   display: grid; place-items: center; position: relative; width: 1.53em; height: 1.28em; overflow: hidden;
@@ -3601,10 +3678,10 @@ body.mac-clock:not(.mac-day-clock) .flip-card { background: #0e0a09; }
   @keyframes fold-bottom { from { transform: perspective(3em) rotateX(90deg); } }
 }
 body.mac-clock #nClock[data-style="analog"] {
-  display: grid; justify-items: center; gap: .55em; font-size: 6cqmin; font-weight: 400; letter-spacing: .04em;
+  display: grid; justify-items: center; gap: .55em; font-size: calc(.06 * var(--night-min)); font-weight: 400; letter-spacing: .04em;
 }
 .lock-dial {
-  display: block; position: relative; width: 60cqmin; height: 60cqmin; border: 1px solid currentColor;
+  display: block; position: relative; width: 10em; height: 10em; border: 1px solid currentColor;
   border-radius: 50%; background: radial-gradient(circle, currentColor 0 2%, transparent 2.2%);
 }
 .lock-dial i, .lock-dial::before, .lock-dial::after {

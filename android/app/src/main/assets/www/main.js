@@ -108,7 +108,8 @@ export const FALLBACK_PAGES = [{
 
 export const DEFAULT_CFG = {
   weather: { city: 'Tallinn', lat: 59.437, lon: 24.745, unit: 'celsius', model: '' },
-  night: { enabled: true, start: '00:30', end: '07:30', brightness: 0.02 },
+  // A cold start can wait for the Mac. Only a saved schedule may dim the panel.
+  night: { enabled: false, start: '00:30', end: '07:30', brightness: 0.02 },
   display: { showSeconds: true, idleReturnSec: 90, vibrate: true, sessionFlash: false, lockClockStyle: 'classic', confirmHighRiskSecondTap: true, finishToast: true, finishToastSec: 3, finishSound: false, approvalSound: false, notifySound: false, finishTone: 'rising', approvalTone: 'beeps', notifyTone: 'beeps', finishSoundVolume: 70, volumeKeys: true, nightWhenUnreachable: false, unreachableNightDelayMin: 5, controlsSide: 'none', pageBar: 'dots', pageBarSide: 'bottom' },
   opencode: { alwaysCountdownSec: 10 },
   workBuddy: { alwaysCountdownSec: 10 },
@@ -1265,6 +1266,9 @@ export function renderStatus(el, o = {}) {
     h('span', 'connection-name', shortName));
   if (bat && !quotas && !waiting) connection.append(h('span', 'clock-battery', bat.cloneNode(true)));
   const summary = el.querySelector('.clock-summary') || h('button', 'clock-summary');
+  // Before the transport is known, a hostname can arrive after the waiting
+  // button. Keep its target steady as the computer identifies itself.
+  summary.classList.toggle('waiting-host', !!waiting && via !== 'usb' && via !== 'wifi');
   summary.type = 'button';
   summary.disabled = PREVIEW;
   summary.setAttribute('aria-haspopup', 'dialog');
@@ -1292,7 +1296,8 @@ export function renderStatus(el, o = {}) {
       prompt.onclick = () => { if (!openVisibleAlert(null, prompt)) clockDetails(el); };
       summary.after(prompt);
     }
-    prompt.replaceChildren(note, icon('chevron-right'));
+    // WebKit cancels a tap if the text beneath it is removed before release.
+    if (prompt.textContent !== note) prompt.replaceChildren(note, icon('chevron-right'));
   } else if (prompt) {
     if (document.activeElement === prompt) summary.focus({preventScroll:true});
     prompt.remove();
@@ -3732,8 +3737,12 @@ function renderNav(req = null, why = '') {
   $('nvNum').textContent = Math.max(1, Math.ceil((navCount.until - Date.now()) / 1000));
 }
 
+let changingRules = false;
 /** Overview: pause the agent's rules for an hour, or resume them. */
 export async function toggleRulesPause() {
+  if (changingRules) return;
+  changingRules = true;
+  $('ovRules').setAttribute('aria-busy', 'true');
   haptic();
   const paused = rulesPaused && rulesPaused > Date.now();
   try {
@@ -3742,15 +3751,32 @@ export async function toggleRulesPause() {
     if (rulesPaused) navQueue = navQueue.filter((x) => x.kind !== 'goto' || !x.rule);
     toast(rulesPaused ? t('panel.rulesPausedToast') : t('panel.rulesResumedToast'), 'ok');
   } catch (_) { toast(t('panel.pcNoAnswer'), 'warn'); }
-  renderRulesBtn();
+  finally {
+    changingRules = false;
+    $('ovRules').removeAttribute('aria-busy');
+    renderRulesBtn();
+  }
 }
 export function renderRulesBtn() {
   const b = $('ovRules');
   if (!b) return;
-  const paused = rulesPaused && rulesPaused > Date.now();
-  b.hidden = PREVIEW || !online;
-  b.classList.toggle('on', !!paused);
-  b.replaceChildren(icon(paused ? 'play' : 'pause', 'm'), paused ? t('panel.rulesPausedUntil', { time: fmtHM(new Date(rulesPaused)) }) : t('panel.pauseRules1h'));
+  const paused = rulesPaused > Date.now();
+  b.hidden = PREVIEW;
+  if (b.getAttribute('aria-disabled') !== String(!online)) b.setAttribute('aria-disabled', String(!online));
+  const title = online ? '' : t('panel.pcNotConnected');
+  if (b.title !== title) b.title = title;
+  // Reserve both labels even when disconnected. State ticks must not move the
+  // neighbouring actions or replace the target under a finger between down and up.
+  const pause = t('panel.pauseRules1h');
+  const resume = time => t('panel.rulesPausedUntil', { time });
+  const label = paused ? resume(fmtHM(new Date(rulesPaused))) : pause;
+  const sample = resume(fmtClock(10, 59));
+  if (b.getAttribute('aria-label') === label && b.dataset.pause === pause && b.dataset.resume === sample) return;
+  b.dataset.pause = pause;
+  b.dataset.resume = sample;
+  b.classList.toggle('on', paused);
+  b.setAttribute('aria-label', label);
+  b.replaceChildren(h('span', 'ov-rule-label', icon(paused ? 'play' : 'pause', 'm'), label));
 }
 
 export let titleTimer = 0;
@@ -3866,13 +3892,26 @@ function overviewMark({ w, at, o }) {
 
 function sizeOverview() {
   const grid = pager.querySelector('.grid');
-  if (grid?.clientHeight) $('ovGrid').style.setProperty('--ov-ratio', grid.clientWidth / grid.clientHeight);
+  const container = $('ovGrid');
+  if (grid?.clientHeight) container.style.setProperty('--ov-ratio', grid.clientWidth / grid.clientHeight);
+  const count = pages.length;
+  const portrait = innerHeight > innerWidth;
+  const limit = innerWidth < 270 ? 1 : innerWidth < 360 || (innerWidth < 540 && count <= 4) ? 2 :
+    portrait || innerWidth < 680 || count === 5 || count === 6 ? 3 : 4;
+  const cols = Math.max(1, Math.min(limit, count));
+  container.style.setProperty('--cols', cols);
+  container.style.setProperty('--rows', Math.max(1, Math.min(3, Math.ceil(count / cols))));
 }
 
 function renderOverviewTiles() {
   const container = $('ovGrid');
   const focused = container.contains(document.activeElement);
   const focusId = document.activeElement?.dataset?.pageId;
+  // A layout from the Mac can arrive between pointerdown and click. Keep
+  // matching buttons attached, updating only their preview and title.
+  const previous = [...container.children];
+  const sameOrder = pages.length === previous.length &&
+    pages.every((page, i) => previous[i].dataset.pageId === String(page.id));
   // Use the mounted placements, including portrait packing, hidden widgets and tablet rows.
   const marks = pages.map(() => []);
   for (const { pi, ctx } of mounted) marks[pi].push(overviewMark(ctx));
@@ -3883,18 +3922,22 @@ function renderOverviewTiles() {
     map.style.gridTemplateColumns = grid.style.gridTemplateColumns;
     map.style.gridTemplateRows = grid.style.gridTemplateRows;
     const title = h('div', 'ov-name', h('b', null, `${i + 1}`), rich(` ${p.icon || ''} ${p.title || ''}`));
-    const tile = h('button', 'ov-tile' + (i === curPage ? ' on' : ''), map, title);
-    tile.dataset.pageId = p.id;
+    if (i === curPage) title.prepend(icon('check', 'm'));
+    const tile = sameOrder ? previous[i] : h('button', 'ov-tile');
+    if (!sameOrder) {
+      tile.dataset.pageId = p.id;
+      tile.addEventListener('click', (e) => { e.stopPropagation(); haptic(); closeOverview(); goPage(i, true); });
+    }
+    tile.replaceChildren(map, title);
+    tile.classList.toggle('on', i === curPage);
     if (i === curPage) tile.setAttribute('aria-current', 'page');
+    else tile.removeAttribute('aria-current');
     tile.title = p.title || '';
-    tile.addEventListener('click', (e) => { e.stopPropagation(); haptic(); closeOverview(); goPage(i, true); });
     return tile;
   });
-  container.style.setProperty('--n', pages.length === 5 || pages.length === 6 ? 3 : Math.min(4, pages.length));
-  container.classList.toggle('ov-three-rows', pages.length >= 7 && pages.length <= 9);
-  container.replaceChildren(...tiles);
+  if (!sameOrder) container.replaceChildren(...tiles);
   sizeOverview();
-  if (focused) (tiles.find(tile => tile.dataset.pageId === focusId) || tiles[curPage])?.focus();
+  if (focused && !sameOrder) focusOverviewButton(tiles.find(tile => tile.dataset.pageId === focusId) || tiles[curPage] || $('ovClose'));
 }
 
 export function openOverview() {
@@ -3903,6 +3946,7 @@ export function openOverview() {
   renderOverviewTiles();
   renderRulesBtn();
   renderAodBtn();
+  $('ovHint').hidden = !bridge?.setVolumeKeys || cfg.display?.volumeKeys === false;
   // the phone's own Phone bridge screen (clipboard sharing with a Mac): only inside the Android app, and only when the agent
   // says it has a bridge (macOS). A Windows or Linux agent, or one from before the bridge, sends no such flag: no button.
   const ob = $('ovBridge');
@@ -3914,17 +3958,17 @@ export function openOverview() {
     opm.hidden = PREVIEW || !bridge?.openPhoneMedia || cfg.bridge?.supported === true;
     opm.replaceChildren(icon('music-2', 'm'), t('panel.phoneMusic'));
   }
-  // the computer's address on this Wi-Fi: typed, or searched for (only inside the Android app)
+  // Android opens Wi-Fi settings. iPad opens the native paired-computers sheet, including USB.
   const oc = $('ovConn');
   oc.hidden = PREVIEW || !bridge?.connectionSettings;
-  oc.replaceChildren(icon('wifi', 'm'), t('status.wiFi'));
+  if (window.__phoneboxIOS) oc.replaceChildren(icon('monitor', 'm'), en('Computers'));
+  else oc.replaceChildren(icon('wifi', 'm'), t('status.wiFi'));
   renderOverviewPcs();
   if (ov.hidden) overviewOpener = document.activeElement;
   ov.hidden = false;
   if ($('approval').hidden) {
-    const current = ov.querySelector('.ov-tile.on') || $('ovClose');
-    current.focus({ preventScroll: true });
-    current.scrollIntoView({ block: 'nearest' });
+    $('ovPcs').querySelector('.on')?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+    focusOverviewButton(ov.querySelector('.ov-tile.on') || $('ovClose'));
   }
 }
 window.openOverview = openOverview;
@@ -3936,8 +3980,9 @@ window.openOverview = openOverview;
 function renderOverviewPcs() {
   const row = $('ovPcs'), pcs = pairedPcs();
   row.hidden = pcs.length < 2;
-  row.replaceChildren(...(row.hidden ? [] : pcs.map((pc) => {
+  row.replaceChildren(...(row.hidden ? [] : pcs.map((pc, index) => {
     const b = pcButton(pc);
+    if (pc.active) b.dataset.position = `${index + 1}/${pcs.length}`;
     let timer = 0, held = false, down = false;
     if (!PREVIEW && bridge?.setPcLook) {
       b.addEventListener('pointerdown', (e) => {
@@ -3964,6 +4009,7 @@ function renderOverviewPcs() {
 function pcButton(pc) {
   const b = h('button', 'ov-pc' + (pc.active ? ' on' : ''), pc.icon ? emo(pc.icon, 'm') : icon('monitor', 'm'), pc.name || t('panel.computer'));
   b.dataset.id = pc.id;
+  if (pc.active) b.setAttribute('aria-current', 'true');
   if (/^#[0-9a-f]{6}$/i.test(pc.color || '')) {
     b.style.setProperty('--ambient', [1, 3, 5].map((i) => parseInt(pc.color.slice(i, i + 2), 16)).join(', '));
     b.classList.add('pc-tint');
@@ -3982,6 +4028,8 @@ function editPcLook(pc, done) {
   const back = h('div', 'session-backdrop'), panel = h('div', 'session-panel pc-look');
   panel.setAttribute('role', 'dialog');
   panel.setAttribute('aria-modal', 'true');
+  panel.setAttribute('aria-labelledby', 'pcLookTitle');
+  panel.addEventListener('keydown', overviewKey);
   // focus goes back to the computer's button, which renderOverviewPcs has replaced by then
   const close = () => { back.remove(); pcLookClose = null; done?.(); [...$('ovPcs').children].find((b) => b.dataset.id === pc.id)?.focus(); };
   const render = (row = 0) => {
@@ -3994,8 +4042,13 @@ function editPcLook(pc, done) {
       return b;
     };
     const set = (ic, col) => bridge.setPcLook(pc.id, ic, col);
+    const title = h('h2', null, `${t('panel.pcLook.title')} · ${now.name || t('panel.computer')}`);
+    title.id = 'pcLookTitle';
+    const dismiss = h('button', 'session-close', icon('x'));
+    dismiss.setAttribute('aria-label', t('panel.close'));
+    dismiss.addEventListener('click', close);
     panel.replaceChildren(
-      h('h2', null, `${t('panel.pcLook.title')} · ${now.name || t('panel.computer')}`),
+      h('div', 'session-panel-head', title, dismiss),
       h('div', 'pc-look-row', ...PC_ICONS.map((e) => choice(e || t('panel.pcLook.default'), (now.icon || '') === e,
         [e ? emo(e) : icon('monitor')], () => set(e, now.color || '')))),
       h('div', 'pc-look-row', ...PC_COLORS.map((c, i) => {
@@ -4038,20 +4091,54 @@ export function closeOverview() {
   if (restore) {
     const target = overviewOpener?.isConnected && overviewOpener !== document.body ? overviewOpener : pageAllBtn;
     target?.focus({ preventScroll: true });
+    if (ov.contains(document.activeElement)) document.activeElement.blur();
   }
   overviewOpener = null;
 }
-$('overview').addEventListener('keydown', (e) => {
-  if (e.key !== 'Tab') return;
-  const buttons = [...e.currentTarget.querySelectorAll('button:enabled')].filter(b => b.getClientRects().length);
-  const first = buttons[0], last = buttons[buttons.length - 1];
-  if (e.target === (e.shiftKey ? first : last)) {
+function focusOverviewButton(button) {
+  if (!button) return;
+  button.focus({ preventScroll: true });
+  button.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+}
+
+function overviewKey(e) {
+  const dialog = e.currentTarget;
+  // A remote key may already target the closing dialog. Let the active screen handle it.
+  if (dialog.hidden || e.altKey || e.ctrlKey || e.metaKey || !$('approval').hidden) return;
+  if (dialog !== $('overview') && e.key === 'o') e.stopPropagation();
+  if (e.key === 'Tab') {
+    // WebKit can skip every button, even between two adjacent tiles.
+    const buttons = [...dialog.querySelectorAll('button:enabled')].filter(b => b.getClientRects().length);
+    const index = buttons.indexOf(e.target);
     e.preventDefault();
-    (e.shiftKey ? last : first).focus();
+    focusOverviewButton(buttons[(index + (e.shiftKey ? -1 : 1) + buttons.length) % buttons.length]);
+    return;
   }
-});
+  if (!['ArrowRight', 'ArrowLeft', 'ArrowUp', 'ArrowDown', 'Home', 'End'].includes(e.key)) return;
+  // Arrow keys inside the chooser explore it. Only activating a tile commits
+  // the selection. The physical volume keys still come through onAndroidKey.
+  e.stopPropagation();
+  const button = e.target.closest('button');
+  if (!button) return;
+  const group = button.parentElement;
+  const items = [...group.querySelectorAll('button:enabled')].filter(b => b.getClientRects().length);
+  const i = items.indexOf(button);
+  const forward = getComputedStyle(group).direction === 'rtl' ? -1 : 1;
+  // A short screen can fit extra tiles per row once their height is limited.
+  const nextRow = items.findIndex(item => item.offsetTop > items[0].offsetTop + 1);
+  const cols = nextRow > 0 ? nextRow : items.length;
+  const next = {
+    Home: 0, End: items.length - 1,
+    ArrowRight: i + forward, ArrowLeft: i - forward,
+    ArrowUp: i - cols,
+    ArrowDown: (Math.floor(i / cols) + 1) * cols < items.length ? Math.min(i + cols, items.length - 1) : i,
+  };
+  e.preventDefault();
+  focusOverviewButton(items[next[e.key]]);
+}
+$('overview').addEventListener('keydown', overviewKey);
 $('overview').addEventListener('click', closeOverview);
-$('ovRules').addEventListener('click', (e) => { e.stopPropagation(); toggleRulesPause(); });
+$('ovRules').addEventListener('click', (e) => { e.stopPropagation(); if (online) toggleRulesPause(); });
 $('ovAod').addEventListener('click', (e) => { e.stopPropagation(); haptic(); setAod(!aodOn); });
 $('nAodExit').addEventListener('click', (e) => { e.stopPropagation(); setAod(false); });
 document.body.classList.toggle('aod', aodOn);
@@ -4420,6 +4507,15 @@ document.addEventListener('keydown', (e) => {
     return;
   }
   if (e.altKey || e.ctrlKey || e.metaKey) return;
+  // A tap in WebKit can leave focus on the body. Restore it inside the
+  // frontmost chooser before a keyboard event reaches the underlying pages.
+  if (e.target === document.body && !$('overview').hidden && $('approval').hidden &&
+      (e.key === 'Tab' || e.key.startsWith('Arrow'))) {
+    e.preventDefault();
+    const picker = document.querySelector('.pc-look');
+    focusOverviewButton(picker ? picker.querySelector('[aria-pressed="true"]') : $('ovGrid').querySelector('.on') || $('ovClose'));
+    return;
+  }
   if (e.target?.closest?.('input, textarea, select, [contenteditable=""], [contenteditable="true"]') || document.querySelector('.note-edit')) return;
   if (e.key === 'ArrowRight') window.onAndroidKey('next');
   else if (e.key === 'ArrowLeft') window.onAndroidKey('prev');
@@ -4440,7 +4536,10 @@ window.onAndroidBack = () => {
 };
 window.addEventListener('resize', () => {
   buildLayout({ resizing: true }); goPage(curPage, true); fitPageBar();
-  if (!$('overview').hidden) sizeOverview();
+  if (!$('overview').hidden) {
+    sizeOverview();
+    if ($('ovGrid').contains(document.activeElement)) focusOverviewButton(document.activeElement);
+  }
 });
 
 let lastMoveTouch = 0;
@@ -4563,11 +4662,25 @@ function updateMacSession(session) {
   }
 }
 
+// WebKit can resolve viewport and container units against the unzoomed display.
+// Read the clock surface only on entry and resize, never on every tick.
+function sizeNightClock() {
+  if (!nightOn) return;
+  const screen = $('night');
+  const w = screen.clientWidth, h = screen.clientHeight;
+  if (!w || !h) return;
+  screen.style.setProperty('--night-w', w + 'px');
+  screen.style.setProperty('--night-h', h + 'px');
+}
+if (window.ResizeObserver) new ResizeObserver(sizeNightClock).observe($('night'));
+else window.addEventListener('resize', sizeNightClock);
+
 export function setNight(on) {
   if (macClock && !on) return;
   if (on === nightOn) return;
   nightOn = on;
   document.body.classList.toggle('night', on);
+  if (on) sizeNightClock();
   refreshBatteryReminder?.();
   if (!on) setTorch(false); // the flashlight belongs to the night screen and never outlasts it
   applyBrightness(true);
@@ -5227,6 +5340,7 @@ export function setOnline(on) {
   }
   if (on && changed) unreachableSince = 0;
   online = on;
+  if (changed && !$('overview').hidden) renderRulesBtn();
   if (!on && firstLayoutPending) showLayout();
   reconcileUnreachableNight();
   if (!on && changed) invalidateMediaFlight();

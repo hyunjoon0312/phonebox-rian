@@ -616,7 +616,7 @@
       's.obs.title': 'OBS Studio',
       's.obs.password': 'Password',
       's.night.title': 'Night mode',
-      's.night.enable': 'Dim the screen at night and show only the clock',
+      's.night.enable': 'Show a dim clock during these hours, even when Keep awake is on',
       's.night.from': 'From',
       's.night.to': 'To',
       's.night.brightness': 'Night brightness: ',

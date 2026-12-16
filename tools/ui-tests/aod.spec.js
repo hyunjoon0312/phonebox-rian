@@ -90,6 +90,20 @@ test('an arrow key shows the way out without leaving AOD or turning the page (#1
   await expect(night(page)).toHaveClass(NIGHT);
 });
 
+test('the first remote key can land on the closing overview before focus moves', async ({ page }) => {
+  await open(page);
+  await page.keyboard.press('o');
+  await page.locator('#ovAod').evaluate(button => {
+    // A single-page panel has no page-bar button to restore focus to. Model a key already queued for the switch.
+    button.focus();
+    button.click();
+    button.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true, cancelable: true }));
+  });
+  await expect(page.locator('#nAodExit')).toBeFocused();
+  await expect(page.locator('#overview')).toBeHidden();
+  await expect(night(page)).toHaveClass(NIGHT);
+});
+
 test('Escape or Back shows the way out, then leaves AOD (#1321)', async ({ page }) => {
   await open(page);
   await turnOn(page);

@@ -123,7 +123,11 @@ test('closing the picker without a choice leaves the computer usable from the ke
   await laptop.focus();
   await laptop.dispatchEvent('contextmenu'); // the Menu key still opens the picker
   await expect(page.locator('.pc-look')).toBeVisible();
-  await page.keyboard.press('Escape');
+  const close = page.locator('.pc-look').getByRole('button', {name:'Close', exact:true});
+  await page.keyboard.press('Shift+Tab');
+  await expect(close).toBeFocused();
+  await close.click();
+  await expect(laptop).toBeFocused();
   await page.keyboard.press('Enter'); // and Enter switches
   await expect.poll(() => page.evaluate(() => window.__selected)).toEqual(['b']);
 });

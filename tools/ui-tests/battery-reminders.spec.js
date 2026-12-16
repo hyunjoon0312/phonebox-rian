@@ -1,6 +1,6 @@
 const { test, expect } = require('@playwright/test');
 
-// the default night screen (00:30-07:30) holds reminders back, as it should: a run at night must not see it
+// A scheduled night screen holds reminders back. Run these daytime cases at a fixed hour.
 const MIDDAY = new Date(2026, 5, 15, 12, 0, 0);
 
 async function setup(page) {

@@ -383,6 +383,40 @@ for (const [width,height] of [[760,360],[1194,834],[375,812]]) {
   });
 }
 
+test('the home list stays in place on reconnect without showing offline or locked sessions', async ({ page }) => {
+  await page.setViewportSize({width:760, height:360});
+  await open(page, true);
+  const hub = page.locator('.orca-hub');
+  const header = hub.locator('.orca-page');
+  const rows = hub.locator('.work-rows');
+  const bell = hub.locator('.orca-bell');
+  await expect(header).toBeEnabled();
+  await expect(rows.locator('.work-entry')).toHaveCount(3);
+  const before = await rows.boundingBox();
+  await page.evaluate(() => m.setOnline(false));
+  await expect(header).toBeVisible();
+  await expect(header).toBeDisabled();
+  await expect(header).toHaveText('Orca 세션');
+  await expect(bell).toBeHidden();
+  await expect(hub.locator('.orca-count, .work-entry')).toHaveCount(0);
+  expect(await rows.boundingBox()).toEqual(before);
+  await page.evaluate(() => {
+    // Reconnecting fetches a new snapshot. The demo's default /push has no Orca data.
+    const fetch = window.fetch, items = m.D.push;
+    window.fetch = (url, init) => String(url).endsWith('/push')
+      ? Promise.resolve(Response.json({items, version:1})) : fetch(url, init);
+    m.setOnline(true);
+  });
+  await expect(header).toBeEnabled();
+  await expect(bell).toBeVisible();
+  await expect(rows.locator('.work-entry')).toHaveCount(3);
+  expect(await rows.boundingBox()).toEqual(before);
+  await page.evaluate(() => { m.D.state.macSession = {locked:true}; m.emit('state'); });
+  await expect(header).toBeHidden();
+  await expect(bell).toBeHidden();
+  await expect(hub.locator('.orca-count, .work-entry')).toHaveCount(0);
+});
+
 test('combined inbox opens when quiet, accepts updates and redacts on lock',async({page})=>{
   await open(page,true);
   const bell=page.locator('.orca-bell');

@@ -106,17 +106,68 @@ test('unlock respects existing night and manual always-on settings', async ({pag
   expect(await page.evaluate(()=>window.panel.aodOn)).toBe(true);
 });
 
-test('the portrait lock clock fits at 200% zoom', async ({page})=>{
-  await page.setViewportSize({width:360,height:760});
-  await open(page);
-  await page.evaluate(()=>{
-    document.documentElement.style.zoom = 2;
-    window.sendSession(true);
+test('a fresh panel stays readable after 00:30 and only an enabled schedule dims it', async ({page}) => {
+  await page.clock.install({time: new Date('2026-02-03T00:29:45')});
+  await page.goto('/panel/style.css');
+  await page.evaluate(() => {
+    localStorage.clear();
+    localStorage.setItem('pb-demo-config', JSON.stringify({
+      pages: ['home', 'work'].map(id => ({id, title: id, widgets: []})), rules: [], shortcuts: [],
+      display: {keepAwake: true, idleReturnSec: 0},
+    }));
   });
-  const clock=await page.locator('#nClock').boundingBox();
-  expect(clock.x).toBeGreaterThanOrEqual(0);
-  expect(clock.x+clock.width).toBeLessThanOrEqual(360);
+  await page.goto('/panel/');
+  await expect(page.locator('#dots i')).toHaveCount(2);
+  await page.clock.pauseAt(await page.evaluate(() => Date.now() + 1000));
+  await page.evaluate(async () => {
+    window.panel = await import('/panel/main.js');
+    window.onAppPause(true);
+  });
+  await page.clock.runFor(60000);
+  await expect(page.locator('#night')).toBeHidden();
+  expect(await page.evaluate(() => window.panel.isNight(new Date()))).toBe(false);
+  await page.evaluate(() => {
+    const m = window.panel;
+    m.cfg.night = {enabled: true, start: '00:30', end: '07:30', brightness: 0.02};
+    m.tick();
+  });
+  await expect(page.locator('#night')).toBeVisible();
+  await page.mouse.click(200, 150);
+  await expect(page.locator('#night')).toBeHidden();
+  await page.clock.runFor(32000);
+  await expect(page.locator('#night')).toBeVisible();
+  await page.evaluate(() => {
+    window.panel.cfg.night.enabled = false;
+    window.panel.tick();
+  });
+  await expect(page.locator('#night')).toBeHidden();
+  await page.clock.runFor(32000);
+  await expect(page.locator('#night')).toBeHidden();
 });
+
+for (const style of ['classic', 'flip', 'minimal', 'analog']) {
+  test('the ' + style + ' lock clock and date fit at 200% through rotation', async ({page}) => {
+    await page.setViewportSize({width: 360, height: 760});
+    await open(page);
+    await page.evaluate(style => {
+      window.panel.cfg.display.lockClockStyle = style;
+      document.documentElement.style.zoom = 2;
+      window.sendSession(true);
+    }, style);
+    const clock = page.locator('#nClock');
+    const date = page.locator('#nDate');
+    await expect(clock).toHaveAttribute('data-style', style);
+    await expect(clock).toHaveText('12:34');
+    await expect(date).toBeVisible();
+    for (const [width, height] of [[360, 760], [760, 360], [320, 568]]) {
+      await page.setViewportSize({width, height});
+      await expect(clock).toBeInViewport({ratio: 1});
+      await expect(date).toBeInViewport({ratio: 1});
+      const box = await clock.boundingBox();
+      expect(box.y + box.height).toBeLessThanOrEqual((await date.boundingBox()).y);
+    }
+  });
+}
 
 for (const style of ['flip','minimal','analog']) {
   test('lock clock fits and returns immediately with ' + style, async ({page}) => {

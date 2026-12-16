@@ -306,6 +306,17 @@ public class ConfigTests
     }
 
     [Fact]
+    public void NightScheduleIsOptInAndIndependentOfKeepAwake()
+    {
+        Assert.False(Load("{}").Night.Enabled);
+        Assert.False(Load("""{ "night": { "brightness": 0.02 } }""").Night.Enabled);
+        var saved = Load("""{ "display": { "keepAwake": true }, "night": { "enabled": true, "start": "23:45" } }""");
+        Assert.True(saved.Night.Enabled);
+        Assert.Equal("23:45", saved.Night.Start);
+        Assert.True(saved.Display.KeepAwake);
+    }
+
+    [Fact]
     public void NightFlashlightIsOffByDefaultAndKeepsOnlyKnownChoices()
     {
         var defaults = Load("{}").Night;

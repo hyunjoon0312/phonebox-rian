@@ -61,6 +61,25 @@ async function noWaiting(page) {
   await expect(badge(page)).toHaveCount(0);
 }
 
+for (const via of ['', 'usb']) {
+  test('the waiting target stays under a finger when the Mac name arrives over ' + (via || 'an unknown transport'), async ({ page }) => {
+    await page.addInitScript(transport => { window.Android = { transport: () => transport }; }, via);
+    await openPanel(page, initial);
+    await update(page, initial());
+    expect(await page.evaluate(() => m.transport())).toBe(via);
+    const waiting = prompt(page);
+    await expect(waiting).toBeVisible();
+    const before = await waiting.boundingBox();
+    await page.mouse.move(before.x + 3, before.y + before.height / 2);
+    await page.mouse.down();
+    await page.evaluate(() => { m.D.state.host = 'Studio MacBook Pro'; m.emit('state'); });
+    await expect(page.locator('.clock-summary')).toHaveAccessibleName(/Studio MacBook Pro/);
+    expect(await waiting.boundingBox()).toEqual(before);
+    await page.mouse.up();
+    await expect(message(page)).toContainText(request.title);
+  });
+}
+
 test('iPad dismissal clears the Galaxy queue and both clocks without answering the prompt', async ({page,browser,baseURL})=>{
   const galaxy=await browser.newPage({baseURL});
   const calls=[];

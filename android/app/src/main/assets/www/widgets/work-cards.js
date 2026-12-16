@@ -636,7 +636,9 @@ export function registerWorkCards(sessionDetails) {
           tab.setAttribute('aria-pressed', String(active));
         });
         search.disabled = !visible;
-        expand.hidden = !hasPage && (!hub || locked || !online);
+        // Keep the home title in place through reconnects. Session counts
+        // and actions stay unavailable until the Mac is back and unlocked.
+        expand.hidden = !hasPage && (!hub || locked);
         expand.disabled = PREVIEW || !hasPage;
         if (compact) drawHeader();
         reopen.hidden = !previous;
