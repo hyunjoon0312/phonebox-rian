@@ -588,9 +588,6 @@ class AgentLink(private val context: Context) {
             sslSocketFactory = f
             hostnameVerifier = PINNED_HOSTNAME_VERIFIER // identity is the pinned certificate
             setRequestProperty("Authorization", "Bearer ${UsbKey.get(context)}")
-            // the agent refuses a phone request that names no device (#1376); the pairing refresh does not go through
-            // exchange(), which sets it for every other request
-            setRequestProperty("X-PhoneBox-Device", deviceId)
         }
     }
 
@@ -648,16 +645,22 @@ class AgentLink(private val context: Context) {
         throw e
     }
 
+    // The agent updates the phone shown in Settings on every request. USB pairing refreshes
+    // bypass exchange(), but must identify the same device (#1376) without losing its name.
+    private fun setDeviceInfo(c: HttpURLConnection) {
+        c.setRequestProperty("X-PhoneBox-Device", deviceId)
+        c.setRequestProperty("X-PhoneBox-Model", deviceModel)
+        if (webViewInfo.isNotEmpty()) c.setRequestProperty("X-PhoneBox-WebView", webViewInfo)
+        if (webViewEngine.isNotEmpty()) c.setRequestProperty("X-PhoneBox-WebView-Engine", webViewEngine)
+    }
+
     private fun exchange(c: HttpURLConnection, method: String, readTimeout: Int, body: ByteArray?, contentType: String?): Reply {
         // every POST acts on the computer (a container restart, a Home Assistant switch, a macro): none may run twice
         val controlPost = method == "POST"
         c.instanceFollowRedirects = false
         c.requestMethod = method
         c.setRequestProperty("X-PhoneBox-App", appVersion) // lets the agent offer updates
-        c.setRequestProperty("X-PhoneBox-Device", deviceId)
-        c.setRequestProperty("X-PhoneBox-Model", deviceModel)
-        if (webViewInfo.isNotEmpty()) c.setRequestProperty("X-PhoneBox-WebView", webViewInfo)
-        if (webViewEngine.isNotEmpty()) c.setRequestProperty("X-PhoneBox-WebView-Engine", webViewEngine)
+        setDeviceInfo(c)
         // A workflow or service restart can take longer than a state poll.
         c.readTimeout = postReadTimeout(c.url.path, readTimeout, controlPost)
         c.useCaches = false
@@ -831,6 +834,7 @@ class AgentLink(private val context: Context) {
 
     private fun readPairing(c: HttpURLConnection) {
         c.instanceFollowRedirects = false
+        setDeviceInfo(c)
         c.connectTimeout = 800
         c.readTimeout = 3000
         val code = c.responseCode

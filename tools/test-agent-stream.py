@@ -228,7 +228,11 @@ fun checkPairRefresh() {
         return AgentLink(ctx) to ctx
     }
     fun saved(ctx: Context) = ctx.getSharedPreferences("pairing", 0).getString("pcs", null)
-    fun answer(link: AgentLink, status: Int, body: String) = PairAnswer(status, body).also { refresh.invoke(link, it) }
+    fun answer(link: AgentLink, status: Int, body: String) = PairAnswer(status, body).also {
+        refresh.invoke(link, it)
+        check(it.getRequestProperty("X-PhoneBox-Model") == "Test Phone") { "Pair refresh reset the model in Settings" }
+        check(it.getRequestProperty("X-PhoneBox-Device") == link.deviceId) { "Pair refresh lost the phone ID" }
+    }
 
     paired().let { (link, ctx) -> answer(link, 200, off); check(!saved(ctx)!!.contains("Office")) { "Control: a 200 with enabled=false must forget the computer" } }
     paired().let { (link, ctx) -> answer(link, 200, home); check(saved(ctx)!!.contains("Home")) { "Control: a 200 with enabled=true must save the computer" } }
