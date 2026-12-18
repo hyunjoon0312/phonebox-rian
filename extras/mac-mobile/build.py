@@ -10,11 +10,12 @@ import shutil
 import subprocess as sp
 import tempfile
 import zipfile
+import sys
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[1]
 WEB = Path('android/app/src/main/assets/www')
-ORCA = 'activate.m activity.py bridge.py client.c client.py completions.py configuration.py install.py runtime.cjs runtime.py widget.html README.md'.split()
+ORCA = 'activate.m activity.py bridge.py client.c client.py completions.py configuration.py install.py runtime.cjs task-titles.cjs runtime.py widget.html README.md'.split()
 PACKAGE = 'net.oxog.phonebox.deskpanel'
 
 
@@ -73,6 +74,11 @@ def verify_apk(apk, tools):
     info = run(tools / 'aapt', 'dump', 'badging', apk)
     if f"package: name='{PACKAGE}'" not in info or 'application-debuggable' in info:
         raise ValueError('Use the PhoneBox release APK')
+    gradle = (ROOT / 'android/app/build.gradle.kts').read_text()
+    for key in ('versionCode', 'versionName'):
+        expected = re.search(key + r' = "?([0-9.]+)', gradle)[1]
+        if f"{key}='{expected}'" not in info:
+            raise ValueError(f'APK {key} differs from source')
     with zipfile.ZipFile(apk) as z:
         names = {n for n in z.namelist() if n.startswith('assets/www/') and not n.endswith('/')}
         for path in tracked(WEB):
@@ -101,6 +107,7 @@ def defaults():
 
 
 def build(args):
+    run(sys.executable, 'tools/check-release.py')
     out = args.output.resolve()
     cert = verify_apk(args.apk.resolve(), args.tools.resolve())
     with tempfile.TemporaryDirectory(prefix='PhoneBox-kit-') as tmp:

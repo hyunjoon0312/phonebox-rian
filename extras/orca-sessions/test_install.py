@@ -74,6 +74,22 @@ class InstallationTests(unittest.TestCase):
                 self.assertFalse(json.loads(output.getvalue())['changed'])
                 self.assertNotIn('private-test-value', output.getvalue())
 
+    def test_recent_titles_require_opt_in_and_survive_reinstall(self):
+        with tempfile.TemporaryDirectory() as directory, patch.object(bridge, 'STATE', bridge.STATE), \
+                patch.object(bridge, 'CONFIG', bridge.CONFIG), patch.object(bridge, 'BASE', bridge.BASE), \
+                patch.object(bridge, 'ORCA', bridge.ORCA), patch.object(install.client, 'SOCKET_PATH', install.client.SOCKET_PATH):
+            path = Path(directory) / 'adapter.json'
+            for previous, args, enabled in [(None, [], False), (False, ['--recent-titles'], True),
+                                            (True, [], True), (True, ['--no-recent-titles'], False),
+                                            ('yes', [], False)]:
+                if previous is not None:
+                    path.write_text(json.dumps({'recentTaskTitles': previous}))
+                with patch('sys.argv', ['install.py', '--check', '--state-dir', directory, *args]), \
+                        patch.object(install, 'preflight', return_value=self.settings) as check, \
+                        patch('sys.stdout', io.StringIO()):
+                    install.main()
+                self.assertIs(check.call_args.args[0]['recentTaskTitles'], enabled)
+
     def test_private_backups_and_adapter_files_are_never_world_readable(self):
         with tempfile.TemporaryDirectory() as directory:
             path = Path(directory) / 'adapter.json'

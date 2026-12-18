@@ -1,6 +1,10 @@
 #!/bin/bash
 set -euo pipefail
 cd "$(dirname "$0")"
+titles=""
+case "${1:-}" in
+    --recent-titles|--no-recent-titles) titles=$1; shift ;;
+esac
 source ./common.sh
 find_agent
 [[ -f "$base/config.json" ]] || fail "1-Mac.command를 먼저 실행하세요."
@@ -14,7 +18,7 @@ for candidate in /opt/homebrew/bin/python3 /usr/local/bin/python3 /Library/Frame
 done
 [[ -n $py ]] || fail "Python 3.10 이상이 필요합니다. START-HERE.txt를 확인하세요."
 echo "Orca 앱과 PhoneBox 연결을 확인합니다…"
-"$py" -B "$kit/Orca/install.py" --port "$port" --check || fail "Orca와 PhoneBox가 실행 중인지 확인하세요."
+"$py" -B "$kit/Orca/install.py" --port "$port" --check ${titles:+"$titles"} || fail "Orca와 PhoneBox가 실행 중인지 확인하세요."
 if (( check )); then exit 0; fi
 mkdir -p "$base/OrcaModules"
 module=$(mktemp -d "$base/OrcaModules/module-XXXXXX")
@@ -22,5 +26,5 @@ while read -r hash file; do
     if [[ $file == Orca/* ]]; then cp "$kit/$file" "$module/"; fi
 done < SHA256SUMS
 cd "$module"
-"$py" -B "$module/install.py" --port "$port"
+"$py" -B "$module/install.py" --port "$port" ${titles:+"$titles"}
 echo "Orca 세션 바로가기를 설치했습니다. 휴대폰에서 세션 페이지를 여세요."

@@ -424,18 +424,30 @@ def main():
     if args.command == "daemon":
         daemon()
         return
-    if args.command == "inspect":
-        rows, unsupported = collect()
-        result = payload(rows, unsupported)
-    elif args.command == "select":
-        if args.id is None or not 1 <= args.id <= 4294967295:
-            parser.error("select requires a session number in 1..4294967295")
-        result = select(args.id)
-    else:
-        result = refresh()
+    # Keep one-off inspections and refreshes consistent with daemon titles.
+    if CONFIG.get("recentTaskTitles") is True:
+        global _runtime
+        _runtime = Runtime(CONFIG)
+    try:
+        result = run_command(args, parser)
+    finally:
+        if _runtime is not None:
+            _runtime.close()
+            _runtime = None
     print(json.dumps(result, ensure_ascii=False))
     if result.get("ok") is False:
         sys.exit(1)
+
+
+def run_command(args, parser):
+    if args.command == "inspect":
+        rows, unsupported = collect()
+        return payload(rows, unsupported)
+    if args.command == "select":
+        if args.id is None or not 1 <= args.id <= 4294967295:
+            parser.error("select requires a session number in 1..4294967295")
+        return select(args.id)
+    return refresh()
 
 
 if __name__ == "__main__":

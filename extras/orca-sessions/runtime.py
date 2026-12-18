@@ -51,7 +51,8 @@ class Runtime:
                        'PATH':'/usr/local/bin:/usr/bin:/bin'}
                 node, module = runtime_paths(self.config)
                 self.process = subprocess.Popen([str(node), str(Path(__file__).with_name('runtime.cjs')),
-                    str(module), self.config['orcaCli']],
+                    str(module), self.config['orcaCli'],
+                    *(['--recent-titles'] if self.config.get('recentTaskTitles') is True else [])],
                     stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
                     text=True, bufsize=1, env=env)
                 self.reader = threading.Thread(target=self._read,args=(self.process,),daemon=True)

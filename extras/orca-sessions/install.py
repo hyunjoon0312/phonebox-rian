@@ -165,6 +165,8 @@ def main():
     parser.add_argument('--state-dir', type=Path, default=DEFAULT_STATE)
     parser.add_argument('--orca-app', type=Path)
     parser.add_argument('--orca-cli', type=Path)
+    parser.add_argument('--recent-titles', action=argparse.BooleanOptionalAction, default=None,
+                        help='Classify recent requests locally and show short task labels on paired devices')
     args = parser.parse_args()
     if not 1 <= args.port <= 65535:
         parser.error('--port must be in 1..65535')
@@ -177,6 +179,11 @@ def main():
     if args.orca_cli:
         config['orcaCli'] = str(args.orca_cli.expanduser().absolute())
     bridge.STATE = args.state_dir.expanduser().resolve()
+    previous = bridge.STATE / 'adapter.json'
+    enabled = args.recent_titles
+    if enabled is None and previous.is_file():
+        enabled = json.loads(previous.read_text(encoding='utf-8')).get('recentTaskTitles') is True
+    config['recentTaskTitles'] = bool(enabled)
     bridge.CONFIG, bridge.ORCA = config, config['orcaCli']
     bridge.BASE = f'http://127.0.0.1:{args.port}'
     client.SOCKET_PATH = str(bridge.STATE / 'bridge.sock')

@@ -14,6 +14,11 @@ completion times and numeric selection IDs to PhoneBox on `127.0.0.1`, for the p
 conversation text, terminal output, authentication keys or terminal handles to the phone. Titles can themselves
 contain private information. There are no new outbound internet connections or TCP listeners.
 
+With the optional `--recent-titles` setting, the Mac helper classifies the latest request from local Orca
+status in memory. Only fixed topic and action labels are used to build a short title for paired devices and
+completion records. The helper does not log or store prompt text or call an external model. When classification
+is unavailable, the original Orca title may itself contain words from the first request.
+
 Selection and review accept only numeric IDs over a user-private Unix socket; the phone cannot supply commands,
 paths or general Orca RPC methods. Hiding/removing its page or widget stops collection and controls on the next check.
 Unreviewed completions and settings backups stay in the Mac user's private Application Support folder. Backups can

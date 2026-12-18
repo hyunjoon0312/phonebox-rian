@@ -39,6 +39,8 @@ Android에서는 PhoneBox-Rian.apk를 휴대폰으로 옮겨 직접 설치해도
 - 3-Orca.command를 더블 클릭하세요. 새 설치 기준으로 비활성 페이지를 포함해 총 10개 페이지와 단축키 15개가 됩니다. 목록과 완료 확인 기록은 Mac마다 따로 유지됩니다.
 - 연결 검사에서 실패하면 PhoneBox 설정과 Orca가 열리는지 확인하세요. 경로나 버전이 다르면 Orca/README.md를 참고하세요.
 
+최근 요청에 맞는 작업명을 표시하려면 터미널에서 압축을 푼 폴더로 이동해 `./3-Orca.command --recent-titles`를 실행하세요. 이 명령으로 3번 설치까지 진행합니다. Mac에서 최근 요청을 정해진 단어로 분류하고 연결된 기기에 짧은 작업명을 보냅니다. 원래 Orca 이름은 유지됩니다. 끄려면 `./3-Orca.command --no-recent-titles`를 실행하세요. 옵션이 없으면 이전 선택을 유지하며 새 설치에서는 꺼져 있습니다.
+
 ## iPhone과 iPad · 실험 버전
 
 1. iPhone-Xcode.zip을 풉니다. PhoneBox-iOS 폴더 안의 android 폴더에도 공용 화면 파일이 있으므로 함께 유지하세요.
