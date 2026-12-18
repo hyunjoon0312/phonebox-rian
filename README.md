@@ -1,5 +1,11 @@
 # Rian PhoneBox
 
+**[Mac 설치 ZIP 다운로드](https://github.com/hyunjoon0312/phonebox-rian/releases/latest/download/PhoneBox-Rian-Mac-Mobile.zip)** · [릴리스 및 SHA-256](https://github.com/hyunjoon0312/phonebox-rian/releases/latest) · [한국어 설치 안내](extras/mac-mobile/guide.md)
+
+Apple Silicon과 Intel 모두 같은 ZIP을 사용합니다. 압축을 모두 풀고 `1-Mac.command`를 실행하세요.
+기존 iPad와 갤럭시에서 최신 Rian 앱을 사용 중이라면 새 Mac에 다시 페어링하면 됩니다.
+Apple 공증을 받지 않은 개인 빌드입니다. 실행 전에 릴리스의 SHA-256과 다운로드한 ZIP의 값을 비교하세요.
+
 **Installing this fork on another Mac or phone?** See the [Korean transfer guide](extras/mac-mobile/guide.md)
 and [kit build instructions](extras/mac-mobile/README.md). The upstream setup script downloads upstream releases.
 

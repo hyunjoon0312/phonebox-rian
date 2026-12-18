@@ -44,7 +44,10 @@ echo 'port=8765' > "$3"
         self.script(self.bin / 'launchctl', '''
 echo "$1" >> "$HOME/calls"
 case "$1" in
-  bootstrap) [[ -f $3 ]] && touch "$HOME/active" ;;
+  bootstrap)
+    if [[ -f "$HOME/busy" ]]; then rm "$HOME/busy"; exit 5; fi
+    if [[ -f "$HOME/denied" ]]; then exit 1; fi
+    [[ -f $3 ]] && touch "$HOME/active" ;;
   print) test -f "$HOME/active" ;;
   bootout) rm "$HOME/active" ;;
   *) exit 1 ;;
@@ -88,6 +91,19 @@ esac
         self.invoke(1)
         self.assertEqual(config.read_text(), '{"custom":true}')
         self.assertEqual(next(self.base.glob('Backups/*/config.json')).read_bytes(), config.read_bytes())
+
+    def test_retry_transient_bootstrap_on_upgrade(self):
+        self.invoke(1)
+        (self.home / 'busy').touch()
+        self.invoke(1)
+        self.assertEqual((self.home / 'calls').read_text().count('bootstrap'), 3)
+        self.assertTrue((self.home / 'active').exists())
+
+    def test_no_retry_on_permission_error(self):
+        (self.home / 'denied').touch()
+        self.invoke(1, ok=False)
+        self.assertEqual((self.home / 'calls').read_text().count('bootstrap'), 1)
+        self.assertFalse(self.agent.exists())
 
     def test_invalid_panel_rolls_back(self):
         self.invoke(1)

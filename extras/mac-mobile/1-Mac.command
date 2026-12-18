@@ -11,6 +11,22 @@ plist="$agents/$label.plist"
 app="$base/app"
 running() { launchctl print "$service" >/dev/null 2>&1; }
 
+# launchd can briefly return EIO while the previous instance is being removed.
+bootstrap_agent() {
+    local delay result
+    for delay in 0 1 2 3 4; do
+        if (( delay )); then sleep "$delay"; fi
+        if launchctl bootstrap "$domain" "$plist" 2>"$tmp/bootstrap-error"; then
+            return 0
+        else
+            result=$?
+        fi
+        if (( result != 5 )) || running; then break; fi
+    done
+    cat "$tmp/bootstrap-error" >&2
+    return "$result"
+}
+
 for p in "$base" "$app" "$plist" "$base/config.json" "$base/Backups"; do
     [[ ! -L $p ]] || fail "심볼릭 링크를 확인하세요. $p"
 done
@@ -71,7 +87,7 @@ finish() {
             done
         fi
         if [[ -d "$backup/app" && ! -e $app ]]; then mv "$backup/app" "$app"; fi
-        if (( stopped )); then launchctl bootstrap "$domain" "$plist" || echo "서비스 복원을 확인하세요. $backup" >&2; fi
+        if (( stopped )); then bootstrap_agent || echo "서비스 복원을 확인하세요. $backup" >&2; fi
     fi
     rmdir "$base/.installing"
     cleanup
@@ -93,7 +109,7 @@ swapped=1
 mv "$backup/new" "$app"
 mv "$new" "$plist"
 if [[ ! -e "$base/config.json" ]]; then install -m 600 Mac/default.json "$base/config.json"; fi
-launchctl bootstrap "$domain" "$plist"
+bootstrap_agent
 started=1
 fetch() { curl --noproxy '*' -fs --max-time 2 "$url/$1" -o "$tmp/$2"; }
 for i in {1..40}; do
