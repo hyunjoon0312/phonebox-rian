@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+## 0.12.0 — 2026-12-18
+
+- PhoneBox Rian shows the repository on each Orca card and supports optional local task titles. Mac, Android and iOS now share one release version.
+
 - **Camera: tap to enlarge (#1628)**: a new Camera widget option, **Tap to enlarge** (off by default), shows that
   camera over the whole page on a tap; a second tap, Back or Escape puts the page back as it was. While it is enlarged
   the other Camera widgets on the page stop asking for pictures and start again afterwards, so the 4-camera limit and

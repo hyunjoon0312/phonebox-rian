@@ -2,6 +2,8 @@
 
 For installation, follow [the Korean guide](guide.md) in the kit. The build runs on a Mac with Python 3.10+, .NET 10, Xcode command line tools, XcodeGen, a JDK and Android SDK Build Tools. Supply a signed release APK built with the same panel sources and the same private key as previous installs. Keep that key outside the repository and the ZIP. Compare the generated Android-cert.sha256 with the last trusted kit before offering an update.
 
+For each new Rian release, run `python3 tools/bump-rian-version.py X.Y.Z --note "Release summary"` once at the repository root. The command updates the Mac, Android, and iOS versions, increments the mobile build numbers and adds a dated changelog entry. Export `RIAN_RELEASE_TAG=rian-vX.Y.Z` with the same version before packaging and run `python3 tools/check-release.py`. Build fresh binaries after the version change. Verify the installed Mac agent version and both mobile versions before publishing the matching tag.
+
 From the repository root, set APK to the absolute path of the signed APK and TOOLS to the directory containing apksigner and aapt. Run the following in Bash. Use a new output filename for each build.
 
 ~~~bash

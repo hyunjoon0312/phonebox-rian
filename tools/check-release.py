@@ -1,12 +1,21 @@
 """Validate the source metadata and catalog shipped in every release."""
-import json,re,pathlib,xml.etree.ElementTree as ET
+import json,os,re,pathlib,xml.etree.ElementTree as ET
 root=pathlib.Path(__file__).resolve().parents[1]
 version=ET.parse(root/'agent/PhoneBox.Agent/PhoneBox.Agent.csproj').find('.//Version').text
 assert re.fullmatch(r'\d+\.\d+\.\d+',version),version
 gradle=(root/'android/app/build.gradle.kts').read_text()
 assert re.search(r'versionName = "'+re.escape(version)+'"',gradle),'Android version differs'
-assert int(re.search(r'versionCode = (\d+)',gradle)[1])>0
+build_number=int(re.search(r'versionCode = (\d+)',gradle)[1])
+assert build_number>0
+ios=(root/'ios/PhoneBox/project.yml').read_text()
+assert f'MARKETING_VERSION: "{version}"' in ios and 'CFBundleShortVersionString: "$(MARKETING_VERSION)"' in ios, 'iOS version differs'
+assert f'CURRENT_PROJECT_VERSION: "{build_number}"' in ios and 'CFBundleVersion: "$(CURRENT_PROJECT_VERSION)"' in ios, 'iOS build differs'
+tag=os.environ.get('RIAN_RELEASE_TAG', os.environ.get('GITHUB_REF_NAME',''))
+if os.environ.get('RIAN_RELEASE_TAG') or tag.startswith('rian-v'):
+    assert tag=='rian-v'+version, 'Rian release tag differs from app version'
+assert (root/'README.md').read_text().splitlines()[0] == '# Rian PhoneBox '+version, 'Rian README version differs'
 changelog=(root/'CHANGELOG.md').read_text(encoding='utf-8')
+assert re.search(r'^## (\d+\.\d+\.\d+) ',changelog,re.M)[1]==version, 'Latest changelog version differs'
 assert re.search(r'^## '+re.escape(version)+r' — \d{4}-\d{2}-\d{2}$',changelog,re.M),'Missing dated release notes'
 widgets=json.loads((root/'agent/PhoneBox.Agent/widgets.json').read_text(encoding='utf-8'))
 templates=json.loads((root/'agent/PhoneBox.Agent/templates.json').read_text(encoding='utf-8'))

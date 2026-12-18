@@ -28,8 +28,8 @@ targets:
       path: Support/Info.plist
       properties:
         CFBundleDisplayName: PhoneBox
-        CFBundleShortVersionString: "0.1.0"
-        CFBundleVersion: "1"
+        CFBundleShortVersionString: "$(MARKETING_VERSION)"
+        CFBundleVersion: "$(CURRENT_PROJECT_VERSION)"
         CFBundleURLTypes:
           - CFBundleURLName: net.oxog.phonebox
             CFBundleTypeRole: Editor
@@ -56,8 +56,8 @@ targets:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: net.oxog.phonebox.ios
         PRODUCT_NAME: PhoneBox
-        MARKETING_VERSION: "0.1.0"
-        CURRENT_PROJECT_VERSION: "1"
+        MARKETING_VERSION: "0.12.0"
+        CURRENT_PROJECT_VERSION: "76"
         SWIFT_VERSION: "5.0"
         TARGETED_DEVICE_FAMILY: "1,2"
         GENERATE_INFOPLIST_FILE: NO

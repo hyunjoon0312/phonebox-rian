@@ -1,4 +1,4 @@
-# Rian PhoneBox
+# Rian PhoneBox 0.12.0
 
 **[Mac 설치 ZIP 다운로드](https://github.com/hyunjoon0312/phonebox-rian/releases/latest/download/PhoneBox-Rian-Mac-Mobile.zip)** · [릴리스 및 SHA-256](https://github.com/hyunjoon0312/phonebox-rian/releases/latest) · [한국어 설치 안내](extras/mac-mobile/guide.md)
 
