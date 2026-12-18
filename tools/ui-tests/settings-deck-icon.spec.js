@@ -157,6 +157,8 @@ test('an error from the picture a repaint replaced does not take the new picture
   // arrives after its address was revoked and after the new one is in place: that error must not win
   await page.evaluate(() => { window.__replacedPicture = document.querySelector('#deck .key:not(.add) .ki img'); });
   await page.setInputFiles('#editor input[type=file]', { name: 'icon.svg', mimeType: 'image/svg+xml', buffer: Buffer.from(PICTURE) });
+  await expect(page.locator('#editor .icon-result')).toHaveText('Icon uploaded.');
+  await page.waitForFunction(() => document.querySelector('#deck .key:not(.add) .ki img')?.isConnected && !window.__replacedPicture.isConnected);
   await page.evaluate(() => { window.__newPicture = document.querySelector('#deck .key:not(.add) .ki img'); });
   expect(await page.evaluate(() => window.__newPicture !== window.__replacedPicture)).toBe(true);
   // the late error, dispatched by hand: the engine delivers it on its own schedule, not when a test can wait for it
@@ -191,4 +193,62 @@ test('new web shortcuts offer an automatic site icon until a manual icon is chos
   await expect(page.locator('#editor .icon-input')).toHaveValue('🤖');
   await input.fill('builtin:keys');
   await expect(site).toBeHidden();
+});
+
+test('the editor identifies untyped PNG and SVG files, and repairs a missing SVG namespace', async ({ page }) => {
+  await openSettings(page);
+  await page.evaluate(() => {
+    const fetch = window.fetch;
+    window.sent = [];
+    window.fetch = async (url, opts) => {
+      if (url.includes('/api/settings/shortcut-icon')) window.sent.push([opts.headers['Content-Type'], await opts.body.text()]);
+      return fetch(url, opts);
+    };
+  });
+  const file = page.locator('#editor input[type=file]');
+  const png = await page.evaluate(() => document.createElement('canvas').toDataURL().split(',')[1]);
+  await file.setInputFiles({ name: 'portal.png', mimeType: 'application/octet-stream', buffer: Buffer.from(png, 'base64') });
+  await expect.poll(() => page.evaluate(() => window.sent[0]?.[0])).toBe('image/png');
+  await expect(file).toBeEnabled();
+  await file.setInputFiles({ name: 'portal.svg', mimeType: 'text/plain', buffer: Buffer.from(PICTURE.replace(/ xmlns="[^"]+"/, '')) });
+  await expect.poll(() => page.evaluate(() => window.sent[1])).toEqual(['image/svg+xml', PICTURE]);
+});
+
+test('broken and oversized files never replace a working upload', async ({ page }) => {
+  const cards = await openSettings(page);
+  const image = cards.first().locator('.ki img');
+  await expect(image).toBeVisible();
+  const url = await image.getAttribute('src');
+  const file = page.locator('#editor input[type=file]');
+  const result = page.locator('#editor .icon-result');
+  for (const [bytes, message] of [[Buffer.from('<svg>'), 'valid PNG'], [Buffer.alloc(512 * 1024 + 1), '512 KB']]) {
+    await file.setInputFiles({ name: 'bad.svg', mimeType: 'image/svg+xml', buffer: bytes });
+    await expect(result).toContainText(message);
+    await expect(image).toHaveAttribute('src', url);
+    await expect(file).toBeEnabled();
+  }
+});
+
+test('saving another edit waits for the icon upload and uses its new version', async ({ page }) => {
+  await openSettings(page);
+  await page.evaluate(() => {
+    const real = window.fetch;
+    window.order = [];
+    window.fetch = async (url, opts) => {
+      if (String(url).includes('/api/settings/shortcut-icon')) {
+        window.order.push('icon');
+        await new Promise(resolve => { window.releaseUpload = resolve; });
+        return new Response(JSON.stringify({ version: 'new-version' }));
+      }
+      if (url === '/api/settings' && opts?.method === 'PUT') window.order.push(opts.headers['X-Config-Version']);
+      return real(url, opts);
+    };
+  });
+  await page.locator('#editor input[type=text]').first().fill('Updated');
+  await page.setInputFiles('#editor input[type=file]', { name: 'icon.svg', mimeType: 'image/svg+xml', buffer: Buffer.from(PICTURE) });
+  await page.waitForFunction(() => !!window.releaseUpload);
+  await page.locator('#save').click();
+  expect(await page.evaluate(() => window.order)).toEqual(['icon']);
+  await page.evaluate(() => window.releaseUpload());
+  await expect.poll(() => page.evaluate(() => window.order)).toEqual(['icon', 'new-version']);
 });

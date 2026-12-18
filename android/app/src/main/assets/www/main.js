@@ -110,7 +110,7 @@ export const DEFAULT_CFG = {
   weather: { city: 'Tallinn', lat: 59.437, lon: 24.745, unit: 'celsius', model: '' },
   // A cold start can wait for the Mac. Only a saved schedule may dim the panel.
   night: { enabled: false, start: '00:30', end: '07:30', brightness: 0.02 },
-  display: { showSeconds: true, idleReturnSec: 90, vibrate: true, sessionFlash: false, lockClockStyle: 'classic', confirmHighRiskSecondTap: true, finishToast: true, finishToastSec: 3, finishSound: false, approvalSound: false, notifySound: false, finishTone: 'rising', approvalTone: 'beeps', notifyTone: 'beeps', finishSoundVolume: 70, volumeKeys: true, nightWhenUnreachable: false, unreachableNightDelayMin: 5, controlsSide: 'none', pageBar: 'dots', pageBarSide: 'bottom' },
+  display: { showSeconds: true, idleReturnSec: 90, buttonVibration: true, volumeVibration: false, buttonVibrationStrength: 'default', vibrate: true, sessionFlash: false, lockClockStyle: 'classic', confirmHighRiskSecondTap: true, finishToast: true, finishToastSec: 3, finishSound: false, approvalSound: false, notifySound: false, finishTone: 'rising', approvalTone: 'beeps', notifyTone: 'beeps', finishSoundVolume: 70, volumeKeys: true, nightWhenUnreachable: false, unreachableNightDelayMin: 5, controlsSide: 'none', pageBar: 'dots', pageBarSide: 'bottom' },
   opencode: { alwaysCountdownSec: 10 },
   workBuddy: { alwaysCountdownSec: 10 },
   pages: FALLBACK_PAGES,
@@ -229,7 +229,15 @@ export async function api(path, method = 'GET', timeout = 2500) {
   } finally { clearTimeout(timer); }
 }
 
-export const haptic = () => { try { bridge && bridge.haptic(); } catch (_) {} };
+export function haptic() {
+  if (!bridge || cfg.display?.buttonVibration === false) return;
+  const strength = vibrationStrengths.get(cfg.display?.buttonVibrationStrength);
+  try {
+    // Match the native 14 ms tap. Session feedback has separate enable and flash settings.
+    if (strength && bridge.buzzAtStrength) bridge.buzzAtStrength('0,14', strength);
+    else bridge.haptic?.();
+  } catch (_) {}
+}
 export function buzz(pattern, strength = 0) {
   if (!bridge || nightOn || cfg.display?.vibrate === false) return;
   try {
@@ -238,7 +246,7 @@ export function buzz(pattern, strength = 0) {
   } catch (_) {}
 }
 const completionPatterns = new Map([['single', '0,70'], ['long', '0,240']]);
-const completionStrengths = new Map([['soft', 35], ['medium', 65], ['strong', 100]]);
+const vibrationStrengths = new Map([['soft', 35], ['medium', 65], ['strong', 100]]);
 // A burst of session updates produces one gentle pulse. A prompt takes priority.
 export function lightEdges(kind, force = false) {
   if (PREVIEW || nightOn || document.hidden || (!force && !cfg.display?.sessionFlash)) return;
@@ -260,7 +268,7 @@ function sessionAttention(pattern) {
 function buzzCompletion() {
   if (cfg.display?.sessionFlash) return lightEdges('done');
   const d = cfg.display;
-  buzz(completionPatterns.get(d?.finishVibrationPattern) ?? '0,70,110,70', completionStrengths.get(d?.finishVibrationStrength));
+  buzz(completionPatterns.get(d?.finishVibrationPattern) ?? '0,70,110,70', vibrationStrengths.get(d?.finishVibrationStrength));
 }
 // One AudioContext for the whole panel: Chrome limits how many can be open, so a new one per chime would run out.
 // It is suspended a second after the last tone, so a panel that runs all day doesn't keep an audio output open.

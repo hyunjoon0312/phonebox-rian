@@ -16574,6 +16574,36 @@
       "Green on rise": "綠色表示上漲"
     }
   };
+  const iconErrors = {
+    'en': ["Choose a valid PNG, WebP or SVG image.", "Choose an icon of 512 KB or less.", "Settings changed. Reload before trying again."],
+    'ko': ["이미지를 열 수 없습니다. PNG, WebP 또는 SVG로 다시 저장해 주세요.", "512KB 이하의 아이콘을 선택해 주세요.", "설정이 변경됐습니다. 새로고침 후 다시 올려 주세요."],
+    'vi': ["Chọn ảnh PNG, WebP hoặc SVG hợp lệ.", "Chọn biểu tượng tối đa 512 KB.", "Cài đặt đã thay đổi. Hãy tải lại trang rồi thử lại."],
+    'ja': ["有効な PNG、WebP または SVG を選択してください。", "512 KB 以下のアイコンを選択してください。", "設定が変わりました。再読み込みしてやり直してください。"],
+    'zh': ["请选择有效的 PNG、WebP 或 SVG 图片。", "请选择不超过 512 KB 的图标。", "设置已更改，请刷新后重试。"],
+    'zh-Hant': ["請選擇有效的 PNG、WebP 或 SVG 圖片。", "請選擇不超過 512 KB 的圖示。", "設定已變更，請重新整理後再試。"],
+    'tr': ["Geçerli bir PNG, WebP veya SVG seçin.", "En fazla 512 KB boyutunda bir simge seçin.", "Ayarlar değişti. Sayfayı yenileyip tekrar deneyin."],
+    'de': ["Wähle ein gültiges PNG-, WebP- oder SVG-Bild.", "Wähle ein Symbol mit höchstens 512 KB.", "Einstellungen geändert. Lade die Seite neu und versuche es erneut."],
+    'fr': ["Choisissez une image PNG, WebP ou SVG valide.", "Choisissez une icône de 512 Ko maximum.", "Les réglages ont changé. Rechargez la page et réessayez."],
+    'es': ["Elige una imagen PNG, WebP o SVG válida.", "Elige un icono de hasta 512 KB.", "Los ajustes han cambiado. Recarga la página e inténtalo de nuevo."],
+    'it': ["Scegli un’immagine PNG, WebP o SVG valida.", "Scegli un’icona di massimo 512 KB.", "Le impostazioni sono cambiate. Ricarica e riprova."],
+    'pt': ["Escolha uma imagem PNG, WebP ou SVG válida.", "Escolha um ícone até 512 KB.", "As definições mudaram. Recarregue a página e tente novamente."],
+    'pt-BR': ["Escolha uma imagem PNG, WebP ou SVG válida.", "Escolha um ícone de até 512 KB.", "As configurações mudaram. Recarregue a página e tente novamente."],
+    'ro': ["Alege o imagine PNG, WebP sau SVG validă.", "Alege o pictogramă de maximum 512 KB.", "Setările s-au schimbat. Reîncarcă și încearcă din nou."],
+    'nl': ["Kies een geldige PNG-, WebP- of SVG-afbeelding.", "Kies een pictogram van maximaal 512 KB.", "Instellingen gewijzigd. Herlaad de pagina en probeer het opnieuw."],
+    'pl': ["Wybierz prawidłowy obraz PNG, WebP lub SVG.", "Wybierz ikonę do 512 KB.", "Ustawienia się zmieniły. Odśwież stronę i spróbuj ponownie."],
+    'ru': ["Выберите корректное изображение PNG, WebP или SVG.", "Выберите значок размером до 512 КБ.", "Настройки изменились. Обновите страницу и повторите попытку."],
+    'el': ["Επιλέξτε έγκυρη εικόνα PNG, WebP ή SVG.", "Επιλέξτε εικονίδιο έως 512 KB.", "Οι ρυθμίσεις άλλαξαν. Ανανεώστε τη σελίδα και δοκιμάστε ξανά."],
+    'id': ["Pilih gambar PNG, WebP, atau SVG yang valid.", "Pilih ikon berukuran maksimal 512 KB.", "Pengaturan berubah. Muat ulang dan coba lagi."],
+    'th': ["เลือกภาพ PNG, WebP หรือ SVG ที่ถูกต้อง", "เลือกไอคอนขนาดไม่เกิน 512 KB", "การตั้งค่าเปลี่ยนไป โปรดโหลดหน้าใหม่แล้วลองอีกครั้ง"],
+    'uk': ["Виберіть коректне зображення PNG, WebP або SVG.", "Виберіть піктограму розміром до 512 КБ.", "Налаштування змінилися. Оновіть сторінку й повторіть спробу."],
+    'hi': ["मान्य PNG, WebP या SVG चित्र चुनें।", "512 KB तक का आइकन चुनें।", "सेटिंग बदल गई हैं। पेज फिर लोड करके दोबारा प्रयास करें।"],
+    'cs': ["Vyberte platný obrázek PNG, WebP nebo SVG.", "Vyberte ikonu o velikosti do 512 KB.", "Nastavení se změnilo. Obnovte stránku a zkuste to znovu."],
+    'ar': ["اختر صورة PNG أو WebP أو SVG صالحة.", "اختر أيقونة بحجم لا يتجاوز 512 كيلوبايت.", "تغيرت الإعدادات. أعد تحميل الصفحة وحاول مجددًا."],
+    'fa': ["یک تصویر معتبر PNG، WebP یا SVG انتخاب کنید.", "نمادی حداکثر ۵۱۲ کیلوبایتی انتخاب کنید.", "تنظیمات تغییر کرد. صفحه را دوباره بارگیری و تلاش کنید."],
+  };
+  for (const [lang, [invalid, limit, conflict]] of Object.entries(iconErrors)) {
+    STRINGS[lang] = { ...STRINGS[lang], 's.k.iconInvalid': invalid, 's.k.iconLimit': limit, 's.k.iconConflict': conflict };
+  }
   // Keep English fallbacks for markets without a translated label.
   Object.assign(STRINGS.en, {
     "s.display.sessionFlash": "Light up screen edges instead of session vibrations (mint for completion, amber for input)",

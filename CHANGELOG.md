@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+## 0.13.2 — 2026-12-18
+
+- Turn off vibration for computer volume and mute buttons by default. Adjust button vibration and strength independently of session alerts in Display settings.
+- Recognize PNG, WebP and SVG shortcut icons when the browser reports the wrong file type. Repair missing SVG namespaces, keep the previous icon if decoding fails and finish uploads before saving other edits.
+
 ## 0.13.1 — 2026-12-18
 
 - Add disk usage to metric tiles, gauges and charts. Show used and total capacity below RAM, swap and disk percentages even on compact tiles.

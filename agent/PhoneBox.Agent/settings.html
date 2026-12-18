@@ -70,6 +70,14 @@ input:focus, select:focus, textarea:focus { border-color: var(--accent); }
 .check { display: inline-flex; align-items: center; gap: 7px; cursor: pointer; user-select: none; margin-inline-end: 14px; }
 .check input { accent-color: var(--accent); width: 16px; height: 16px; }
 .check:has(input:disabled) { opacity: .55; cursor: default; }
+.tap-feedback { display: grid; gap: 6px 18px; margin-block: 12px; padding-block: 12px; border-block: 1px solid var(--line); }
+.tap-feedback .row { gap: 8px; font-size: 13px; }
+.tap-feedback input { flex-shrink: 0; }
+.tap-feedback .check { margin: 0; }
+@media (min-width: 980px) {
+  .tap-feedback { grid-template-columns: fit-content(42%) 1fr; }
+  .tap-feedback > :last-child { grid-column: 1 / -1; }
+}
 .tone-row { gap: 8px; margin-bottom: 8px; }
 .tone-row .check { margin-inline-end: 6px; }
 #netAdapters { display: grid; gap: 4px; min-width: 0; }
@@ -324,7 +332,13 @@ table.items td.val { font-family: Consolas, monospace; font-size: 12px; max-widt
 @media (hover: hover) and (pointer: fine) { .emojis button:hover { background: var(--panel-2); } }
 input[type=color] { width: 42px; height: 34px; border: 1px solid var(--line); border-radius: 8px; background: var(--panel-2); padding: 2px; }
 .icon-input { width: 70px; text-align: center; font-size: 20px; }
-.custom-icon-preview { width: 30px; height: 30px; object-fit: contain; border-radius: 6px; background: var(--panel-2); }
+.icon-actions .btn.sm { min-height: 36px; min-width: 64px; }
+@media (pointer: coarse), (max-width: 640px) {
+  .icon-actions .btn.sm { min-height: 44px; }
+}
+.field .icon-result { min-height: 3em; line-height: 1.5; color: var(--ok); overflow-wrap: anywhere; }
+.field .icon-result.problem { color: var(--danger); }
+.custom-icon-preview { width: 40px; height: 40px; object-fit: contain; border-radius: 6px; background: var(--panel-2); }
 
 /* smart stack builder in inspector */
 .stack-list { container: stack-list / inline-size; display: flex; flex-direction: column; gap: 6px; margin: 6px 0 10px; }
@@ -1616,6 +1630,19 @@ main .card { box-shadow:none; border:1px solid var(--line); border-radius:16px; 
           <a id="lockClockSleep" href="#s/device/kiosk" class="widget-setting-link" hidden data-i18n="s.kiosk.followLock"></a>
         </div>
         <label class="check"><input type="checkbox" data-bind="display.showSeconds"> <span data-i18n="s.display.showSeconds">Show seconds on the clock</span></label>
+        <div class="tap-feedback">
+          <label class="check"><input type="checkbox" id="buttonVibration" data-bind="display.buttonVibration"> <span data-i18n="s.display.buttonVibration">Vibrate on button taps</span></label>
+          <div class="row">
+            <label for="buttonVibrationStrength" data-i18n="s.display.buttonVibrationStrength">Button vibration strength</label>
+            <select id="buttonVibrationStrength" data-bind="display.buttonVibrationStrength" aria-describedby="finishVibrationHint">
+              <option value="default" data-i18n="s.display.theme.default">Default</option>
+              <option value="soft">35%</option>
+              <option value="medium">65%</option>
+              <option value="strong">100%</option>
+            </select>
+          </div>
+          <label class="check"><input type="checkbox" id="volumeVibration" data-bind="display.volumeVibration"> <span data-i18n="s.display.volumeVibration">Include computer volume and mute buttons</span></label>
+        </div>
         <label class="check"><input type="checkbox" data-bind="display.sessionFlash"> <span data-i18n="s.display.sessionFlash">Light up screen edges instead of session vibrations (mint for completion, amber for input)</span></label>
         <label class="check"><input type="checkbox" data-bind="display.vibrate"> <span data-i18n="s.display.vibrate">Vibrate when a session finishes or needs input</span></label>
         <div class="field" style="max-width:420px">
@@ -7216,6 +7243,38 @@ function iconSizeField(s, upd) {
     h('span', { class: 'hint' }, t('s.k.iconSizeHint')));
 }
 
+// File pickers can report a blank or generic MIME type. Send a typed image only after
+// it decodes, so replacing a working icon with a broken file doesn't lose the old one.
+async function shortcutImage(file) {
+  const limit = 512 * 1024;
+  if (file.size > limit) throw new Error(t('s.k.iconLimit'));
+  const bytes = new Uint8Array(await file.arrayBuffer());
+  const header = String.fromCharCode(...bytes.subarray(0, 12));
+  let image;
+  if (header.startsWith('\x89PNG\r\n\x1a\n')) image = file.slice(0, file.size, 'image/png');
+  else if (header.startsWith('RIFF') && header.slice(8) === 'WEBP') image = file.slice(0, file.size, 'image/webp');
+  else {
+    // SVG copied from HTML can be missing the namespace required by standalone images.
+    // Keep SVG in an image context only. Never insert markup from a file into this page.
+    const text = new TextDecoder().decode(bytes);
+    const root = text.match(/^\s*(?:(?:<\?[^?]*\?>|<!--(?:[^-]|-(?!-))*-->)\s*)*<svg(?=[\s/>])/);
+    if (root && !/\sxmlns\s*=/.test(text.slice(root[0].length).split('>', 1)[0])) {
+      const n = root[0].length;
+      image = new Blob([text.slice(0, n), ' xmlns="http://www.w3.org/2000/svg"', text.slice(n)], { type: 'image/svg+xml' });
+    } else image = file.slice(0, file.size, 'image/svg+xml');
+  }
+  if (image.size > limit) throw new Error(t('s.k.iconLimit'));
+  const url = URL.createObjectURL(image);
+  try {
+    const img = new Image();
+    img.src = url;
+    await img.decode();
+    if (!img.naturalWidth || !img.naturalHeight) throw new Error();
+    return image;
+  } catch (_) { throw new Error(t('s.k.iconInvalid')); }
+  finally { URL.revokeObjectURL(url); }
+}
+
 // A custom icon image (PNG, WEBP or SVG) overrides both the emoji and the auto-detected program icon on the phone.
 // Needs a saved shortcut id, so a brand new one must be saved once before it can be uploaded.
 function customIconField(s) {
@@ -7244,41 +7303,55 @@ function customIconField(s) {
     } catch (_) {}
   };
   refresh();
-  const file = h('input', { type: 'file', accept: '.png,.webp,.svg,image/png,image/webp,image/svg+xml', style: { display: 'none' },
-    onchange: async (e) => {
-      const f = e.target.files[0];
-      e.target.value = '';
-      if (!f) return;
-      try {
-        const headers = { 'Content-Type': f.type };
-        if (cfgVersion) headers['X-Config-Version'] = cfgVersion;
-        const res = await fetch(`/api/settings/shortcut-icon?id=${encodeURIComponent(s.id)}`, { method: 'POST', headers, body: f });
-        const j = await res.json().catch(() => ({}));
-        if (!res.ok) throw new Error(j.error || t('s.k.uploadFailed'));
-        if (j.version) cfgVersion = j.version;
-        toast(t('s.k.iconUploaded'));
-        repaintDeckIcon(s.id);
-      } catch (err) { toast(err.message, true); }
-      refresh();
+  const status = h('span', { class: 'hint icon-result', role: 'status', 'aria-live': 'polite' });
+  const file = h('input', { type: 'file', accept: '.png,.webp,.svg,image/png,image/webp,image/svg+xml', hidden: true,
+    onchange: () => {
+      const picked = file.files[0];
+      file.value = '';
+      if (picked) commit(picked);
     } });
+  const upload = h('button', { class: 'btn sm', type: 'button', onclick: () => file.click() }, t('s.k.upload') + '…');
+  const remove = h('button', { class: 'btn sm', type: 'button', onclick: () => commit(null) }, t('s.k.remove'));
+  function commit(picked) {
+    if (file.disabled) return;
+    file.disabled = upload.disabled = remove.disabled = true;
+    status.classList.remove('problem');
+    status.textContent = t('w.loading');
+    // Serialize with Save, Revert and other pictures, which share X-Config-Version.
+    queuePicture(() => send(picked));
+  }
+  async function send(picked) {
+    const id = s.id, version = cfgVersion;
+    const failed = t(picked ? 's.k.uploadFailed' : 's.k.removeFailed');
+    try {
+      const headers = {};
+      if (version) headers['X-Config-Version'] = version;
+      const body = picked ? await shortcutImage(picked) : undefined;
+      if (body) headers['Content-Type'] = body.type;
+      const res = await fetch(`/api/settings/shortcut-icon?id=${encodeURIComponent(id)}`, {
+        method: picked ? 'POST' : 'DELETE', headers, body
+      });
+      const j = await res.json().catch(() => ({}));
+      if (res.status === 404) throw new Error(t('s.k.customIconSaveFirst'));
+      if (res.status === 409 && picked) throw new Error(t('s.k.iconConflict'));
+      if (res.status === 413) throw new Error(t('s.k.iconLimit'));
+      if (res.status === 400) throw new Error(t('s.k.iconInvalid'));
+      if (!res.ok || !j.version) throw new Error(j.error || failed);
+      if (cfgVersion === version) cfgVersion = j.version;
+      repaintDeckIcon(id);
+      if (preview.isConnected) refresh();
+      status.textContent = t(picked ? 's.k.iconUploaded' : 's.k.iconRemoved');
+    } catch (err) {
+      status.classList.add('problem');
+      status.textContent = err instanceof TypeError ? failed : (err.message || failed);
+    } finally {
+      file.disabled = upload.disabled = remove.disabled = false;
+      if (!status.isConnected) toast(status.textContent, status.classList.contains('problem'));
+    }
+  }
   return h('div', { class: 'field' }, h('label', {}, t('s.k.customIcon')),
-    h('div', { class: 'row', style: { alignItems: 'center', gap: '8px' } },
-      preview, file,
-      h('button', { class: 'btn sm', type: 'button', onclick: () => file.click() }, t('s.k.upload') + '…'),
-      h('button', { class: 'btn sm', type: 'button', onclick: async () => {
-        try {
-          const headers = {};
-          if (cfgVersion) headers['X-Config-Version'] = cfgVersion;
-          const res = await fetch(`/api/settings/shortcut-icon?id=${encodeURIComponent(s.id)}`, { method: 'DELETE', headers });
-          const j = await res.json().catch(() => ({}));
-          if (!res.ok) throw new Error(j.error || t('s.k.removeFailed'));
-          if (j.version) cfgVersion = j.version;
-          toast(t('s.k.iconRemoved'));
-          repaintDeckIcon(s.id);
-        } catch (err) { toast(err.message, true); }
-        refresh();
-      } }, t('s.k.remove'))),
-    h('span', { class: 'hint' }, t('s.k.customIconHint')));
+    h('div', { class: 'row icon-actions' }, preview, file, upload, remove),
+    h('span', { class: 'hint' }, t('s.k.customIconHint')), status);
 }
 
 // What a key does: run a program, press keys, type text or run a macro; plus the on / off (toggle) options.
@@ -8007,6 +8080,10 @@ function bindLanguage() {
   if ($('displayLangSel')) $('displayLangSel').onchange = (e) => onPick(e.target.value);
 }
 
+function renderButtonVibration() {
+  $('buttonVibrationStrength').disabled = $('volumeVibration').disabled = !$('buttonVibration').checked;
+}
+
 function bindForm() {
   drawWallpaperCrop();
   renderAppearanceSettings();
@@ -8044,12 +8121,14 @@ function bindForm() {
       if (p === 'bridge.notifications') renderBridge();
       if (p === 'computerNotifications.enabled') renderComputerNotifications();
       if (p === 'claude.answerQuestions') renderClaudeAnswers();
+      if (p === 'display.buttonVibration') renderButtonVibration();
       if (p === 'display.controlsSide') renderControlsSide();
       if (TONE_SOUNDS.some((sound) => p === `display.${sound}Sound`)) renderTones();
       if (p === 'photos.source' || p === 'photos.immichUrl' || p === 'photos.immichKey') renderPhotoSource();
       changed();
     };
   });
+  renderButtonVibration();
   bindCodexBar();
   renderWatchlist();
   renderMqtt();
@@ -8261,6 +8340,7 @@ function fillDefaults() {
   cfg.pages = fitPages(cfg.pages); cfg.shortcuts ??= []; cfg.rules ??= []; cfg.display ??= {}; cfg.display.wallpaper ??= { dim: 45, blur: 0 }; cfg.night = { enabled: false, start: '00:30', end: '07:30', brightness: 0.02, torch: 'off', torchMin: 5, ...cfg.night }; cfg.weather ??= {}; cfg.weather.unit ??= 'celsius'; cfg.weather.model ??= ''; cfg.photos ??= { source: 'folder', folder: '', subfolders: true, immichUrl: '', immichKey: '', immichAlbum: '', immichAlbumName: '' }; cfg.lan ??= { enabled: false, port: 8766 }; cfg.updates ??= { auto: true, repo: 'ersinkoc/phonebox' }; cfg.claude ??= { phoneApprovals: true, timeoutSec: 90, onlyWhenAway: false, shareSessionTitles: false, shareConversation: false, replyOnStop: false, watchWsl: false }; cfg.claude.extraCredentialDirs ??= []; cfg.opencode ??= { phoneApprovals: false, timeoutSec: 90, onlyWhenAway: false, alwaysCountdownSec: 10, watchWsl: false, shareSessionTitles: false, sessions: false };
   cfg.codexBar ??= { providers: DEFAULT_PROVIDERS, rotate: true, pageSize: 2, rotateInterval: 8 };
   for (const [k, v] of Object.entries({ language: 'auto', hour12: false, idleReturnSec: 90, switchCountdownSec: 3, touchGraceSec: 20, minDwellSec: 15, holdMaxMin: 30, keepAwake: true, openOnConnect: true,
+    buttonVibration: true, volumeVibration: false, buttonVibrationStrength: 'default',
     finishVibrationPattern: 'default', finishVibrationStrength: 'default',
     showSeconds: true, weekStart: 'monday', vibrate: true, sessionFlash: false, lockClockStyle: 'classic', finishToast: true, finishToastSec: 3, finishSound: false, approvalSound: false, notifySound: false, finishTone: 'rising', approvalTone: 'beeps', notifyTone: 'beeps', finishSoundVolume: 70, volumeKeys: true, artTint: true, nightWhenUnreachable: false, unreachableNightDelayMin: 5, proximityWake: true, orientation: 'landscape', tabletRows: false, theme: 'default', accent: '#2dd4bf' })) cfg.display[k] ??= v;
   cfg.charge ??= { enabled: false, min: 50, max: 80, method: 'ha' };

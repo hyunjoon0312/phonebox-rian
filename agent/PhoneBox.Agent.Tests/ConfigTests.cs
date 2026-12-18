@@ -564,6 +564,21 @@ public class ConfigTests
         Assert.Equal(display.Vibrate, JsonSerializer.Deserialize<AgentConfig>(stream, ConfigStore.ReadOpts)!.Display.Vibrate);
     }
 
+    [Theory]
+    [InlineData("{}", true, false, "default")]
+    [InlineData("""{"display":{"buttonVibration":false,"volumeVibration":true,"buttonVibrationStrength":"medium"}}""", false, true, "medium")]
+    [InlineData("""{"display":{"buttonVibrationStrength":"invalid"}}""", true, false, "default")]
+    [InlineData("""{"display":{"buttonVibrationStrength":100,"volumeVibration":true}}""", true, true, "default")]
+    public void ButtonFeedbackKeepsItsOwnOptionsOnThePhone(string json, bool enabled, bool volume, string strength)
+    {
+        var c = Load(json);
+        var d = JsonSerializer.SerializeToElement(c.ToPublic(), ConfigStore.WriteOpts).GetProperty("display");
+        Assert.Equal(enabled, d.GetProperty("buttonVibration").GetBoolean());
+        Assert.Equal(volume, d.GetProperty("volumeVibration").GetBoolean());
+        Assert.Equal(strength, d.GetProperty("buttonVibrationStrength").GetString());
+        Assert.True(d.GetProperty("vibrate").GetBoolean());
+    }
+
     // #1164: how long the finished-session message stays; 0 keeps it until it is tapped
     [Theory]
     [InlineData("10", 10)]

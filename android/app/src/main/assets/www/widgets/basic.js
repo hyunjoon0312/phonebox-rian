@@ -489,9 +489,10 @@ W.media = {
       cancel: cancelVolumeDrag,
     });
     q('.mute').addEventListener('click', async () => {
-      haptic();
       const m = current();
-      if (m?.phone || source === 'phone') { phoneMute(); setTimeout(() => emit('state'), 150); return; } // the phone's own media volume
+      const toPhone = m?.phone || source === 'phone';
+      if (toPhone || cfg.display?.volumeVibration === true) haptic();
+      if (toPhone) { phoneMute(); setTimeout(() => emit('state'), 150); return; } // the phone's own media volume
       const cur = D.state?.mediaAudio || D.state?.audio;
       if (!cur || cur.canControl === false) return;
       try {

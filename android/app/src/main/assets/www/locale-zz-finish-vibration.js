@@ -1,7 +1,10 @@
-// Settings labels for vibration when a session finishes.
+// Settings labels for button and session vibration.
 window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData || {}, {
   "en": {
     "strings": {
+      "s.display.buttonVibration": "Vibrate on button taps",
+      "s.display.buttonVibrationStrength": "Button vibration strength",
+      "s.display.volumeVibration": "Include computer volume and mute buttons",
       "s.display.finishVibrationPattern": "Completion vibration pattern",
       "s.display.finishVibrationStrength": "Completion vibration strength",
       "s.display.finishVibrationSingle": "Single pulse",
@@ -11,6 +14,9 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
   },
   "tr": {
     "strings": {
+      "s.display.buttonVibration": "Düğmelere dokunulduğunda titret",
+      "s.display.buttonVibrationStrength": "Düğme titreşim şiddeti",
+      "s.display.volumeVibration": "Bilgisayarın ses düzeyi ve sessize alma düğmelerini dahil et",
       "s.display.finishVibrationPattern": "Oturum bitişi titreşim deseni",
       "s.display.finishVibrationStrength": "Oturum bitişi titreşim şiddeti",
       "s.display.finishVibrationSingle": "Tek titreşim",
@@ -20,6 +26,9 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
   },
   "de": {
     "strings": {
+      "s.display.buttonVibration": "Bei Tastendruck vibrieren",
+      "s.display.buttonVibrationStrength": "Vibrationsstärke der Tasten",
+      "s.display.volumeVibration": "Auch bei Lautstärke- und Stummschalttasten des Computers",
       "s.display.finishVibrationPattern": "Vibrationsmuster bei Sitzungsende",
       "s.display.finishVibrationStrength": "Vibrationsstärke bei Sitzungsende",
       "s.display.finishVibrationSingle": "Einzelimpuls",
@@ -29,6 +38,9 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
   },
   "fr": {
     "strings": {
+      "s.display.buttonVibration": "Vibrer au toucher des boutons",
+      "s.display.buttonVibrationStrength": "Intensité de vibration des boutons",
+      "s.display.volumeVibration": "Inclure les boutons de volume et de sourdine de l’ordinateur",
       "s.display.finishVibrationPattern": "Motif de vibration en fin de session",
       "s.display.finishVibrationStrength": "Intensité de la vibration en fin de session",
       "s.display.finishVibrationSingle": "Une impulsion",
@@ -38,6 +50,9 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
   },
   "es": {
     "strings": {
+      "s.display.buttonVibration": "Vibrar al pulsar botones",
+      "s.display.buttonVibrationStrength": "Intensidad de vibración de los botones",
+      "s.display.volumeVibration": "Incluir botones de volumen y silencio del equipo",
       "s.display.finishVibrationPattern": "Patrón de vibración al finalizar la sesión",
       "s.display.finishVibrationStrength": "Intensidad de vibración al finalizar la sesión",
       "s.display.finishVibrationSingle": "Un pulso",
@@ -47,6 +62,9 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
   },
   "it": {
     "strings": {
+      "s.display.buttonVibration": "Vibra al tocco dei pulsanti",
+      "s.display.buttonVibrationStrength": "Intensità vibrazione dei pulsanti",
+      "s.display.volumeVibration": "Includi i pulsanti del volume e di disattivazione audio del computer",
       "s.display.finishVibrationPattern": "Sequenza di vibrazione a fine sessione",
       "s.display.finishVibrationStrength": "Intensità della vibrazione a fine sessione",
       "s.display.finishVibrationSingle": "Impulso singolo",
@@ -56,6 +74,9 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
   },
   "pt": {
     "strings": {
+      "s.display.buttonVibration": "Vibrar ao tocar nos botões",
+      "s.display.buttonVibrationStrength": "Intensidade de vibração dos botões",
+      "s.display.volumeVibration": "Incluir botões de volume e silêncio do computador",
       "s.display.finishVibrationPattern": "Padrão de vibração ao terminar a sessão",
       "s.display.finishVibrationStrength": "Intensidade da vibração ao terminar a sessão",
       "s.display.finishVibrationSingle": "Um impulso",
@@ -65,6 +86,9 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
   },
   "pt-BR": {
     "strings": {
+      "s.display.buttonVibration": "Vibrar ao tocar nos botões",
+      "s.display.buttonVibrationStrength": "Intensidade da vibração dos botões",
+      "s.display.volumeVibration": "Incluir os botões de volume e mudo do computador",
       "s.display.finishVibrationPattern": "Padrão de vibração ao terminar a sessão",
       "s.display.finishVibrationStrength": "Intensidade da vibração ao terminar a sessão",
       "s.display.finishVibrationSingle": "Pulso único",
@@ -74,6 +98,9 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
   },
   "ro": {
     "strings": {
+      "s.display.buttonVibration": "Vibrație la atingerea butoanelor",
+      "s.display.buttonVibrationStrength": "Intensitatea vibrației butoanelor",
+      "s.display.volumeVibration": "Include butoanele de volum și dezactivare a sunetului computerului",
       "s.display.finishVibrationPattern": "Modelul vibrației la încheierea sesiunii",
       "s.display.finishVibrationStrength": "Intensitatea vibrației la încheierea sesiunii",
       "s.display.finishVibrationSingle": "Un singur impuls",
@@ -83,6 +110,9 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
   },
   "nl": {
     "strings": {
+      "s.display.buttonVibration": "Trillen bij het tikken op knoppen",
+      "s.display.buttonVibrationStrength": "Trilsterkte van knoppen",
+      "s.display.volumeVibration": "Ook bij volume- en dempknoppen van de computer",
       "s.display.finishVibrationPattern": "Trilpatroon bij het voltooien van een sessie",
       "s.display.finishVibrationStrength": "Trilsterkte bij het voltooien van een sessie",
       "s.display.finishVibrationSingle": "Eén puls",
@@ -92,6 +122,9 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
   },
   "pl": {
     "strings": {
+      "s.display.buttonVibration": "Wibruj po dotknięciu przycisku",
+      "s.display.buttonVibrationStrength": "Siła wibracji przycisków",
+      "s.display.volumeVibration": "Uwzględnij przyciski głośności i wyciszania komputera",
       "s.display.finishVibrationPattern": "Wzór wibracji po zakończeniu sesji",
       "s.display.finishVibrationStrength": "Siła wibracji po zakończeniu sesji",
       "s.display.finishVibrationSingle": "Pojedynczy impuls",
@@ -101,6 +134,9 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
   },
   "ru": {
     "strings": {
+      "s.display.buttonVibration": "Вибрация при нажатии кнопок",
+      "s.display.buttonVibrationStrength": "Сила вибрации кнопок",
+      "s.display.volumeVibration": "Включая кнопки громкости и отключения звука компьютера",
       "s.display.finishVibrationPattern": "Рисунок вибрации при завершении сеанса",
       "s.display.finishVibrationStrength": "Сила вибрации при завершении сеанса",
       "s.display.finishVibrationSingle": "Один импульс",
@@ -110,6 +146,9 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
   },
   "el": {
     "strings": {
+      "s.display.buttonVibration": "Δόνηση στο πάτημα κουμπιών",
+      "s.display.buttonVibrationStrength": "Ένταση δόνησης κουμπιών",
+      "s.display.volumeVibration": "Και στα κουμπιά έντασης και σίγασης του υπολογιστή",
       "s.display.finishVibrationPattern": "Μοτίβο δόνησης κατά την ολοκλήρωση συνεδρίας",
       "s.display.finishVibrationStrength": "Ένταση δόνησης κατά την ολοκλήρωση συνεδρίας",
       "s.display.finishVibrationSingle": "Μονός παλμός",
@@ -119,6 +158,9 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
   },
   "vi": {
     "strings": {
+      "s.display.buttonVibration": "Rung khi nhấn nút",
+      "s.display.buttonVibrationStrength": "Cường độ rung của nút",
+      "s.display.volumeVibration": "Bao gồm nút âm lượng và tắt tiếng máy tính",
       "s.display.finishVibrationPattern": "Kiểu rung khi phiên kết thúc",
       "s.display.finishVibrationStrength": "Cường độ rung khi phiên kết thúc",
       "s.display.finishVibrationSingle": "Một nhịp rung",
@@ -128,6 +170,9 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
   },
   "zh": {
     "strings": {
+      "s.display.buttonVibration": "点按按钮时振动",
+      "s.display.buttonVibrationStrength": "按钮振动强度",
+      "s.display.volumeVibration": "包括电脑音量和静音按钮",
       "s.display.finishVibrationPattern": "会话结束时的振动模式",
       "s.display.finishVibrationStrength": "会话结束时的振动强度",
       "s.display.finishVibrationSingle": "单次振动",
@@ -137,6 +182,9 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
   },
   "ja": {
     "strings": {
+      "s.display.buttonVibration": "ボタンをタップしたときに振動",
+      "s.display.buttonVibrationStrength": "ボタンの振動の強さ",
+      "s.display.volumeVibration": "パソコンの音量・ミュートボタンでも振動",
       "s.display.finishVibrationPattern": "セッション終了時の振動パターン",
       "s.display.finishVibrationStrength": "セッション終了時の振動の強さ",
       "s.display.finishVibrationSingle": "1回の振動",
@@ -146,6 +194,9 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
   },
   "ko": {
     "strings": {
+      "s.display.buttonVibration": "버튼 터치 진동",
+      "s.display.buttonVibrationStrength": "버튼 진동 강도",
+      "s.display.volumeVibration": "컴퓨터 음량 조절·음소거 버튼에도 진동",
       "s.display.finishVibrationPattern": "세션 완료 진동 패턴",
       "s.display.finishVibrationStrength": "세션 완료 진동 강도",
       "s.display.finishVibrationSingle": "한 번 진동",
@@ -155,6 +206,9 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
   },
   "id": {
     "strings": {
+      "s.display.buttonVibration": "Getar saat mengetuk tombol",
+      "s.display.buttonVibrationStrength": "Kekuatan getaran tombol",
+      "s.display.volumeVibration": "Sertakan tombol volume dan bisukan komputer",
       "s.display.finishVibrationPattern": "Pola getaran saat sesi selesai",
       "s.display.finishVibrationStrength": "Kekuatan getaran saat sesi selesai",
       "s.display.finishVibrationSingle": "Satu pulsa",
@@ -164,6 +218,9 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
   },
   "th": {
     "strings": {
+      "s.display.buttonVibration": "สั่นเมื่อแตะปุ่ม",
+      "s.display.buttonVibrationStrength": "ความแรงการสั่นของปุ่ม",
+      "s.display.volumeVibration": "รวมปุ่มปรับระดับเสียงและปิดเสียงคอมพิวเตอร์",
       "s.display.finishVibrationPattern": "รูปแบบการสั่นเมื่อเซสชันเสร็จ",
       "s.display.finishVibrationStrength": "ความแรงการสั่นเมื่อเซสชันเสร็จ",
       "s.display.finishVibrationSingle": "สั่นหนึ่งครั้ง",
@@ -173,6 +230,9 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
   },
   "uk": {
     "strings": {
+      "s.display.buttonVibration": "Вібрація під час натискання кнопок",
+      "s.display.buttonVibrationStrength": "Сила вібрації кнопок",
+      "s.display.volumeVibration": "Також для кнопок гучності та вимкнення звуку комп’ютера",
       "s.display.finishVibrationPattern": "Схема вібрації після завершення сеансу",
       "s.display.finishVibrationStrength": "Сила вібрації після завершення сеансу",
       "s.display.finishVibrationSingle": "Один імпульс",
@@ -182,6 +242,9 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
   },
   "hi": {
     "strings": {
+      "s.display.buttonVibration": "बटन टैप करने पर कंपन",
+      "s.display.buttonVibrationStrength": "बटन के कंपन की तीव्रता",
+      "s.display.volumeVibration": "कंप्यूटर के वॉल्यूम और म्यूट बटन भी शामिल करें",
       "s.display.finishVibrationPattern": "सत्र पूरा होने पर कंपन का पैटर्न",
       "s.display.finishVibrationStrength": "सत्र पूरा होने पर कंपन की तीव्रता",
       "s.display.finishVibrationSingle": "एक बार कंपन",
@@ -191,6 +254,9 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
   },
   "cs": {
     "strings": {
+      "s.display.buttonVibration": "Vibrovat při klepnutí na tlačítka",
+      "s.display.buttonVibrationStrength": "Intenzita vibrací tlačítek",
+      "s.display.volumeVibration": "Včetně tlačítek hlasitosti a ztlumení počítače",
       "s.display.finishVibrationPattern": "Vzor vibrací při dokončení relace",
       "s.display.finishVibrationStrength": "Intenzita vibrací při dokončení relace",
       "s.display.finishVibrationSingle": "Jeden impulz",
@@ -200,6 +266,9 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
   },
   "ar": {
     "strings": {
+      "s.display.buttonVibration": "الاهتزاز عند لمس الأزرار",
+      "s.display.buttonVibrationStrength": "شدة اهتزاز الأزرار",
+      "s.display.volumeVibration": "تضمين أزرار مستوى صوت الكمبيوتر وكتمه",
       "s.display.finishVibrationPattern": "نمط الاهتزاز عند انتهاء الجلسة",
       "s.display.finishVibrationStrength": "شدة الاهتزاز عند انتهاء الجلسة",
       "s.display.finishVibrationSingle": "نبضة واحدة",
@@ -209,6 +278,9 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
   },
   "zh-Hant": {
     "strings": {
+      "s.display.buttonVibration": "點按按鈕時震動",
+      "s.display.buttonVibrationStrength": "按鈕震動強度",
+      "s.display.volumeVibration": "包含電腦音量和靜音按鈕",
       "s.display.finishVibrationPattern": "工作階段結束時的震動模式",
       "s.display.finishVibrationStrength": "工作階段結束時的震動強度",
       "s.display.finishVibrationSingle": "單次震動",
@@ -218,6 +290,9 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
   },
   "fa": {
     "strings": {
+      "s.display.buttonVibration": "لرزش هنگام لمس دکمه‌ها",
+      "s.display.buttonVibrationStrength": "شدت لرزش دکمه‌ها",
+      "s.display.volumeVibration": "شامل دکمه‌های تنظیم و قطع صدای رایانه",
       "s.display.finishVibrationPattern": "الگوی لرزش هنگام پایان",
       "s.display.finishVibrationStrength": "قدرت لرزش هنگام پایان",
       "s.display.finishVibrationSingle": "تک‌پالس",

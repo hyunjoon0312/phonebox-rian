@@ -2631,7 +2631,10 @@ W.volume = {
     const cancelDrag = () => { clearTimeout(dragEndTimer); dragEndTimer = 0; clearTimeout(timer); dragging = false; };
     bar.addEventListener('pointercancel', cancelDrag);
     bar.addEventListener('lostpointercapture', () => { if (dragging && !dragEndTimer) dragging = false; });
-    const op = (q) => async () => { haptic(); try { const a = await api('/volume?' + q, 'POST'); paint(a.volume, a.muted); } catch (_) {} };
+    const op = (q) => async () => {
+      if (cfg.display?.volumeVibration === true) haptic();
+      try { const a = await api('/volume?' + q, 'POST'); paint(a.volume, a.muted); } catch (_) {}
+    };
     mute.addEventListener('click', op('op=mute'));
     down.addEventListener('click', op('op=down'));
     up.addEventListener('click', op('op=up'));
