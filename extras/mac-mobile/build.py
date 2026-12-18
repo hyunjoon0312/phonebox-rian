@@ -112,7 +112,7 @@ def build(args):
     cert = verify_apk(args.apk.resolve(), args.tools.resolve())
     with tempfile.TemporaryDirectory(prefix='PhoneBox-kit-') as tmp:
         root = Path(tmp) / out.stem
-        for name in ('1-Mac.command', '2-Android.command', '3-Orca.command', 'common.sh'):
+        for name in ('1-Mac.command', '2-Android.command', '3-Orca.command', 'common.sh', 'background.sh'):
             copy(HERE / name, root / name)
         copy(HERE / 'guide.md', root / 'START-HERE.txt')
         copy(ROOT / 'docs/examples/phonebox-focus-home.json', root / 'phonebox-focus-home.json')

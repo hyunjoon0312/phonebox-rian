@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+## 0.13.0 — 2026-12-18
+
+- Install signed Rian releases from GitHub on Mac and connected Android devices. Back up the Mac installation, restore it if startup fails and show update status in Settings.
+
 ## 0.12.0 — 2026-12-18
 
 - PhoneBox Rian shows the repository on each Orca card and supports optional local task titles. Mac, Android and iOS now share one release version.

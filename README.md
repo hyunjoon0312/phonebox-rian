@@ -1,4 +1,4 @@
-# Rian PhoneBox 0.12.0
+# Rian PhoneBox 0.13.0
 
 **[Mac 설치 ZIP 다운로드](https://github.com/hyunjoon0312/phonebox-rian/releases/latest/download/PhoneBox-Rian-Mac-Mobile.zip)** · [릴리스 및 SHA-256](https://github.com/hyunjoon0312/phonebox-rian/releases/latest) · [한국어 설치 안내](extras/mac-mobile/guide.md)
 
@@ -12,7 +12,7 @@ and [kit build instructions](extras/mac-mobile/README.md). The upstream setup sc
 A personal fork of [ersinkoc/phonebox](https://github.com/ersinkoc/phonebox), starting with a **Mac Orca session panel**.
 This fork includes the installable [Orca module](extras/orca-sessions/README.md) and UI changes to the panel,
 desktop settings, and Android and iOS apps. The module works with upstream PhoneBox. The other UI changes
-require builds from this fork. There are no official signed Rian binaries.
+require builds from this fork. Rian 0.13.0 and later verify signed release checksums for automatic updates. The Mac build is not notarized by Apple.
 
 - Open an Orca terminal session on the Mac by tapping its card on the phone/tablet.
 - Show newly completed work at the top of the active list, with older sessions in their own tab.

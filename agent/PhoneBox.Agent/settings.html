@@ -487,6 +487,28 @@ dd { margin: 0; word-break: break-all; }
 /* a waiting update sits in the header, seen from every section: the Updates card is far down General */
 .upd-top { display: inline-flex; align-items: center; color: var(--accent); background: color-mix(in srgb, var(--accent) 12%, var(--panel)); border-color: color-mix(in srgb, var(--accent) 60%, var(--line)); font-weight: 600; }
 .upd-top[hidden] { display: none; }
+/* A result arriving in a narrow header must not add a line above the settings controls. */
+@media (max-width: 1100px) {
+  #hdr.on-updates .upd-top[hidden] { display:inline-flex !important; visibility:hidden; }
+  #hdr.on-updates .upd-top .lbl { display:none; }
+  #hdr.on-updates .upd-top .ico.m { margin-inline-end:0; }
+  #hdr.on-updates .upd-top { min-inline-size:34px; min-block-size:32px; }
+}
+#updInfo { font-variant-numeric:tabular-nums; grid-template-columns:fit-content(40%) minmax(0,1fr); }
+#updInfo dd, #updInfo dt, #updState, #updRepo { word-break:normal; overflow-wrap:anywhere; }
+#updInfo dd { min-height:1.45em; }
+#updState { display:block; margin-top:8px; }
+#updState:empty { margin:0; }
+#updState.problem { color:var(--danger, var(--text)); }
+#updActions { margin-top:14px; flex-wrap:wrap; }
+#updActions button { min-height:38px; }
+@media (max-width: 520px) {
+  #updActions { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); }
+  #updActions button { min-height:44px; white-space:normal; }
+  #updApply { grid-column:1 / -1; }
+  #hdr.on-updates #phone { min-width:0; padding-inline:5px; }
+  #hdr.on-updates #langSel { width:76px; }
+}
 .upd-top:disabled { opacity: .6; cursor: default; }
 @media (max-width: 700px) { .upd-top .lbl { display: none; } .upd-top .ico.m { margin-inline-end: 0; } }
 
@@ -2021,10 +2043,11 @@ main .card { box-shadow:none; border:1px solid var(--line); border-radius:16px; 
       </div>
       <div class="card" data-status="updates.auto" data-area="system">
         <h3 data-i18n="s.updates.title">Updates</h3>
-        <div class="row" style="margin-bottom:8px"><label class="switch"><input type="checkbox" data-bind="updates.auto"><span></span></label> <span data-i18n="s.updates.auto">Install new releases automatically</span></div>
+        <div class="row" style="margin-bottom:8px"><label class="switch"><input type="checkbox" data-bind="updates.auto" aria-labelledby="updAutoLabel"><span></span></label> <span id="updAutoLabel" data-i18n="s.updates.auto">Install new releases automatically</span></div>
         <p class="hint" style="margin:0 0 12px"><span data-i18n="s.upd.checksBefore">Checks</span> <span id="updRepo"></span> <span data-i18n="s.upd.checksAfter">on GitHub every 6 hours. The phone app is installed over USB without a prompt on the phone; the agent replaces its own files and restarts.</span></p>
         <dl id="updInfo"></dl>
-        <div class="row" style="margin-top:12px"><button class="btn" id="updCheck" data-i18n="s.updates.check">Check now</button><button class="btn" id="updChangelog" data-i18n="s.updates.changelog">See changelog</button><button class="btn primary" id="updApply" hidden data-i18n="s.updates.apply">Update now</button><span class="hint" id="updState"></span></div>
+        <div class="row" id="updActions"><button class="btn" id="updCheck" data-i18n="s.updates.check">Check now</button><button class="btn" id="updChangelog" data-i18n="s.updates.changelog">See changelog</button><button class="btn primary" id="updApply" hidden data-i18n="s.updates.apply">Update now</button></div>
+        <span class="hint" id="updState" role="status" aria-live="polite"></span>
       </div>
     </section>
 
@@ -8441,13 +8464,19 @@ $('openPhone').onclick = async () => {
   } else toast(t('s.js.openingPanel'));
 };
 $('cityBtn').onclick = searchCity;
+let updateAction = '';
+function updateMessage(message, problem = false) {
+  $('updState').classList.toggle('problem', problem);
+  $('updState').textContent = message;
+}
 function renderUpdate(u) {
   const s = u.status;
   $('updRepo').textContent = cfg.updates?.repo || 'ersinkoc/phonebox';
   const line = (k, v) => [h('dt', {}, k), h('dd', {}, v)];
+  const current = v => !s.error && s.state === 'idle' && s.latest && s.latest === v ? ' ' + t('s.adv.upToDate') : '';
   $('updInfo').replaceChildren(
-    ...line(t('s.adv.agent'), s.agentVersion + (s.agentUpdate ? ` → ${s.latest}` : ' ' + t('s.adv.upToDate')) + (u.installed ? '' : ' · ' + t('s.adv.notInstalledCopy'))),
-    ...line(t('s.adv.phoneApp'), s.appVersion ? s.appVersion + (s.appUpdate ? ` → ${s.latest} ` + t('s.adv.needsUsb') : ' ' + t('s.adv.upToDate')) : t('s.adv.notSeenYet')),
+    ...line(t('s.adv.agent'), s.agentVersion + (s.agentUpdate ? ` → ${s.latest}` : current(s.agentVersion)) + (u.installed ? '' : ' · ' + t('s.adv.notInstalledCopy'))),
+    ...line(t('s.adv.phoneApp'), s.appVersion ? s.appVersion + (s.appUpdate ? ` → ${s.latest} ` + t('s.adv.needsUsb') : current(s.appVersion)) : t('s.adv.notSeenYet')),
     ...line(t('s.adv.latestRelease'), s.latest ? s.latest : '—'),
     ...line(t('s.adv.lastCheck'), s.lastCheck ? new Date(s.lastCheck).toLocaleString() : t('s.adv.notYet')));
   // a copy outside the installed folder never updates itself (the line above says so): no button that does nothing (#497)
@@ -8456,43 +8485,48 @@ function renderUpdate(u) {
   // the same update, in the header: it is the one thing on this page that changes the agent itself
   const top = $('updTop'), busy = !!s.state && s.state !== 'idle' && s.state !== 'checking';
   top.hidden = !(agentUpdate || s.appUpdate);
-  top.disabled = busy;
+  top.disabled = $('updApply').disabled = $('updCheck').disabled = !!updateAction || busy || s.state === 'checking';
   const label = busy ? t('s.updTop.busy') : t('s.updTop', { v: s.latest });
   top.replaceChildren(icon('download', 'm'), h('span', { class: 'lbl' }, label));
   top.setAttribute('aria-label', label);
   top.title = [agentUpdate && `${t('s.adv.agent')}: ${s.agentVersion} → ${s.latest}`,
     s.appUpdate && `${t('s.adv.phoneApp')}: ${s.appVersion} → ${s.latest}`].filter(Boolean).join('\n');
-  $('updState').textContent = s.error ? s.error : s.state !== 'idle' ? s.state + '…' : '';
+  if (!updateAction) updateMessage(s.error || (busy ? t('s.updTop.busy') : s.state === 'checking' ? t('w.loading') : ''), !!s.error);
 }
-$('updCheck').onclick = async () => {
-  $('updState').textContent = 'checking…';
-  await fetch('/api/update/check', { method: 'POST' });
-  loadInfo();
-};
-$('updTop').onclick = () => {
-  // the agent restarts when it updates: unsaved changes would be lost
-  if (!$('save').disabled) { toast(t('s.js.saveFirst'), true); return; }
-  $('updApply').onclick();
-};
-let updateRun = 0; // a newer click's wait owns the toast
-$('updApply').onclick = async () => {
-  const run = ++updateRun;
-  await fetch('/api/update/apply', { method: 'POST' });
-  toast(t('s.js.updating'));
-  // why nothing was installed: the card is far down General, and the header button is on every section. Apply answers
-  // before the run is over, and an earlier failure stays in status.error until a retry succeeds, so wait for the end.
-  // No limit on a run that is still going: every download and install in it has its own time limit, so it ends. Only an
-  // agent that stays unreachable (it did not come back after a restart) ends the wait.
-  for (let misses = 0; misses < 30;) {
-    await new Promise((r) => setTimeout(r, 1000));
-    let status;
-    try { ({ status } = await (await fetch('/api/update')).json()); misses = 0; } catch (_) { misses++; continue; } // the agent is restarting
-    if (status.state !== 'idle' && status.state !== 'restarting') continue;
-    await loadInfo();
-    if (status.error && run === updateRun) toast(status.error, true);
-    return;
+async function runUpdate(action) {
+  if (updateAction) return;
+  if (action === 'apply' && !$('save').disabled) { toast(t('s.js.saveFirst'), true); return; }
+  updateAction = action;
+  const buttons = ['updTop', 'updApply', 'updCheck'].map(id => $(id));
+  buttons.forEach(button => { button.disabled = true; });
+  updateMessage(action === 'check' ? t('w.loading') : t('s.updTop.busy'));
+  try {
+    const res = await fetch('/api/update/' + action, { method: 'POST' });
+    if (!res.ok) throw new Error();
+    if (action === 'apply') {
+      toast(t('s.js.updating'));
+      // A launchd restart briefly drops the connection. Wait for the new agent,
+      // not merely the old one announcing that it will restart.
+      for (let misses = 0; ; ) {
+        await new Promise(r => setTimeout(r, 1000));
+        let status;
+        try { ({ status } = await (await fetch('/api/update')).json()); misses = 0; }
+        catch (_) { if (++misses >= 40) throw new Error(); continue; }
+        if (status.state !== 'idle') continue;
+        if (status.error) toast(status.error, true);
+        break;
+      }
+    }
+    updateAction = '';
+    renderUpdate(await (await fetch('/api/update')).json());
+  } catch (_) {
+    updateAction = '';
+    buttons.forEach(button => { button.disabled = false; });
+    updateMessage(t('s.phoneMic.setupFailed'), true);
   }
-};
+}
+$('updCheck').onclick = () => runUpdate('check');
+$('updTop').onclick = $('updApply').onclick = () => runUpdate('apply');
 // Release notes Markdown (#1090): lists, paragraphs, headings, bold, italic, code and links. The notes come from
 // GitHub, so everything is built from text nodes, and only https addresses become links.
 const httpsUrl = (u) => { try { const url = new URL(u); return url.protocol === 'https:' ? url.href : null; } catch (_) { return null; } };
@@ -9589,6 +9623,7 @@ document.addEventListener('keydown', () => { keyboardNavigation = true; }, true)
 document.addEventListener('pointerdown', () => { keyboardNavigation = false; }, true);
 function route({ keepView = false } = {}) {
   const r = currentRoute();
+  $('hdr').classList.toggle('on-updates', r.slug === 'updates');
   const focused = !r.legacy && r.area !== 'layout';
   const id = r.legacy || (focused ? 'general' : 'pages');
   for (const section of document.querySelectorAll('section')) {

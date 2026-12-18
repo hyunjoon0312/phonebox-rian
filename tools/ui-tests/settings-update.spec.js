@@ -116,3 +116,35 @@ test('a run longer than a minute still ends with its error', async ({ page }) =>
   await page.clock.runFor(100_000);
   await expect(page.locator('#toast')).toContainText('The late failure.');
 });
+
+test('an unknown release is not labeled current and a failed check can be retried', async ({ page }) => {
+  await open(page, status({ latest: null, lastCheck: null }));
+  await page.goto('/settings/#s/system/updates');
+  await expect(page.locator('#updInfo')).not.toContainText(/up to date/i);
+  await expect(page.locator('[data-bind="updates.auto"]')).toHaveAccessibleName(/automatically/i);
+  await page.evaluate(() => {
+    const original = window.fetch;
+    window.fetch = (url, args) => url === '/api/update/check' ? Promise.reject(new Error()) : original(url, args);
+  });
+  await page.locator('#updCheck').click();
+  await expect(page.locator('#updState')).toContainText('Could not reach');
+  await expect(page.locator('#updCheck')).toBeEnabled();
+});
+
+test('the card also protects unsaved changes and keeps the check button in place', async ({ page }) => {
+  await page.setViewportSize({ width: 768, height: 900 });
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await open(page, status({ latest: null }));
+  await page.goto('/settings/#s/system/updates');
+  const check = page.locator('#updCheck');
+  await expect(check).toBeVisible();
+  const before = await check.boundingBox();
+  await page.evaluate(() => { window.updateStatus.latest = '0.9.23'; window.updateStatus.agentUpdate = true; return loadInfo(); });
+  expect((await check.boundingBox()).y).toBeCloseTo(before.y, 0);
+  await page.locator('[data-bind="updates.auto"]').focus();
+  await page.keyboard.press('Space');
+  await expect(page.locator('#save')).toBeEnabled();
+  await page.locator('#updApply').click();
+  await expect(page.locator('#toast')).toContainText('Save your changes first');
+  expect(await page.evaluate(() => window.applied)).toBe(0);
+});

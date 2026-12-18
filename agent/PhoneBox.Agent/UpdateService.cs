@@ -28,9 +28,11 @@ public sealed class UpdateService(ConfigStore cfg, AdbReverse adb, IHostApplicat
     private readonly HttpClient _http = new() { Timeout = TimeSpan.FromMinutes(5) };
     private readonly SemaphoreSlim _gate = new(1, 1);
 
-    private Release? _latest;
+    private volatile Release? _latest;
+    private volatile string? _olderAndroid;
     private long? _lastCheck;
-    private string _state = "idle";
+    private volatile string _state = "idle";
+    private DateTime _macStarted;
     private string? _error;
     // phones whose app update failed for _phoneRetryFor; kept apart from AppVersion, which any phone's request sets
     private volatile string[] _phoneRetry = [];
@@ -87,13 +89,16 @@ public sealed class UpdateService(ConfigStore cfg, AdbReverse adb, IHostApplicat
         // name as before: a failed phone keeps the update pending while it is away
         && _phoneRetry.Any(id => adb.AllDevices.Where(d => adb.StableIdOf(d) == id).DefaultIfEmpty(id).Any(adb.UsesDevice));
 
+    private const string MacFailed = "The last Mac installation did not finish. Check the installer log and retry manually.";
+
     public UpdateStatus Status(bool includeAndroid = true)
     {
-        var latest = _latest?.Version;
-        var appVersion = includeAndroid ? AppVersion : null;
+        var release = _latest;
+        var latest = release?.Version;
+        var appVersion = includeAndroid ? _olderAndroid ?? AppVersion : null;
         return new UpdateStatus(AppPaths.Version, appVersion, latest, _latest?.Url,
-            latest is not null && Newer(latest, AppPaths.Version) && (RunningInBundle ? _latest!.AgentDmg : _latest!.AgentZip) is not null,
-            includeAndroid && latest is not null && _latest!.Apk is not null
+            latest is not null && Newer(latest, AppPaths.Version) && (RunningInBundle ? release!.AgentDmg : release!.AgentZip) is not null,
+            includeAndroid && latest is not null && release!.Apk is not null
                 && (appVersion is not null && Newer(latest, appVersion) || PhoneRetryPending),
             _lastCheck, _state, _error);
     }
@@ -109,7 +114,20 @@ public sealed class UpdateService(ConfigStore cfg, AdbReverse adb, IHostApplicat
         var nextCheck = DateTime.MinValue;
         while (!ct.IsCancellationRequested)
         {
-            if (DateTime.UtcNow >= nextCheck)
+            if (_state == "restarting" && _latest is { Signature: not null } pending)
+            {
+                // A launchd job can exit before the installer writes its failure signal.
+                if (Clock() - _macStarted < TimeSpan.FromMinutes(5)
+                    && !File.Exists(Path.ChangeExtension(RianUpdate.Marker(DownloadsDir, pending.Version), ".failed")))
+                {
+                    await Task.Delay(TimeSpan.FromSeconds(2), ct);
+                    continue;
+                }
+                _state = "idle";
+                _error = MacFailed;
+            }
+            var checking = DateTime.UtcNow >= nextCheck;
+            if (checking)
             {
                 await CheckAsync(ct);
                 // a failed check (GitHub answering 504 now and then) is retried soon instead of in 6 hours
@@ -117,17 +135,46 @@ public sealed class UpdateService(ConfigStore cfg, AdbReverse adb, IHostApplicat
             }
             // an automatic agent update goes first: an APK download holds the same gate for minutes and must not
             // hold up the agent's own update when no phone is waiting on it (#1274)
-            if (cfg.Get().Updates.Auto) await ApplyAsync(ct, automatic: true);
+            if (cfg.Get().Updates.Auto)
+            {
+                if (!checking) await FindOlderAndroidAsync(ct);
+                await ApplyAsync(ct, automatic: true);
+            }
             if (Status().AppUpdate) await PrefetchPhoneApkAsync(ct);
-            await Task.Delay(TimeSpan.FromMinutes(1), ct);
+            await Task.Delay(TimeSpan.FromSeconds(_state == "restarting" ? 2 : 60), ct);
         }
     }
 
     public async Task CheckAsync(CancellationToken ct = default)
     {
         await _gate.WaitAsync(ct);
-        try { await CheckCoreAsync(ct); }
+        try
+        {
+            if (_state == "restarting") return;
+            await CheckCoreAsync(ct);
+            await FindOlderAndroidAsync(ct);
+        }
         finally { _gate.Release(); }
+    }
+
+    // AppVersion is the last Android request, which can be a different, newer
+    // phone over Wi-Fi. Check the selected ADB devices independently as well.
+    private async Task FindOlderAndroidAsync(CancellationToken ct)
+    {
+        string? older = null;
+        if (_latest is { Signature: not null } release && adb.Connected
+            && AdbReverse.FindAdb(cfg.Get().AdbPath) is { } exe)
+        {
+            foreach (var serial in adb.DeviceList)
+            {
+                if (!RianUpdate.Physical(serial) || !adb.UsesDevice(serial) || await ForegroundUserAsync(exe, serial, ct) is not { } user) continue;
+                var dump = await InstalledDumpAsync(exe, serial, ct);
+                if (AppInstalledFor(dump, user) != true) continue;
+                var version = System.Text.RegularExpressions.Regex.Match(dump, @"versionName=(\S+)").Groups[1].Value;
+                if (Newer(release.Version, version) && (older is null || Newer(older, version))) older = version;
+            }
+        }
+        _olderAndroid = older;
     }
 
     /// <summary>The check itself; the caller holds <see cref="_gate"/> (it is not reentrant).</summary>
@@ -136,20 +183,23 @@ public sealed class UpdateService(ConfigStore cfg, AdbReverse adb, IHostApplicat
         try
         {
             _state = "checking";
-            var repo = cfg.Get().Updates.Repo;
+            var repo = cfg.Get().Updates.Repo.Trim().TrimEnd('/');
             using var doc = JsonDocument.Parse(await ApiStringAsync($"https://api.github.com/repos/{repo}/releases/latest", ct));
             var r = doc.RootElement;
             foreach (var a in r.GetProperty("assets").EnumerateArray())
                 if (a.GetProperty("browser_download_url").GetString() is { } url && a.TryGetProperty("url", out var api) && api.GetString() is { } apiUrl)
                     _apiUrls[url] = apiUrl;
-            _latest = SelectAssets(r, AppPaths.Rid);
+            _latest = RianUpdate.IsFeed(repo) ? RianUpdate.Select(r, AppPaths.Rid) : SelectAssets(r, AppPaths.Rid);
             _lastCheck = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
-            _error = null;
+            _error = _latest.Signature is not null && File.Exists(RianUpdate.Marker(DownloadsDir, _latest.Version))
+                && Newer(_latest.Version, AppPaths.Version)
+                ? MacFailed : null;
             _state = "idle";
         }
         catch (OperationCanceledException) when (ct.IsCancellationRequested) { throw; }
         catch (Exception ex)
         {
+            if (RianUpdate.IsFeed(cfg.Get().Updates.Repo)) _latest = null;
             _error = "Update check failed: " + ex.Message;
             _state = "idle";
         }
@@ -169,10 +219,12 @@ public sealed class UpdateService(ConfigStore cfg, AdbReverse adb, IHostApplicat
         {
             // the agent was just replaced and is restarting: this (old) process still sees the update as pending,
             // and a second swap would trip over its own files
-            if (_state == "restarting") return;
+            if (_state == "restarting" || _latest is null) return;
+            if (_latest.Signature is not null && !RianUpdate.IsFeed(cfg.Get().Updates.Repo)) return;
+            s = Status();
             var attempted = false;
             var failed = false;
-            if (s.AppUpdate && adb.Connected)
+            if (s.AppUpdate && adb.Connected && (_latest.Signature is null || adb.DeviceList.Any(RianUpdate.Physical)))
             {
                 attempted = true;
                 // a phone that refuses the app must not keep the agent itself from updating
@@ -201,7 +253,16 @@ public sealed class UpdateService(ConfigStore cfg, AdbReverse adb, IHostApplicat
             if (s.AgentUpdate && CanUpdateAgent && !(automatic && RunningInBundle && _bundleFailedVersion is { } failed1 && failed1 == _latest?.Version))
             {
                 attempted = true;
-                if (RunningInBundle) await UpdateBundleAsync(ct);
+                if (_latest is { Signature: not null } rian)
+                {
+                    if (automatic && File.Exists(RianUpdate.Marker(DownloadsDir, rian.Version))) return;
+                    _state = "updating agent";
+                    var zip = await VerifiedDownloadAsync(rian.AgentZip!, $"Rian-{rian.Version}.zip", ct, requireSums: true);
+                    await RianUpdate.StartAsync(zip, DownloadsDir, rian.Version, ct);
+                    _macStarted = Clock();
+                    _state = "restarting";
+                }
+                else if (RunningInBundle) await UpdateBundleAsync(ct);
                 else await UpdateAgentAsync(ct);
             }
             // A phone still waiting for its retry (unplugged during this round, so nothing was installed on it) keeps the
@@ -414,10 +475,11 @@ public sealed class UpdateService(ConfigStore cfg, AdbReverse adb, IHostApplicat
         if (!automatic) _state = "updating phone app";
         // decided before the download: a phone that already has the new app can report it while the APK downloads,
         // and must not turn this into a retry that skips the phones that never got it
-        var appCurrent = AppVersion is not null && !Newer(_latest!.Version, AppVersion);
+        var appCurrent = _olderAndroid is null && AppVersion is not null && !Newer(_latest!.Version, AppVersion);
         var apk = await VerifiedDownloadAsync(_latest!.Apk!, $"PhoneBox-{_latest.Version}.apk", ct);
         var adbExe = AdbReverse.FindAdb(cfg.Get().AdbPath) ?? throw new InvalidOperationException("adb not found");
-        var connected = adb.Devices.Split(", ", StringSplitOptions.RemoveEmptyEntries);
+        var connected = adb.DeviceList;
+        if (_latest.Signature is not null) connected = connected.Where(RianUpdate.Physical).ToArray();
         var retry = _phoneRetryFor == _latest.Version ? _phoneRetry : [];
         // kept by each phone's stable name (a remembered phone's serial number), so a Wi-Fi phone on a new port is still due
         var targets = PhoneTargets(connected, appCurrent, retry, adb.StableIdOf);
@@ -521,7 +583,7 @@ public sealed class UpdateService(ConfigStore cfg, AdbReverse adb, IHostApplicat
         // thrown: Failed has logged it once, and the caller would log it again every minute.
         if (failed.Count > 0) return "phone update failed on " + string.Join("; ", failed.Select(f => $"{f.Serial}: {f.Why}"));
         // only a phone that has the new app now says the app is current: a skipped one changes nothing
-        if (updated > 0) AppVersion = _latest.Version;
+        if (updated > 0) { AppVersion = _latest.Version; _olderAndroid = null; }
         return updated == 0 && withoutApp.Count > 0
             ? $"The phone app was not updated: {string.Join(", ", withoutApp)} {(withoutApp.Count == 1 ? "does" : "do")} not have it. "
               + "An update only replaces an installed app; Settings › General › Install the phone app installs it."
@@ -875,7 +937,12 @@ public sealed class UpdateService(ConfigStore cfg, AdbReverse adb, IHostApplicat
                     try { File.Delete(f); } catch { }
             if (Directory.Exists(Downloads))
                 foreach (var f in Directory.EnumerateFileSystemEntries(Downloads).Where(f => File.GetLastWriteTimeUtc(f) < DateTime.UtcNow.AddDays(-7)))
+                {
+                    // A failed version stays blocked even when cached downloads expire.
+                    if (Path.GetFileName(f).StartsWith("rian-", StringComparison.Ordinal) &&
+                        f.EndsWith(".pending", StringComparison.Ordinal)) continue;
                     try { if (Directory.Exists(f)) Directory.Delete(f, true); else File.Delete(f); } catch { }
+                }
         }
         catch { }
     }
@@ -941,7 +1008,7 @@ public sealed class UpdateService(ConfigStore cfg, AdbReverse adb, IHostApplicat
     /// <returns>Null when GitHub could not be read (the reason is logged).</returns>
     internal async Task<Changelog?> ChangelogAsync(bool includeAndroid, CancellationToken ct = default)
     {
-        var repo = cfg.Get().Updates.Repo;
+        var repo = cfg.Get().Updates.Repo.Trim().TrimEnd('/');
         var from = ChangelogFrom(AppPaths.Version, includeAndroid ? AppVersion : null);
         try
         {
@@ -952,7 +1019,7 @@ public sealed class UpdateService(ConfigStore cfg, AdbReverse adb, IHostApplicat
             if (_changelog is { } cached && cached.Key == key) return cached.Value;
             // the raw media type: the JSON one leaves out the content of a file over 1 MB (up to 100 MB this way)
             var text = (await ApiStringAsync(
-                $"https://api.github.com/repos/{repo}/contents/CHANGELOG.md?ref={Uri.EscapeDataString("v" + latest)}", ct,
+                $"https://api.github.com/repos/{repo}/contents/CHANGELOG.md?ref={Uri.EscapeDataString((RianUpdate.IsFeed(repo) ? "rian-v" : "v") + latest)}", ct,
                 RawMediaType, MaxChangelogBytes)).TrimStart('\uFEFF');
             var result = ChangelogBetween(text, repo, from, latest);
             log.LogInformation("changelog read from {Repo}: {Count} versions after {From} up to {Latest}", repo, result.Releases.Length, from, latest);
@@ -974,6 +1041,7 @@ public sealed class UpdateService(ConfigStore cfg, AdbReverse adb, IHostApplicat
     /// </summary>
     internal static Changelog ChangelogBetween(string changelog, string repo, string from, string latest)
     {
+        var prefix = RianUpdate.IsFeed(repo) ? "rian-v" : "v";
         var urlOk = System.Text.RegularExpressions.Regex.IsMatch(repo, "^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$");
         var all = new List<ChangelogRelease>();
         string? version = null, date = null;
@@ -985,7 +1053,7 @@ public sealed class UpdateService(ConfigStore cfg, AdbReverse adb, IHostApplicat
             if (version is not null)
             {
                 var notes = string.Join("\n", lines.SkipWhile(string.IsNullOrWhiteSpace).Reverse().SkipWhile(string.IsNullOrWhiteSpace).Reverse());
-                all.Add(new(version, date, urlOk ? $"https://github.com/{repo}/releases/tag/v{version}" : null, Cut(notes)));
+                all.Add(new(version, date, urlOk ? $"https://github.com/{repo}/releases/tag/{prefix}{version}" : null, Cut(notes)));
             }
             lines.Clear();
             var fields = line.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries);
@@ -996,7 +1064,7 @@ public sealed class UpdateService(ConfigStore cfg, AdbReverse adb, IHostApplicat
         all.Sort((a, b) => Version.Parse(b.Version).CompareTo(Version.Parse(a.Version)));
         var newer = all.Where(r => Newer(r.Version, from) && !Newer(r.Version, latest)).ToArray();
         var shown = newer.Length > 0 ? newer.Take(MaxSections).ToArray() : all.Where(r => r.Version == latest).Take(1).ToArray();
-        if (urlOk) shown = [.. shown.Select(r => r with { Notes = AbsoluteLinks(r.Notes, $"https://github.com/{repo}/blob/v{latest}/") })];
+        if (urlOk) shown = [.. shown.Select(r => r with { Notes = AbsoluteLinks(r.Notes, $"https://github.com/{repo}/blob/{prefix}{latest}/") })];
         return new(from, latest, shown, newer.Length > shown.Length, urlOk ? $"https://github.com/{repo}/releases" : null);
 
         // a link relative to the repo root ([QNAP](docs/QNAP.md), [x](#anchor)) points at the file at the tag read
@@ -1027,7 +1095,7 @@ public sealed class UpdateService(ConfigStore cfg, AdbReverse adb, IHostApplicat
         return result.Output + result.Error;
     }
 
-    internal sealed record Release(string Version, string? Url, string? Apk, string? AgentZip, string? Sums, string? AgentDmg = null);
+    internal sealed record Release(string Version, string? Url, string? Apk, string? AgentZip, string? Sums, string? AgentDmg = null, string? Signature = null);
 
     /// <summary>
     /// The phone app, this machine's agent zip and disk image and the checksum file of a GitHub release
@@ -1238,12 +1306,28 @@ public sealed class UpdateService(ConfigStore cfg, AdbReverse adb, IHostApplicat
             return await DownloadAsync(url, localName, ct);
         }
         var asset = AssetName(url);
-        var sumsName = AssetName(release.Sums);
+        var sumsName = release.Signature is null ? AssetName(release.Sums) : $"Rian-{release.Version}.sha256";
         string? expected = null;
         for (var attempt = 0; attempt < 2 && expected is null; attempt++)
         {
             var sumsPath = await DownloadAsync(release.Sums, sumsName, ct);
-            expected = ExpectedSha256(await File.ReadAllTextAsync(sumsPath, ct), asset);
+            if (release.Signature is { } signature)
+            {
+                var sig = await DownloadAsync(signature, $"Rian-{release.Version}.sig", ct);
+                using var key = RianUpdate.PublicKey();
+                try
+                {
+                    expected = RianUpdate.Verify(release.Version, await File.ReadAllBytesAsync(sumsPath, ct),
+                        await File.ReadAllBytesAsync(sig, ct), asset, key);
+                }
+                catch (InvalidDataException)
+                {
+                    File.Delete(sumsPath);
+                    File.Delete(sig);
+                    if (attempt == 1) throw;
+                }
+            }
+            else expected = ExpectedSha256(await File.ReadAllTextAsync(sumsPath, ct), asset);
             if (expected is null) File.Delete(sumsPath); // not a listing, or an older copy: fetch it again
         }
         if (expected is null) throw new InvalidOperationException($"{asset} is not listed in {sumsName}; the update was not installed");

@@ -273,7 +273,7 @@ b47da3d09583268d7bacef2d4375555313bf455af8a3ab16fd4d7ee95082826e  PhoneBoxAgent-
             }
 
             var cfgPath = Path.Combine(dir, "config.json");
-            File.WriteAllText(cfgPath, JsonSerializer.Serialize(new { adbPath = fakeAdb, updates = new { auto = false } }));
+            File.WriteAllText(cfgPath, JsonSerializer.Serialize(new { adbPath = fakeAdb, updates = new { auto = false, repo = "fixtures/upstream" } }));
             var cfg = new ConfigStore(cfgPath);
             var adb = new AdbReverse(cfg, NullLogger<AdbReverse>.Instance);
             var devicesField = typeof(AdbReverse).GetField("_devices", BindingFlags.Instance | BindingFlags.NonPublic)!;
@@ -426,7 +426,7 @@ b47da3d09583268d7bacef2d4375555313bf455af8a3ab16fd4d7ee95082826e  PhoneBoxAgent-
             string[] Installed() => File.Exists(installs) ? File.ReadAllLines(installs).Select(l => l.Trim()).Where(l => l.Length > 0).ToArray() : [];
 
             var cfgPath = Path.Combine(dir, "config.json");
-            File.WriteAllText(cfgPath, JsonSerializer.Serialize(new { adbPath = fakeAdb, updates = new { auto = false } }));
+            File.WriteAllText(cfgPath, JsonSerializer.Serialize(new { adbPath = fakeAdb, updates = new { auto = false, repo = "fixtures/upstream" } }));
             var cfg = new ConfigStore(cfgPath);
             var adb = new AdbReverse(cfg, NullLogger<AdbReverse>.Instance);
             var devicesField = typeof(AdbReverse).GetField("_devices", BindingFlags.Instance | BindingFlags.NonPublic)!;
@@ -505,7 +505,7 @@ b47da3d09583268d7bacef2d4375555313bf455af8a3ab16fd4d7ee95082826e  PhoneBoxAgent-
         try
         {
             var cfgPath = Path.Combine(dir, "config.json");
-            File.WriteAllText(cfgPath, JsonSerializer.Serialize(new { updates = new { auto = false } }));
+            File.WriteAllText(cfgPath, JsonSerializer.Serialize(new { updates = new { auto = false, repo = "fixtures/upstream" } }));
             var cfg = new ConfigStore(cfgPath);
             using var adb = new AdbReverse(cfg, NullLogger<AdbReverse>.Instance); // not started: adb sees no phone
             var ver = AppPaths.Version;
@@ -571,7 +571,7 @@ b47da3d09583268d7bacef2d4375555313bf455af8a3ab16fd4d7ee95082826e  PhoneBoxAgent-
                 File.SetUnixFileMode(fakeAdb, (UnixFileMode)0b111_101_101);
             }
             var cfgPath = Path.Combine(dir, "config.json");
-            File.WriteAllText(cfgPath, JsonSerializer.Serialize(new { adbPath = fakeAdb, updates = new { auto = false } }));
+            File.WriteAllText(cfgPath, JsonSerializer.Serialize(new { adbPath = fakeAdb, updates = new { auto = false, repo = "fixtures/upstream" } }));
             var cfg = new ConfigStore(cfgPath);
             var adb = new AdbReverse(cfg, NullLogger<AdbReverse>.Instance);
             typeof(AdbReverse).GetField("_devices", BindingFlags.Instance | BindingFlags.NonPublic)!.SetValue(adb, new[] { "SER1" });

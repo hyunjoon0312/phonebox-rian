@@ -55,7 +55,12 @@ esac
 ''')
         for name in ('codesign', 'open'):
             self.script(self.bin / name, 'exit 0')
-        self.script(self.bin / 'curl', 'printf "%s" "${BODY:-verified}" > "${!#}"')
+        self.script(self.bin / 'curl', """
+case "${!#}" in
+    */status.json) printf '%s' '{"status":{"agentVersion":"1.2.3"}}' > "${!#}" ;;
+    *) printf "%s" "${BODY:-verified}" > "${!#}" ;;
+esac
+""")
         self.script(self.home / 'Library/Android/sdk/platform-tools/adb', '''
 echo "$*" >> "$HOME/adb.calls"
 case "$*" in
@@ -114,6 +119,30 @@ esac
         self.assertEqual(self.plist.read_bytes(), original)
         self.assertTrue((self.home / 'active').exists())
         self.assertFalse((self.base / '.installing').exists())
+
+    def test_background_update(self):
+        self.invoke(1, '--update', '1.2.3', ok=False)
+        self.invoke(1)
+        (self.base / 'updates').mkdir()
+        marker = self.base / 'updates/rian-1.2.3.pending'
+        marker.touch()
+        for name in ('config.json', 'config.json.bak', 'lan-cert.pfx'):
+            (self.base / name).write_text('keep')
+        self.invoke(1, '--update', '1.2.3')
+        self.assertFalse(marker.exists())
+        for name in ('config.json', 'config.json.bak', 'lan-cert.pfx'):
+            self.assertEqual((self.base / name).read_text(), 'keep')
+
+    def test_wrong_version_rolls_back(self):
+        self.invoke(1)
+        self.agent.write_text('original')
+        (self.base / 'updates').mkdir()
+        marker = self.base / 'updates/rian-2.0.0.pending'
+        marker.touch()
+        self.invoke(1, '--update', '2.0.0', ok=False)
+        self.assertTrue(marker.exists())
+        self.assertEqual(self.agent.read_text(), 'original')
+        self.assertTrue((self.home / 'active').exists())
 
     def test_corrupt_payload(self):
         (self.kit / 'Mac/default.json').write_text('changed')

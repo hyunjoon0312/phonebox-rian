@@ -355,7 +355,7 @@ public class UpdatePhoneBackoffTests
                 File.SetUnixFileMode(fakeAdb, (UnixFileMode)0b111_101_101);
             }
             var cfgPath = Path.Combine(_dir, "config.json");
-            File.WriteAllText(cfgPath, JsonSerializer.Serialize(new { adbPath = fakeAdb, deviceSerial, updates = new { auto = false } }));
+            File.WriteAllText(cfgPath, JsonSerializer.Serialize(new { adbPath = fakeAdb, deviceSerial, updates = new { auto = false, repo = "fixtures/upstream" } }));
             var cfg = new ConfigStore(cfgPath);
             Adb = new AdbReverse(cfg, NullLogger<AdbReverse>.Instance);
 

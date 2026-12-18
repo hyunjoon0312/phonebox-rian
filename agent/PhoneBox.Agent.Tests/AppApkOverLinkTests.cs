@@ -52,7 +52,7 @@ public class AppApkOverLinkTests
     {
         Directory.CreateDirectory(dir);
         var cfgPath = Path.Combine(dir, "config.json");
-        File.WriteAllText(cfgPath, JsonSerializer.Serialize(new { updates = new { auto = false } }));
+        File.WriteAllText(cfgPath, JsonSerializer.Serialize(new { updates = new { auto = false, repo = "fixtures/upstream" } }));
         var cfg = new ConfigStore(cfgPath);
         var adb = new AdbReverse(cfg, NullLogger<AdbReverse>.Instance);
         var svc = new UpdateService(cfg, adb, new UpdateChecksumTests.NoopLifetime(), NullLogger<UpdateService>.Instance)

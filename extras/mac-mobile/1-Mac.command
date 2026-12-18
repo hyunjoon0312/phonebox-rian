@@ -1,6 +1,13 @@
 #!/bin/bash
 set -euo pipefail
 cd "$(dirname "$0")"
+# A signed update is a separate launchd job. It must not open a browser,
+# or keep retrying a package that rolled back after a failed health check.
+expected=""
+if [[ $# == 2 && $1 == --update && $2 =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+    expected=$2
+    shift 2
+fi
 source ./common.sh
 find_agent
 label=net.oxog.phonebox.agent
@@ -41,6 +48,9 @@ if running; then
     active=1
 elif grep -q '^problem=in-use' "$tmp/port"; then
     fail "$port 포트를 사용하는 앱을 종료하고 다시 실행하세요."
+fi
+if [[ -n $expected ]]; then
+    (( active )) && [[ -f "$base/config.json" ]] || fail "기존 서비스와 설정을 확인하세요."
 fi
 echo "Mac $arch · 설정 $url"
 if (( check )); then exit 0; fi
@@ -117,7 +127,15 @@ for i in {1..40}; do
     sleep 0.5
 done
 [[ -s "$tmp/info" ]] && running || fail "서비스를 시작할 수 없습니다."
+if [[ -n $expected ]]; then
+    fetch api/update status.json
+    [[ $(plutil -extract status.agentVersion raw "$tmp/status.json") == "$expected" ]] || fail "예상한 버전과 다릅니다."
+fi
 for file in main.js style.css i18n.js locale-ko.js; do fetch "panel/$file" "$file"; done
 (cd "$tmp" && shasum -a 256 -c "$kit/Mac/panel.sha256" >/dev/null) || fail "실행 중인 패널 버전이 다릅니다."
 echo "설치 완료 · $url"
-open "$url" || true
+if [[ -n $expected ]]; then
+    rm -f "$base/updates/rian-$expected.pending"
+else
+    open "$url" || true
+fi
