@@ -3878,7 +3878,7 @@ body[data-theme="white"] .sess.waiting .sess-meta, body.e-ink .sess.waiting .ses
   border: 1px solid var(--line); background: var(--tile-card);
   font-size: clamp(14px, 4.8cqmin, 19px);
 }
-.orca-widget .work-meta, .orca-widget .orca-extra, .orca-widget .work-tools button:not([aria-pressed=true]) {
+.orca-widget .orca-extra, .orca-widget .work-tools button:not([aria-pressed=true]) {
   color: color-mix(in srgb, var(--text) 48%, var(--muted));
 }
 @container (min-width: 462px) and (max-width: 559px) {
@@ -3888,16 +3888,12 @@ body[data-theme="white"] .sess.waiting .sess-meta, body.e-ink .sess.waiting .ses
 .orca-widget .closed button:first-child { border-style: dashed; }
 .orca-widget .work-entry button:disabled:not([aria-busy=true]) { opacity: .72; }
 .orca-widget .work-entry strong {
-  font-weight: 500;
+  font-weight: 400; color: color-mix(in srgb, var(--text) 75%, var(--muted));
   white-space: normal; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2;
-  line-height: 1.35; overflow-wrap: anywhere; word-break: keep-all;
+  line-height: 1.25; overflow-wrap: anywhere; word-break: keep-all;
 }
 .orca-line, .orca-extra { display: flex; align-items: center; gap: 6px; }
-.orca-line .work-meta { flex: 1; }
-.orca-line .work-status {
-  font-weight: 550; max-width: 60%; padding: 2px 5px; border-radius: 5px;
-  background: color-mix(in srgb, var(--state-color) 11%, transparent);
-}
+.orca-line .work-status { font-weight: 550; }
 .orca-extra { color: var(--muted); font-size: clamp(12px, 3.6cqmin, 14px); }
 .orca-extra span { color: var(--text); font-weight: 600; }
 .orca-widget:is(.compact, .orca-hub) .orca-page {
@@ -3908,14 +3904,6 @@ body[data-theme="white"] .sess.waiting .sess-meta, body.e-ink .sess.waiting .ses
 .orca-widget.compact .work-rows { display: flex; flex-direction: column; gap: 0; padding: 0; }
 .orca-widget.compact .work-entry { min-height: 0; flex: 1; height: auto; }
 .orca-widget.compact .work-entry + .work-entry { border-top: 1px solid var(--line); }
-.orca-widget.compact .work-entry button:first-child {
-  min-height: 0; padding: 3px 9px; border: 0; border-radius: 0; background: transparent;
-  gap: 3px; font-size: clamp(13px, min(5.5cqw, 8cqmin), 19px);
-}
-.orca-widget.compact .work-entry button:active { background: var(--card-hi); }
-.orca-widget.compact .work-status { padding: 0; background: none; }
-.orca-widget.compact .orca-extra { display: none; }
-.orca-widget.compact .several strong { display: block; white-space: nowrap; }
 .orca-widget.compact .work-rows.split {
   display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); grid-auto-rows: minmax(0,1fr); align-content: stretch;
 }
@@ -3939,16 +3927,6 @@ body[data-theme="white"] .sess.waiting .sess-meta, body.e-ink .sess.waiting .ses
 @container (max-width: 259px) {
   .orca-widget .work-tools b { display: none; }
   .orca-widget .work-tools button:nth-last-child(-n+3) { width: 32px; }
-}
-@container (max-height: 222px) {
-  .orca-widget.compact .several button:first-child { flex-direction: row; align-items: center; gap: 8px; }
-  .orca-widget.compact .several .work-meta { display: none; }
-  .orca-widget.compact .several .work-status { max-width: none; }
-  .orca-widget.compact .several strong { flex: 1; }
-}
-@container (max-width: 164px) {
-  .orca-widget.compact .work-meta { display: none; }
-  .orca-widget.compact .work-status { max-width: 100%; }
 }
 body[data-theme="white"] :is(.work-entry, .orca-count).input { --state-color: #805000; }
 body[data-theme="white"] .work-entry:is(.failed, .ci) { --state-color: #a12d21; }
@@ -4407,20 +4385,8 @@ body[data-theme=white] .tiles .queue-row { --surface: white; --tint: 12%; }
 }
 .orca-widget.compact .work-rows { gap: clamp(4px, 3.6cqmin, 10px); }
 .orca-widget.compact .work-rows .work-entry:nth-child(n) { border: none; }
-.orca-widget.compact .work-entry button:first-child {
-  border-radius: clamp(9px, 7cqmin, 17px); padding-inline: clamp(9px, 5cqmin, 15px);
-}
 @container (min-width: 630px) and (min-height: 238px) {
-  .orca-widget.compact .work-rows.split:has(:nth-child(5)) { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-  .orca-widget.compact .split:has(:nth-child(5)) button:first-child { display: grid; grid-template-rows: auto minmax(0,1fr) auto;
-    grid-template-columns: minmax(0,1fr) auto; align-items: center;
-    gap: 2px; font-size: 17px; padding-block: clamp(6px, 3cqh, 12px); }
-  .orca-widget.compact .split:has(:nth-child(5)) .orca-line { display: contents; }
-  .orca-widget.compact .split:has(:nth-child(5)) .work-meta { grid-area: 3/1/4/-1; font-size: 13px; }
-  .orca-widget.compact .split:has(:nth-child(5)) .work-status { grid-area: 1/1; max-width: 100%; font-size: 13px; }
-  .orca-widget.compact .split:has(:nth-child(5)) .orca-extra { display: flex; grid-area: 1/2; }
-  .orca-widget.compact .split:has(:nth-child(5)) .orca-extra span { display: none; }
-  .orca-widget.compact .split:has(:nth-child(5)) strong { grid-area: 2/1/3/-1; display: -webkit-box; white-space: normal; line-height: 1.25; text-wrap: balance; }
+  .orca-widget.compact .work-rows.split:has(:nth-child(5)) { grid-template-columns: repeat(3, minmax(0,1fr)); }
 }
 
 @media not all and (prefers-reduced-transparency: reduce) {
@@ -4430,14 +4396,6 @@ body[data-theme=white] .tiles .queue-row { --surface: white; --tint: 12%; }
 }
 .orca-widget:not(.compact, .orca-hub) .work-rows { gap: clamp(7px, 3cqmin, 12px); }
 .orca-widget:not(.compact, .orca-hub) .work-entry button:first-child { border-radius: 15px; }
-
-@container (min-width: 410px) and (min-height: 102px) and (max-height: 222px) {
-  .orca-widget.compact .split:not(:has(:nth-child(5))) button:first-child { padding-block: 1px; }
-  .orca-widget.compact .split:not(:has(:nth-child(5))) strong {
-    display: -webkit-box; white-space: normal; line-height: 1.12;
-    -webkit-box-orient: vertical; -webkit-line-clamp: 2; text-wrap: balance;
-  }
-}
 
 /* The optional home layout shares the session list and the work-alert inbox. */
 .orca-hub-head { display: flex; align-items: stretch; gap: 6px; }
@@ -4507,80 +4465,69 @@ body[data-theme=white] .tiles .queue-row { --surface: white; --tint: 12%; }
   grid-template-columns: repeat(var(--orca-columns), minmax(0,1fr));
   grid-auto-rows: var(--orca-height); scroll-snap-type: y mandatory;
 }
-.orca-widget .fitted .work-entry {
+/* The repository is the stable landmark. Only secondary details yield space. */
+.orca-widget .work-rows .work-entry {
   container: orca-card / size; min-height: 0; scroll-snap-align: start; font-size: 16px;
 }
-.orca-widget .fitted.lead-session .work-entry:first-child { grid-column: 1/-1; }
-.orca-widget .fitted .work-entry button:first-child {
+.orca-widget .work-rows .work-entry button:first-child {
   display: grid; align-items: center; grid-template-columns: minmax(0,1fr);
   grid-template-rows: auto minmax(0,1fr) auto;
-  gap: 1px 4px; min-height: 0; padding: clamp(3px, 4cqh, 8px) clamp(6px, 5cqw, 12px);
-  border-radius: clamp(10px, 14cqmin, 15px); font-size: 14px;
+  gap: 1px 4px; min-height: 0; padding: clamp(3px, 5cqh, 9px) clamp(6px, 5cqw, 12px);
+  border-radius: clamp(10px, 14cqmin, 15px); font-size: 13px;
 }
-/* A long localized time yields its entire line to the status. The button
-   name still includes the exact time, full title and project at every size. */
-.orca-widget .fitted .orca-line {
-  flex-wrap: wrap; justify-content: space-between; gap: 2px 4px;
-  max-height: 1.2em; overflow: hidden; font-size: 12px; line-height: 1.15;
+.orca-widget .orca-line {
+  min-width: 0; gap: 6px; font-size: 12px; line-height: 1.15;
 }
-.orca-widget .fitted .work-status { max-width: 100%; padding: 0; background: none; }
-.orca-widget .fitted .orca-extra { white-space: nowrap; }
-.orca-hub .fitted .orca-extra span { display: none; }
-.orca-widget .fitted :is(.work-status,.orca-extra) { font-size: inherit; }
-.orca-widget .fitted strong {
-  line-height: 1.28; text-wrap: balance;
+.orca-widget .orca-context, .orca-widget .orca-hint {
+  margin-inline-start: auto; overflow: hidden; text-overflow: ellipsis;
+  white-space: nowrap; color: color-mix(in srgb, var(--text) 40%, var(--muted));
 }
-.orca-widget .fitted .work-meta { font-size: 12px; line-height: 1.15; }
+.orca-widget .work-status { flex: none; max-width: 100%; font-size: inherit; }
+.orca-widget .orca-extra { margin-inline-start: 4px; white-space: nowrap; font-size: inherit; min-width: 0; overflow: hidden; }
+.orca-widget .work-status + .orca-extra { margin-inline-start: auto; }
+.orca-hub .orca-extra span { display: none; }
+.orca-widget .orca-hint { display: none; }
+.orca-widget .orca-footer { display: flex; min-width: 0; font-size: 14px; line-height: 1.18; }
+.orca-widget .work-entry .work-meta {
+  display: flex; min-width: 0; font-size: inherit; font-weight: 600; line-height: inherit;
+  color: var(--text);
+}
+.orca-widget .orca-repo { overflow: hidden; text-overflow: ellipsis; }
+.orca-widget .orca-suffix { flex: none; max-width: 45%; overflow: hidden; }
 @container orca-card (min-height: 5.75em) and (min-width: 11.5em) {
-  .orca-widget .fitted .work-entry button:first-child { font-size: 15px; padding-block: 8px; }
-  .orca-widget .fitted :is(.orca-line,.work-meta) { font-size: 13px; }
+  .orca-widget .work-rows .work-entry button:first-child { font-size: 14px; padding-block: 8px; }
+  .orca-widget .orca-line { font-size: 13px; }
+  .orca-widget .orca-footer { font-size: 15px; }
 }
-/* Compact cards have two jobs: identify the session and say what needs attention.
-   Retain the project, tool and exact age in the button's accessible name. */
-@container orca-card (width < 11.5em) or (height < 5.75em) {
-  .orca-widget .fitted .orca-extra, .orca-widget .fitted .work-meta { display: none; }
-  .orca-widget .fitted .work-entry button:first-child {
-    grid-template-rows: auto 2.56em; align-items: start; align-content: center; gap: clamp(3px, 7cqh, 9px);
-    padding-inline: clamp(7px, 7cqw, 14px); font-size: 13px;
-  }
-}
-@container orca-card (min-height: 6.25em) and (width < 11.5em) {
-  .orca-widget .fitted strong { -webkit-line-clamp: 3; }
-  .orca-widget .fitted .work-entry button:first-child { grid-template-rows: auto 3.84em; }
+@container orca-card (width < 17em) {
+  .orca-widget .orca-extra { display: none; }
 }
 @container orca-card (height < 4.75em) {
-  .orca-widget .fitted .work-entry button:first-child {
-    grid-template-rows: auto auto; align-content: center; padding-block: 2px; gap: 2px; font-size: 13px;
-  }
-  .orca-widget .fitted .work-meta { display: none; }
+  .orca-widget .work-entry strong { display: block; white-space: nowrap; line-height: 1.1; }
 }
-@container orca-card (3em <= height < 3.375em) {
-  .orca-widget .fitted .work-entry button:first-child { padding-block: 0; font-size: 13px; gap: 1px; }
-  .orca-widget .fitted strong { line-height: 1.1; }
-}
-@container orca-card (height < 3em) {
-  .orca-widget .fitted strong { display: block; white-space: nowrap; line-height: 1.15; }
-}
-@container orca-card (2.75em <= height < 3em) and (width < 10em) {
-  .orca-widget .fitted .work-entry button:first-child { padding-block: 0; gap: 1px; }
-  .orca-widget .fitted .orca-line { line-height: 1.05; }
-  .orca-widget .fitted strong { display: -webkit-box; white-space: normal; line-height: 1.08; }
-}
-@container orca-card (height < 2.5em) {
-  .orca-widget .fitted .work-entry button:first-child {
-    grid-template-columns: minmax(0,max-content) minmax(0,1fr); grid-template-rows: auto; padding-block: 0;
+/* Two lines at large text sizes or when a busy grid needs short rows. */
+@container orca-card (height < 3.75em) {
+  .orca-widget .work-rows .work-entry button:first-child {
+    grid-template-columns: minmax(0,1fr) fit-content(45%); grid-template-rows: auto auto;
+    align-content: center; padding: 0 6px; gap: 1px 4px;
   }
-  .orca-widget .fitted .orca-extra { display: none; }
-  .orca-widget .large-rows .work-entry button:first-child {
-    grid-template-columns: minmax(0,1fr); grid-template-rows: auto auto; gap: 1px;
-    padding: 0 7px; align-content: center;
+  .orca-widget .work-entry strong { grid-area: 1/1; min-width: 0; line-height: 1.06; }
+  /* Only use leftover space for a workspace or agent. Never shorten a repository to fit it. */
+  .orca-widget .orca-footer {
+    grid-area: 2/1/3/-1; font-size: 13px; line-height: 1.06;
+    flex-wrap: wrap; align-items: center; gap: 0 5px; max-height: 1.06em; overflow: hidden;
   }
-  .orca-widget .large-rows .orca-line { font-size: 10px; line-height: 1.08; }
-  .orca-widget .large-rows strong { line-height: 1.06; letter-spacing: -.015em; }
-  .orca-widget .large-rows.lead-session .work-entry:first-child button:first-child {
-    grid-template-columns: minmax(0,max-content) minmax(0,1fr); grid-template-rows: auto;
-    gap: 12px; padding-inline: 12px; align-items: center;
-  }
+  .orca-widget .orca-hint { display: block; flex: none; font-size: 10px; }
+  .orca-widget .orca-line { grid-area: 1/2; font-size: 11px; line-height: 1.05; }
+  .orca-widget :is(.orca-context, .orca-extra) { display: none; }
+}
+@container orca-card (height < 2em) {
+  .orca-widget .orca-footer { font-size: 12px; }
+  .orca-widget .orca-line { font-size: 10px; }
+}
+@container orca-card (height < 1.7em) {
+  .orca-widget .work-entry strong, .orca-widget .orca-line { display: none; }
+  .orca-widget .orca-footer { grid-row: 1/-1; }
 }
 .orca-hub .orca-hub-head .orca-page > .ico[data-icon=chevron-right] {
   margin-inline-start: 3px; width: 14px; height: 14px;

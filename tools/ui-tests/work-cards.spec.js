@@ -285,7 +285,9 @@ test('Orca page order, workspace search, previous session and lock redaction', a
   await expect(full.locator('.work-entry').first()).toContainText('새 모바일 빌드 완료');
   await full.getByRole('searchbox').fill('feature-ios');
   await full.getByRole('button',{name:'지난 세션에서 1개 보기'}).click();
-  await expect(full.locator('.work-entry')).toContainText('보관 / feature-ios');
+  await expect(full.locator('.work-entry .work-meta')).toHaveText('보관');
+  await expect(full.locator('.work-entry .orca-context')).toHaveText('feature-ios');
+  await expect(full.locator('.work-entry button')).toHaveAccessibleName(/보관 \/ feature-ios/);
   await full.getByRole('button',{name:/직전 세션 열기.*단위 테스트/}).click();
   expect(await page.evaluate(()=>window.sent)).toEqual([['/agent/api/run/orca-session-select?value=4','POST']]);
   await page.evaluate(()=>{m.D.state={...m.D.state,macSession:{locked:true}};m.emit('state');});
@@ -461,6 +463,7 @@ test('three Galaxy home cards including Recent fit 7x3 and reflow at 7x4 without
     if (boxes.length !== 3 || boxes.some(r => r.top < clip.top-1 || r.bottom > clip.bottom+1 ||
         r.left < clip.left-1 || r.right > clip.right+1 || r.height < 44)) return 'clipped';
     if (cards.some(b => b.scrollHeight > b.clientHeight+1 || b.scrollWidth > b.clientWidth+1)) return 'overflow';
+    if (boxes.some(r => Math.abs(r.width - boxes[0].width) > 1)) return 'unequal';
     return new Set(boxes.map(r => r.y)).size;
   });
   await expect.poll(layout).toBe(1);
@@ -477,6 +480,81 @@ test('three Galaxy home cards including Recent fit 7x3 and reflow at 7x4 without
   await expect(hub.locator('.work-entry strong')).toHaveText(['새 모바일 빌드 완료', '단위 테스트', '미리보기 동작 확인']);
   await recent.click();
   await expect.poll(() => page.evaluate(() => window.sent.length)).toBe(1);
+});
+
+test('repository stays below each session title on phones, tablets and short busy rows', async ({page}) => {
+  for (const [width,height,h,scale,count] of [[760,360,3,100,3],[760,360,4,100,3],[760,360,3,200,3],
+    [760,360,3,100,6],[390,844,4,100,3],[1194,834,4,100,3]]) {
+    await page.setViewportSize({width,height});
+    await open(page,true,h,scale);
+    await page.evaluate(count => {
+      const feed=m.D.push['orca-sessions'], now=m.agentClock();
+      feed.data={...feed.data, updatedAt:now, sessions:Array.from({length:count},(_,i)=>({
+        id:i+1, project:i===0?'PhoneBox':'release-client-mobile', state:i===0?'waiting':'working',
+        workspace:'worktree-'+i, agent:'Codex', title:'모바일 화면 확인과 배포 준비 '.repeat(4), lastActivityAt:now-i
+      }))};
+      m.emit('push');
+    },count);
+    const buttons=page.locator('.orca-hub .work-entry button');
+    await expect(buttons).toHaveCount(count);
+    await expect(buttons.first()).toHaveAccessibleName(/PhoneBox .*worktree-0.*Codex.*모바일 화면/);
+    await expect.poll(()=>buttons.evaluateAll(nodes=>nodes.every((b,i)=>{
+      const repo=b.querySelector('.work-meta'), title=b.querySelector('strong');
+      const area=b.getBoundingClientRect(), name=repo.getBoundingClientRect(), text=title.getBoundingClientRect();
+      return repo.textContent===(i===0?'PhoneBox':'release-client-mobile') &&
+        name.width>50 && name.height>10 && name.bottom<=area.bottom+1 && name.top>=text.bottom-1 &&
+        text.height>10 && text.top>=area.top-1 && b.scrollWidth<=b.clientWidth+1 &&
+        b.scrollHeight<=b.clientHeight+1 && getComputedStyle(title).fontWeight==='400' &&
+        (i!==0 || repo.firstChild.scrollWidth<=repo.firstChild.clientWidth+1);
+    }))).toBe(true);
+  }
+});
+
+test('home groups matching projects within their priority and opens the exact workspace', async ({page}) => {
+  await page.setViewportSize({width:1194,height:834});
+  await open(page,true);
+  await page.evaluate(()=>{
+    const feed=m.D.push['orca-sessions'], now=m.agentClock();
+    feed.data={...feed.data,updatedAt:now,sessions:['app','api','app','api'].map((project,i)=>({
+      id:i+1,project,workspace:'feature-'+i,title:'배포 확인',agent:'Codex',
+      state:i===3?'waiting':'working',lastActivityAt:now-i
+    }))};
+    m.emit('push');
+  });
+  const cards=page.locator('.orca-hub .work-entry');
+  await expect(cards.locator('.work-meta')).toHaveText(['api','app','app','api']);
+  await expect(cards.locator('.orca-context')).toHaveText([3,0,2,1].map(i=>'feature-'+i+' · Codex'));
+  await cards.nth(2).locator('button').click();
+  expect(await page.evaluate(()=>window.sent)).toEqual([['/agent/api/run/orca-session-select?value=3','POST']]);
+});
+
+test('three home sessions keep equal cells when the fourth appears or leaves', async ({page}) => {
+  for (const [width,height] of [[760,360],[1194,834]]) {
+    await page.setViewportSize({width,height});
+    await open(page,true,4);
+    const cards = page.locator('.orca-hub .work-entry');
+    const positions = () => cards.evaluateAll(nodes => nodes.map(node => {
+      const {x,y,width,height} = node.getBoundingClientRect();
+      return [...[x,y,width,height].map(Math.round),node.dataset.key];
+    }));
+    await expect(cards).toHaveCount(3);
+    await expect.poll(() => positions().then(([a,b,c]) =>
+      a[1] === b[1] && a[0] === c[0] && c[1] > a[1] && b[0] > a[0] &&
+      [b,c].every(r => Math.abs(r[2]-a[2]) <= 1 && r[3] === a[3])
+    )).toBe(true);
+    const initial = await positions();
+    for (const add of [true,false]) {
+      await page.evaluate(add => {
+        const source = m.D.push['orca-sessions'], data = source.data;
+        const sessions = data.sessions.filter(s => s.id !== 20);
+        if (add) sessions.push({id:20,state:'done',recentlyUsed:true,title:'모바일 화면 점검',lastActivityAt:m.agentClock()});
+        source.data = {...data, sessions, updatedAt:m.agentClock()};
+        m.emit('push');
+      },add);
+      await expect(cards).toHaveCount(add ? 4 : 3);
+      await expect.poll(() => positions().then(rects => rects.slice(0,3))).toEqual(initial);
+    }
+  }
 });
 
 test('standalone Orca fits the space left by its search toolbar without resetting the filter', async ({page})=>{
@@ -522,10 +600,9 @@ test('Orca preserves touch targets, status and accessible titles at the largest 
       const title=button.querySelector('strong');
       return button.clientWidth>300 && title.scrollWidth<=title.clientWidth+1;
     }))).toBe(true);
-    if (width===760) await expect.poll(()=>cards.evaluateAll(buttons=>{
-      const title=buttons[0].querySelector('strong');
-      return buttons[0].clientWidth>buttons[1].clientWidth && title.scrollWidth<=title.clientWidth+1;
-    })).toBe(true);
+    await expect.poll(()=>cards.evaluateAll(buttons=>
+      buttons.every(b=>Math.abs(b.clientWidth-buttons[0].clientWidth)<=1)
+    )).toBe(true);
     await expect.poll(()=>hub.evaluate(node=>{
       const list=node.querySelector('.work-rows');
       const box=list.getBoundingClientRect();
@@ -566,10 +643,11 @@ test('unsaved size changes in the PC editor reflow the live Orca preview', async
     const box = list.getBoundingClientRect();
     const cards = [...list.querySelectorAll('.work-entry')].map(c=>c.getBoundingClientRect());
     if (cards.length !== 3 || cards.some(c=>c.bottom > box.bottom+1)) return null;
-    return [new Set(cards.map(r=>r.top)).size, Math.round(cards[0].width / box.width * 3)];
+    if (cards.some(r=>Math.abs(r.width-cards[0].width)>1)) return null;
+    return [new Set(cards.map(r=>r.top)).size, cards.filter(r=>r.top===cards[0].top).length];
   });
-  await expect.poll(shape).toEqual([1,1]);
-  for (const [value,layout] of [['4',[2,3]],['3',[1,1]]]) {
+  await expect.poll(shape).toEqual([1,3]);
+  for (const [value,layout] of [['4',[2,2]],['3',[1,3]]]) {
     await height.fill(value);
     await height.press('Tab');
     await expect.poll(shape).toEqual(layout);

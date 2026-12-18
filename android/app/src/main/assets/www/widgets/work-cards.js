@@ -25,13 +25,25 @@ function bySession(a, b) {
     (x.project || '').localeCompare(y.project || '','ko') || x.id - y.id;
 }
 
+// Group within each priority, keeping the most recently active project first.
+// A waiting session must never disappear behind another project's running work.
+function homeSessions(items) {
+  const groups = new Map();
+  for (const row of items.sort(byPriority)) {
+    const key = JSON.stringify([row.kind, row.orca.project || row.orca.id]);
+    if (!groups.has(key)) groups.set(key, []);
+    groups.get(key).push(row);
+  }
+  return Array.from(groups.values()).flat();
+}
+
 function orcaRows(data) {
   return data.sessions.filter(s => validId(s?.id)).map(s => {
     const history = !s.reviewPending && !['working','waiting','blocked'].includes(s.state) && !s.recentlyUsed;
     const workspace = s.workspace && s.workspace !== 'master' && s.workspace !== s.project ? s.workspace : '';
     const kind = s.canOpen === false ? 'closed' : ['waiting', 'blocked'].includes(s.state) ? 'input'
       : s.reviewPending ? 'done' : s.state === 'working' ? 'running' : history ? 'past' : 'recent';
-    return { kind, key: ['orca', s.id, kind, s.reviewId || s.updatedAt].join('/'), orca: s,
+    return { kind, workspace, key: ['orca', s.id, kind, s.reviewId || s.updatedAt].join('/'), orca: s,
       title: s.title || s.project || s.agent || 'Orca', sub: [[s.project, workspace].filter(Boolean).join(' / '), s.agent].filter(Boolean).join(' · '),
       history, when: (s.reviewPending && s.completedAt) || (!history && s.lastActivityAt) || s.updatedAt || 0 };
   });
@@ -73,7 +85,7 @@ export function registerWorkCards(sessionDetails) {
       if (!gone) draw();
     }
     let history = false, query = '', pending = null, timer, signature, gone = false;
-    let lastData, cachedRows = [], summary = [];
+    let lastData, cachedRows = [], homeRows = [], summary = [];
     const search = h('input');
     search.type = 'search';
     search.placeholder = label('search');
@@ -123,7 +135,6 @@ export function registerWorkCards(sessionDetails) {
       const count = list.firstElementChild?.classList.contains('work-entry') ? list.childElementCount : 0;
       list.classList.toggle('fitted', count > 0);
       if (!count) {
-        list.classList.remove('lead-session', 'large-rows');
         list.style.removeProperty('--orca-columns');
         list.style.removeProperty('--orca-height');
         return;
@@ -145,7 +156,7 @@ export function registerWorkCards(sessionDetails) {
       const required = needed <= maxColumns ? needed : Math.ceil(count / maxRows);
       // Use the full width on narrow phones at large text sizes. Stack
       // three whole cards in portrait when there is room, otherwise snap
-      // to two rows. In landscape only the leading card needs both columns.
+      // to two rows. Keep equal cells so a fourth session fills the free slot.
       const largeRows = hub && count === 3 && scale >= 1.6 && !wide ? fit(height, 26 * scale + 3) : 0;
       const stacked = largeRows >= 2 && width < 178 * scale;
       const columns = stacked ? 1 : largeRows >= 2 ? 2 : Math.min(maxColumns, Math.max(preferred, required));
@@ -154,8 +165,6 @@ export function registerWorkCards(sessionDetails) {
       const cardHeight = Math.min(limit * scale, (height - (visible - 1) * gap) / visible);
       list.style.setProperty('--orca-columns', columns);
       list.style.setProperty('--orca-height', cardHeight + 'px');
-      list.classList.toggle('large-rows', largeRows >= 2);
-      list.classList.toggle('lead-session', hub && count === 3 && columns === 2 && visible === 2);
     }
 
     function choose(item) {
@@ -513,13 +522,19 @@ export function registerWorkCards(sessionDetails) {
       const closed = item.kind === 'closed';
       const time = elapsed && document.createTextNode(elapsed);
       const name = () => [selected && label('selected'), item.sub, status, item.title, time?.data, !closed && label('open')].filter(Boolean).join(' · ');
-      const meta = h('span', 'work-meta', item.sub || 'Orca');
+      const repo = item.orca.project || item.workspace || item.orca.agent || 'Orca';
+      // Preserve the end of long sibling names such as service-android and service-ios.
+      const chars = Array.from(repo);
+      const tail = chars.length > 11 ? chars.splice(-4).join('') : '';
+      const meta = h('span', 'work-meta', h('span', 'orca-repo', chars.join('')),
+        tail && h('span', 'orca-suffix', tail));
+      const context = [item.workspace, item.orca.agent].filter(s => s && s !== repo);
+      const detail = context.length ? h('span', 'orca-context', context.join(' · ')) : null;
+      const footer = h('span', 'orca-footer', meta, context.length ? h('span', 'orca-hint', context[0]) : null);
       const state = h('span', 'work-status', status);
       const title = h('strong', null, item.title);
       const extra = (selected || time) && h('span', 'orca-extra', selected && h('span', null, label('selected')), time);
-      const content = cardGrid
-        ? [h('span', 'orca-line', state, extra), title, meta]
-        : [h('span', 'orca-line', meta, state), title, extra];
+      const content = [h('span', 'orca-line', state, detail, extra), title, footer];
       const key = button(name(), content, () => activate(item));
       watchAge(item, time, key, name);
       key.disabled = !!pending || closed || PREVIEW;
@@ -561,6 +576,7 @@ export function registerWorkCards(sessionDetails) {
       if (visible !== lastData) {
         lastData = visible;
         cachedRows = visible ? orcaRows(visible) : [];
+        if (hub) homeRows = homeSessions(cachedRows.filter(row => !row.history));
         if (!alerts && compact) {
           // Count all actionable sessions, even when only the top cards fit.
           const counts = {input: 0, running: 0, done: 0};
@@ -579,8 +595,8 @@ export function registerWorkCards(sessionDetails) {
         incoming.map(i => [i.key, i.title, i.sub, i.kind, i.when])]);
       const queueChanged = hasAlerts && view !== queueSignature;
       const notices = queueChanged ? incoming : queue;
-      const items = locked || !online ? [] : alerts ? notices
-        : matches.filter(r => r.history === history).sort(hub ? byPriority : bySession);
+      const items = locked || !online ? [] : alerts ? notices : hub ? homeRows
+        : matches.filter(r => r.history === history).sort(bySession);
       const other = matches.length - items.length;
       const nav = visible?.navigation || {};
       const hasPage = !alerts && !!page() && !locked && online;
@@ -594,7 +610,7 @@ export function registerWorkCards(sessionDetails) {
         ? Math.min(items.length, maxRows, Math.floor((size.height - (size.height >= 152 ? 44 : 32)) / (size.height >= 200 ? (at.w >= 6 ? 54 : 42) : 32)))
         : 0;
       const split = !alerts && !hub && compact && size.width >= 410 && items.length > 1;
-      const smallSlots = size.width < 165 ? 1 : Math.min(3, Math.max(1, Math.floor(size.height / 34))) * (split ? 2 : 1);
+      const smallSlots = size.width < 165 ? 1 : Math.min(3, Math.max(1, Math.floor(size.height / 54))) * (split ? 2 : 1);
       const rowHeight = slots && (size.height - (size.height >= 152 ? 44 : 32)) / slots;
       const tiles = slots >= 2 && slots <= 4 && size.width >= slots * 174;
       const density = tiles ? ' tiles' : rowHeight >= 86 ? ' roomy' : rowHeight < 54 ? ' dense' : '';
@@ -645,7 +661,6 @@ export function registerWorkCards(sessionDetails) {
         reopen.disabled = !!pending || PREVIEW;
         reopen.title = previous ? [label('reopen'), previous.sub, previous.title].filter(Boolean).join(' · ') : label('reopen');
         reopen.setAttribute('aria-label',reopen.title);
-        list.classList.toggle('several', shown.length > 1);
         list.classList.toggle('split', split);
       }
       refresh.disabled = !!pending || !canRefresh;
