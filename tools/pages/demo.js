@@ -166,7 +166,19 @@
       askFirst: a.askFirst !== false, stateKey: a.stateKey || null, range: a.range ? mqttRange(a.range) : null }));
     return shown.length ? shown : null;
   }
-  function publicConfig(c) {
+  function publicConfig(c, deviceId) {
+    const device = deviceId && c.phones?.find(p => p.id === deviceId);
+    const layout = device?.layout;
+    if (layout) c = { ...c, pages: layout.pages };
+    const deviceLayout = (w, page) => {
+      if (layout) return { h: w.h, appearance: w.appearance ?? null };
+      const appearance = w.appearance ?? null;
+      if (device?.compactStocks && w.type === 'stocks' && w.options?.mode === 'slide' && w.w === 2 && w.h === 2)
+        return { h: 1, appearance };
+      if (!device?.compactVolume || w.type !== 'volume' || w.w !== 2 || w.h !== 2) return { h: w.h, appearance };
+      const fill = appearance?.sliderFill ?? page.appearance?.sliderFill ?? c.display?.appearance?.sliderFill;
+      return { h: 1, appearance: fill == null ? { ...appearance, sliderFill: 64 } : appearance };
+    };
     const options = (w) => w.type === 'command'
       ? Object.fromEntries(Object.entries(w.options || {}).filter(([k]) => k === 'title' || k === 'interval'))
       : w.type === 'ha-voice'
@@ -176,14 +188,15 @@
       weather: c.weather, codexBar: c.codexBar, night: c.night, display: c.display,
       // homePage: the agent sends a device's own home page (Settings › Phones); the demo has no devices, so a config
       // that sets it stands in for one (see device-panel.spec.js)
-      homePage: c.homePage ?? null,
+      homePage: layout?.homePage || device?.homePage || c.homePage || null,
+      layoutGrid: layout ? {cols: layout.cols, rows: layout.rows} : undefined,
       // wallpaperRev: the agent sets it while a wallpaper is uploaded; the demo serves no picture, so a config that
       // sets it also needs /agent/api/wallpaper mocked (see wallpaper.spec.js)
       wallpaperRev: c.wallpaperRev ?? null,
       // customFont: the agent sets it while a custom font is uploaded; the demo serves no font, so a config that
       // sets it also needs /agent/api/font mocked (see custom-font.spec.js)
       customFont: c.customFont ?? null,
-      pages: (c.pages || []).map((p) => ({ id: p.id, title: p.title, icon: p.icon, enabled: p.enabled !== false, idleSec: p.idleSec ?? null, appearance: p.appearance ?? null,
+      pages: (c.pages || []).map((p) => ({ id: p.id, sourceId: p.sourceId, title: p.title, icon: p.icon, enabled: p.enabled !== false, idleSec: p.idleSec ?? null, appearance: p.appearance ?? null,
         // like AgentConfig.ToPublic: the page's photo background options, without the folder (that stays with the agent)
         photoBg: photoBgFor(p.photoBg),
         // pictureRev: the agent sets it while the page has its own uploaded picture and uses it; the demo serves no
@@ -191,7 +204,7 @@
         pictureRev: photoBgFor(p.photoBg)?.enabled && p.photoBg.source === 'image' ? p.pictureRev ?? null : null,
         // like AgentConfig.ToPublic: a page's own upright layout, and each widget's place on it
         upright: p.upright === true ? true : undefined,
-        widgets: (p.widgets || []).map((w) => ({ id: w.id, type: w.type, x: w.x, y: w.y, w: w.w, h: w.h, appearance: w.appearance ?? null,
+        widgets: (p.widgets || []).map((w) => ({ id: w.id, type: w.type, x: w.x, y: w.y, w: w.w, ...deviceLayout(w, p),
           landscapeHidden: w.landscapeHidden === true ? true : undefined,
           upright: p.upright === true && w.upright ? { ...w.upright } : undefined, options: options(w) })) })),
       // iconRev / iconUpload: the agent sets them when a shortcut has a picture (and when the user uploaded it). The demo
@@ -896,7 +909,7 @@
     }
     if (path.startsWith('/api/controls/command/') && method === 'POST') return json(await controlCommand(path.split('/').pop(), q));
     if (path === '/api/state') return json(state(q.has('ev') ? +q.get('ev') : null));
-    if (path === '/api/config') return json({ version: cfgVersion(), config: publicConfig(await config()) });
+    if (path === '/api/config') return json({ version: cfgVersion(), config: publicConfig(await config(), headers.get('X-PhoneBox-Device')) });
     if (path.startsWith('/api/widget/') && path.endsWith('/note') && method === 'POST') {
       const parts = path.split('/');
       const pageId = decodeURIComponent(parts[3]);
@@ -1669,7 +1682,7 @@
         if (loaded && +loaded !== cfgVersion()) return json({ error: 'The settings were changed in another tab or window after this one loaded them. Reload the page to see them; the changes made here were not saved.' }, 409);
         const c = parse(body);
         if (!c || typeof c !== 'object') return json({ error: 'the settings are not valid JSON' }, 400);
-        (c.pages || []).forEach((p, i) => { p.id ||= `page-${i + 1}`; p.title ||= 'Page'; const seen = {}; (p.widgets || []).forEach((w) => { if (!w.id) { const n = (seen[w.type] = (seen[w.type] || 0) + 1); w.id = `${w.type}-${Date.now() % 100000}-${n}`; } }); });
+        [...(c.pages || []), ...(c.phones || []).flatMap(ph => ph.layout?.pages || [])].forEach((p, i) => { p.id ||= `page-${i + 1}`; p.title ||= 'Page'; const seen = {}; (p.widgets || []).forEach((w) => { if (!w.id) { const n = (seen[w.type] = (seen[w.type] || 0) + 1); w.id = `${w.type}-${Date.now() % 100000}-${n}`; } }); });
         (c.shortcuts || []).forEach((s, i) => { s.id ||= `shortcut-${i + 1}`; });
         if (c.jellyfin) { // the key is write-only: left out it is kept, for the same address only, and "" removes it
           const j = c.jellyfin, turnedOn = j.enabled && !old.enabled; // a stored mistake is refused only when it is turned on

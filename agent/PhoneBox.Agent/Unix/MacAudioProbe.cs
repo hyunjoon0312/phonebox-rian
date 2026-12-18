@@ -198,6 +198,13 @@ internal static class MacAudioProbe
         catch { return null; }
     }
 
+    // Read only the name for the HUD. Never probe channels or run external helpers here.
+    internal static string? SelectedOutputName()
+    {
+        try { return SelectedOutputId() is { } id ? DeviceName(id) : null; }
+        catch { return null; }
+    }
+
     public static (uint Id, string Name, int? Volume, bool? Muted)? SelectedOutput()
     {
         if (!OperatingSystem.IsMacOS()) return null;

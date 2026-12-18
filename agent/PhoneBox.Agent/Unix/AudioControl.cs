@@ -34,16 +34,18 @@ public sealed partial class AudioControl
     private const int SetTimeoutMs = 8000; // a busy computer can need seconds; giving up kills the helper and nothing is set
     private readonly Func<int, int?>? _set; // the level reached, or null when the write failed
     private readonly Func<bool>? _toggleMute;
+    private readonly Action<AudioSnapshot>? _feedback;
 
     // only macOS reads through osascript; on Linux a missing reading is a sink that is briefly gone and is retried at once
     private readonly bool _slowReadsForUncontrollable;
 
-    public AudioControl() : this(Read, null, null, OperatingSystem.IsMacOS(), OperatingSystem.IsMacOS() ? MacAudioProbe.SelectedOutputId : null) { }
+    public AudioControl() : this(Read, null, null, OperatingSystem.IsMacOS(), OperatingSystem.IsMacOS() ? MacAudioProbe.SelectedOutputId : null,
+        OperatingSystem.IsMacOS() ? MacMenuBar.ShowVolume : null) { }
 
     /// <summary>For tests: a fake reader (and optionally setter and mute toggle) instead of osascript / wpctl / pactl.</summary>
     internal AudioControl(Func<AudioSnapshot?> read, Func<int, int?>? set = null, Func<bool>? toggleMute = null, bool slowReadsForUncontrollable = false,
-        Func<uint?>? outputId = null)
-    { _read = read; _set = set; _toggleMute = toggleMute; _slowReadsForUncontrollable = slowReadsForUncontrollable; _outputId = outputId; }
+        Func<uint?>? outputId = null, Action<AudioSnapshot>? feedback = null)
+    { _read = read; _set = set; _toggleMute = toggleMute; _slowReadsForUncontrollable = slowReadsForUncontrollable; _outputId = outputId; _feedback = feedback; }
 
     /// <summary>How long an empty reading is kept after this many empty readings in a row: 10 s, 20 s, 40 s ... up to 5 minutes.</summary>
     internal static long FailedReadMaxAgeMs(int failures) =>
@@ -133,6 +135,7 @@ public sealed partial class AudioControl
             // a write that leaves mute alone with no earlier reading says nothing about mute: do not cache a guess, read it
             if (reached is { } now && MutedAfterSet(_set is not null || ClearsMute(level), before) is { } muted) Remember(new AudioSnapshot(now, muted, true));
             else Invalidate();
+            if (reached is not null) ReportChange();
             return reached is not null;
         }
     }
@@ -182,7 +185,18 @@ public sealed partial class AudioControl
     /// <summary>Takes a known volume as the current reading and drops any read that started before it.</summary>
     private void Remember(AudioSnapshot s) { lock (_lock) { _cached = s; _at = Environment.TickCount64; _gen++; } }
 
-    public bool Step(int delta) => Current() is { } s && SetVolume(s.Volume + delta);
+    // Keep feedback in write order. Passive reads (including keyboard changes) never show a second HUD.
+    private void ReportChange()
+    {
+        if (_feedback is null) return;
+        try { if (Current() is { CanControl: true } state) _feedback(state); }
+        catch (Exception) { /* Optional feedback must never turn a successful write into a failed one. */ }
+    }
+
+    public bool Step(int delta)
+    {
+        lock (_controlGate) return Current() is { } s && SetVolume(s.Volume + delta);
+    }
 
     public bool ToggleMute()
     {
@@ -201,6 +215,7 @@ public sealed partial class AudioControl
                 if (ok && before is not null && _at != 0 && ReferenceEquals(_cached, before)) Remember(before with { Muted = !before.Muted });
                 else Invalidate();
             }
+            if (ok) ReportChange();
             return ok;
         }
     }

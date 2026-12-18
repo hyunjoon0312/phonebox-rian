@@ -1,6 +1,7 @@
-import { $, API, I18n, LOCALE, PANEL_HEADERS, agentClock, ago, api, h, haptic, icon, safeFetch, sizeCanvas, store, t, tick, toast, tp } from '../main.js';
+import { $, API, I18n, LOCALE, PANEL_HEADERS, agentClock, ago, api, curPage, pages, h, haptic, icon, safeFetch, sizeCanvas, store, t, tick, toast, tp } from '../main.js';
 import { word } from './desk.js';
 import { W } from '../registry.js';
+import { TABLET_MIN_PX } from '../grid.js';
 import { cached, cachedDaily, cachedText, dailyFresh, every, fmtNum, fresh, lines, pctSpan, sparkLine } from './helpers.js';
 
 // ---------------------------------------------------------------- the internet
@@ -485,9 +486,167 @@ const stockText = source => I18n?.tc(source) ?? source;
 const quotePercent = n => (n > 0 ? '+' : '') + (n || 0).toFixed(2) + '%';
 const stockName = q => ((I18n?.getLang?.() || 'en').startsWith('zh') ? q.name : q.englishName || q.name) || q.code;
 
+// Rotate the cached watchlist independently of the feed. A price refresh must
+// neither restart the five seconds nor move the controls under a finger.
+function stockSlides(box, page, at, { priceText, quoteColor, detail, old, staleText, drawTile }) {
+  const symbol = h('b', 'sc-symbol'), price = h('strong', 'sc-price'), pct = h('span', 'sc-percent');
+  const values = h('div', 'sc-values', symbol, price, pct);
+  values.dir = 'ltr';
+  const note = h('span', 'sc-note'), count = h('span', 'sc-count');
+  const pause = h('button', 'sc-pause', icon('pause'));
+  const next = h('button', 'sc-next', count, icon('chevron-right'));
+  const view = h('div', 'sc-slide', values, note, pause, next);
+  const empty = h('div', 'empty', t('w.loading'));
+  view.setAttribute('role', 'group');
+  view.setAttribute('aria-label', stockText('Stocks'));
+  const pauseLabel = () => {
+    pause.title = stockText(paused ? 'Resume' : 'Pause') + ' · ' + stockText('One stock every 5 seconds');
+    pause.setAttribute('aria-label', pause.title);
+  };
+  view.hidden = true;
+  box.append(view, empty);
+  let quotes = [], index = 0, paused = false, failed = false, timer;
+  pauseLabel();
+  // Keep the graph independent from the sliding text. Clear it synchronously
+  // on a symbol change, and never paint another symbol's pending response.
+  const canvas = h('canvas'), hint = h('span', 'sc-trend-hint'), range = h('span', 'sc-trend-range');
+  const trend = h('div', 'sc-trend', canvas, hint, range);
+  canvas.setAttribute('role', 'img');
+  view.append(trend);
+  const history = new Map();
+  let disposed = false;
+  function showTrend() {
+    const q = quotes[index];
+    const tablet = Math.min(innerWidth, innerHeight) >= TABLET_MIN_PX;
+    const show = !!q && tablet && at.h >= 2 && box.clientHeight >= 132 && box.clientWidth >= 106;
+    view.classList.toggle('with-trend', show);
+    trend.hidden = !show;
+    if (!show) return;
+    const key = q.code + '/' + (q.session || '');
+    const entry = history.get(key) || { next: 0 };
+    const pts = entry.data?.points;
+    const ready = pts?.length > 0;
+    canvas.hidden = !ready;
+    hint.hidden = !!ready;
+    if (ready) {
+      drawTile({ canvas }, { ...q, ...entry.data }, true);
+      const time = point => String(point[0]).replace(/^(\d\d)(\d\d)$/, '$1:$2');
+      const end = time(pts[pts.length - 1]);
+      const span = time(pts[0]) === end ? end : time(pts[0]) + ' – ' + end;
+      const zone = { US: 'ET', KR: 'KST' }[q.market];
+      range.textContent = entry.error ? word('old') : [span, zone].filter(Boolean).join(' ');
+      canvas.setAttribute('aria-label', [symbol.textContent, stockText('Intraday charts'), entry.data.date, span].filter(Boolean).join(' · '));
+    } else {
+      hint.textContent = t(entry.error ? 'w.pricesUnavailable' : 'w.loading');
+      range.textContent = '';
+    }
+    if (entry.pending || entry.next > Date.now() || document.hidden || pages[curPage] !== page ||
+        document.body.classList.contains('night') || box.closest('.stack-item:not(.active)')) return;
+    entry.pending = true;
+    history.set(key, entry);
+    api('/stocks/minutes?code=' + encodeURIComponent(q.code), 'GET', 14000).then(data => {
+      if (!Array.isArray(data.points) || !data.points.length) throw new Error();
+      entry.data = data;
+      entry.error = !!data.error;
+    }).catch(() => { entry.error = true; }).finally(() => {
+      entry.pending = false;
+      entry.next = Date.now() + (q.session === 'overnight' ? 5000 : 30000);
+      if (!disposed && quotes[index]?.code === q.code && quotes[index].session === q.session) showTrend();
+    });
+  }
+
+  function schedule() {
+    clearTimeout(timer);
+    if (paused || quotes.length < 2) return;
+    timer = setTimeout(() => {
+      if (document.hidden || document.body.classList.contains('night') || pages[curPage] !== page ||
+          box.closest('.stack-item:not(.active)') || view.matches(':active') || next.matches(':focus-visible')) {
+        schedule();
+      } else step(1);
+    }, 5000);
+  }
+  function render(direction = 0) {
+    const q = quotes[index];
+    if (!q) return;
+    symbol.textContent = q.code.slice(2).toUpperCase();
+    symbol.title = stockName(q);
+    price.textContent = priceText(q);
+    pct.textContent = quotePercent(q.changePct);
+    pct.style.color = quoteColor(q.changePct);
+    const stale = failed || old(q);
+    const session = q.session && t('s.stocks.' + q.session);
+    const delay = q.delayMinutes && t('s.stocks.delay', { n: q.delayMinutes });
+    note.textContent = stale ? [session, word('old')].filter(Boolean).join(' · ') : [session, session && !q.trading && t('s.stocks.closed'), delay].filter(Boolean).join(' · ') || t('s.stocks.delayed');
+    note.classList.toggle('old', !!stale);
+    note.title = [failed && staleText, detail(q)].filter(Boolean).join(' · ') || note.textContent;
+    note.setAttribute('aria-label', note.title);
+    const single = quotes.length === 1;
+    view.classList.toggle('single', single);
+    pause.hidden = next.hidden = single;
+    count.textContent = (index + 1) + '/' + quotes.length;
+    next.setAttribute('aria-label', stockText('Next stock') + ' · ' + count.textContent);
+    showTrend();
+    fit();
+    if (direction && values.animate && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      values.animate([{ transform: 'translateX(' + direction * 18 + 'px)', opacity: .25 },
+        { transform: 'none', opacity: 1 }], { duration: 220, easing: 'cubic-bezier(.2,.72,.24,1)' });
+    }
+  }
+  function fit() {
+    // Keep the currency, decimals and sign together even for long local prices.
+    if (!view.clientWidth) return;
+    for (const el of [symbol, price, pct]) el.style.fontSize = '';
+    for (const el of [symbol, price, pct]) {
+      if (el.scrollWidth > el.clientWidth && el.clientWidth)
+        el.style.fontSize = parseFloat(getComputedStyle(el).fontSize) * el.clientWidth / el.scrollWidth + 'px';
+    }
+  }
+  function step(by) {
+    if (quotes.length < 2) return;
+    index = (index + by + quotes.length) % quotes.length;
+    render(by);
+    schedule();
+  }
+  next.onclick = () => step(1);
+  view.onkeydown = e => {
+    if (!['ArrowLeft', 'ArrowRight'].includes(e.key)) return;
+    e.preventDefault();
+    e.stopPropagation();
+    step(e.key === 'ArrowLeft' ? -1 : 1);
+  };
+  pause.onclick = () => {
+    paused = !paused;
+    pause.replaceChildren(icon(paused ? 'play' : 'pause'));
+    pauseLabel();
+    schedule();
+  };
+  const ro = new ResizeObserver(() => { showTrend(); fit(); });
+  ro.observe(view);
+  return {
+    update(data, error) {
+      failed = error;
+      const previous = quotes[index]?.code;
+      const wasMultiple = quotes.length > 1;
+      if (data.length || !failed) {
+        quotes = data;
+        for (const key of history.keys()) {
+          if (!quotes.some(q => q.code + '/' + (q.session || '') === key)) history.delete(key);
+        }
+      }
+      index = Math.max(0, quotes.findIndex(q => q.code === previous));
+      view.hidden = !quotes.length;
+      empty.hidden = !view.hidden;
+      if (view.hidden) empty.textContent = t(failed ? 'w.pricesUnavailable' : 's.stocks.empty');
+      render();
+      if (wasMultiple !== (quotes.length > 1) || previous !== quotes[index]?.code) schedule();
+    },
+    destroy() { disposed = true; clearTimeout(timer); ro.disconnect(); history.clear(); },
+  };
+}
+
 W.stocks = {
   needs: ['tick'],
-  create(box, { o }) {
+  create(box, { o, page, at }) {
     const greenUp = o.colours === 'green-up';
     const light = document.body.dataset.theme === 'white';
     const green = light ? '#137442' : '#22c55e', red = light ? '#b92d3b' : '#ff737b';
@@ -503,7 +662,8 @@ W.stocks = {
     grid.tabIndex = 0;
     grid.setAttribute('aria-label', stockText('Stocks'));
     grid.setAttribute('role', 'region');
-    box.append(chartMode ? status : h('div', 'w-title', stockText('Stocks'), status), grid);
+    const slideMode = o.mode === 'slide';
+    if (!slideMode) box.append(chartMode ? status : h('div', 'w-title', stockText('Stocks'), status), grid);
     const dims = /^(\d+)\s*[*x×]\s*(\d+)$/.exec(String(o.chartGrid || '').trim());
     const cols = Math.min(5, Math.max(1, Number(dims?.[2] || o.chartCount) || 2));
     const rows = Math.min(5, Math.max(1, Number(dims?.[1]) || 1));
@@ -531,12 +691,20 @@ W.stocks = {
       const elapsed = q.trading && minutes>0 ? minutes+word('mins')+' '+word('ago') : '';
       return [session, time && [time, zone].filter(Boolean).join(' '), delay, elapsed, old(q)?word('old'):''].filter(Boolean).join(' · ');
     };
-    const drawTile = (tile, q) => {
+    const drawTile = (tile, q, compact = false) => {
       const [ctx, w, hh, dpr] = sizeCanvas(tile.canvas);
       const W2 = w, H2 = hh;
       ctx.clearRect(0, 0, W2, H2);
       // frame: the day's open as baseline; prices scale to the data with padding
       const pts = q.points || [];
+      if (pts.length === 1 && !q.err) {
+        // Only one trade has arrived. Do not invent a horizontal price history.
+        ctx.fillStyle = q.changePct ? quoteColor(q.changePct) : getComputedStyle(tile.canvas).color;
+        ctx.beginPath();
+        ctx.arc(W2 / 2, H2 / 2, 3 * dpr, 0, 2 * Math.PI);
+        ctx.fill();
+        return;
+      }
       if (pts.length < 2) {
         // visible reason instead of a blank tile
         ctx.fillStyle = '#888';
@@ -550,31 +718,33 @@ W.stocks = {
       // prevClose is the 0% baseline; the scale must include it and the last price
       const prev = q.prevClose > 0 ? q.prevClose : open;
       const last = prices[prices.length - 1];
-      const lo = Math.min(...prices, prev), hi = Math.max(...prices, prev);
+      const lo = Math.min(...prices, compact ? open : prev), hi = Math.max(...prices, compact ? open : prev);
       const span = (hi - lo) || Math.abs(hi) * 0.001 || 1;
       const pad = H2 * 0.10;
       const up = last >= prev;
-      const col = up ? upColor : downColor;
-      // grid lines (3 horizontal)
-      ctx.strokeStyle = 'rgba(128,128,128,0.18)';
-      ctx.lineWidth = 1;
-      for (let i = 1; i < 3; i++) {
-        const y = pad + ((H2 - pad * 2) * i) / 3;
-        ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(W2, y); ctx.stroke();
+      const col = compact ? (q.changePct ? quoteColor(q.changePct) : getComputedStyle(tile.canvas).color) : up ? upColor : downColor;
+      if (!compact) {
+        // grid lines (3 horizontal)
+        ctx.strokeStyle = 'rgba(128,128,128,0.18)';
+        ctx.lineWidth = 1;
+        for (let i = 1; i < 3; i++) {
+          const y = pad + ((H2 - pad * 2) * i) / 3;
+          ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(W2, y); ctx.stroke();
+        }
+        // 0% baseline (yesterday's close) dashed
+        const oy = pad + (H2 - pad * 2) * (1 - (prev - lo) / span);
+        ctx.setLineDash([3, 3]);
+        ctx.strokeStyle = 'rgba(128,128,128,0.45)';
+        ctx.beginPath(); ctx.moveTo(0, oy); ctx.lineTo(W2, oy); ctx.stroke();
+        ctx.setLineDash([]);
       }
-      // 0% baseline (yesterday's close) dashed
-      const oy = pad + (H2 - pad * 2) * (1 - (prev - lo) / span);
-      ctx.setLineDash([3, 3]);
-      ctx.strokeStyle = 'rgba(128,128,128,0.45)';
-      ctx.beginPath(); ctx.moveTo(0, oy); ctx.lineTo(W2, oy); ctx.stroke();
-      ctx.setLineDash([]);
       // x mapping: by clock time on the market's full-day axis, so a
       // half-day chart only fills the left part (like 同花顺). Codes:
       // sh/sz = A-shares (09:15 auction .. 15:30), hk = 09:30..16:00,
       // anything else falls back to index-based spread.
       const t0 = String(pts[0][0] || '');
       let total = 0, elapsed = (i) => i;
-      if (t0.length === 4 && /^\d{4}$/.test(t0)) {
+      if (!compact && t0.length === 4 && /^\d{4}$/.test(t0)) {
         const mins = (s) => ((+s.slice(0, 2)) * 60 + (+s.slice(2)));
         if (/^(sh|sz)/.test(String(q.code || ''))) {
           const start = mins('0915');               // auction included
@@ -590,7 +760,7 @@ W.stocks = {
       const x = (i) => (total > 0
         ? (elapsed(i) / total) * W2
         : (i / (n - 1)) * W2);
-      const y = (p) => pad + (H2 - pad * 2) * (1 - (p - lo) / span);
+      const y = (p) => hi === lo ? H2 / 2 : pad + (H2 - pad * 2) * (1 - (p - lo) / span);
       ctx.strokeStyle = col;
       ctx.lineWidth = 1.8 * dpr;
       ctx.lineJoin = "round";
@@ -605,7 +775,7 @@ W.stocks = {
       ctx.lineTo(x(0), y(prev));
       ctx.closePath();
       const g = ctx.createLinearGradient(0, pad, 0, H2);
-      const c = (up !== greenUp) ? '239,68,68' : '34,197,94';
+      const c = ((compact ? q.changePct >= 0 : up) !== greenUp) ? '239,68,68' : '34,197,94';
       g.addColorStop(0, `rgba(${c},0.22)`);
       g.addColorStop(1, `rgba(${c},0.03)`);
       ctx.fillStyle = g;
@@ -615,6 +785,7 @@ W.stocks = {
       ctx.fillStyle = col;
       ctx.fill();
     };
+    const slides = slideMode && stockSlides(box, page, at, { priceText, quoteColor, detail, old, staleText, drawTile });
     function updateTile(tile, q) {
       tile.q = { ...tile.q, ...q };
       tile.name.textContent = stockName(q);
@@ -623,7 +794,7 @@ W.stocks = {
       tile.pct.style.color = quoteColor(q.changePct);
       tile.info.textContent = detail(q);
       tile.info.classList.toggle('old',!!old(q));
-      tile.close.textContent = q.regularPrice > 0 && (q.session === 'post' || q.session === 'pre')
+      tile.close.textContent = q.regularPrice > 0 && ['post', 'pre', 'overnight'].includes(q.session)
         ? t('s.stocks.daily') + ' ' + priceText({ ...q, price: q.regularPrice }) : '';
       tile.change.textContent = Number.isFinite(q.change) ? (q.change > 0 ? '+' : '') + format.format(q.change) : '';
       tile.change.style.color = tile.pct.style.color;
@@ -682,6 +853,7 @@ W.stocks = {
         if (destroyed) return;
         const quotes = d.quotes || [];
         failed = Boolean(d.error);
+        if (slides) return slides.update(quotes, failed);
         if (!quotes.length) {
           if (!failed || !tiles.length) {
             tiles = [];
@@ -699,12 +871,14 @@ W.stocks = {
         for (const tile of tiles) loadMinutes(tile);
       } catch (_) {
         failed = true;
+        if (slides) return slides.update([], true);
         if (!tiles.length) grid.replaceChildren(h('div', 'empty', t('w.offline')));
       } finally {
         loading = false;
-        if (!destroyed) updateStatus();
+        if (!destroyed && !slides) updateStatus();
       }
     });
+    if (slides) return { update: load, destroy() { destroyed = true; slides.destroy(); } };
     const ro = new ResizeObserver(layout);
     ro.observe(grid);
     return { update: load, destroy() { destroyed = true; ro.disconnect(); tiles = []; } };

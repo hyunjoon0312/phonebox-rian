@@ -10,6 +10,43 @@ namespace PhoneBox.Agent.Tests;
 public class AudioSetVolumeTests
 {
     [Fact]
+    public void VolumeFeedbackReportsReachedLevelsAndMuteOnlyOnSuccessfulControls()
+    {
+        var shown = new List<AudioSnapshot>();
+        var audio = new AudioControl(() => new AudioSnapshot(30, false),
+            set: requested => requested == 99 ? null : Math.Min(65, requested),
+            toggleMute: () => true, feedback: shown.Add);
+        audio.Current();
+        audio.Snapshot();
+        Assert.Empty(shown);
+        Assert.True(audio.Step(+5));
+        Assert.True(audio.Step(-5));
+        Assert.True(audio.SetVolume(80));
+        Assert.True(audio.ToggleMute());
+        Assert.True(audio.ToggleMute());
+        Assert.True(audio.SetVolume(0));
+        Assert.False(audio.SetVolume(99));
+        Assert.Equal(new AudioSnapshot[] {
+            new(35, false), new(30, false), new(65, false), new(65, true), new(65, false), new(0, false)
+        }, shown);
+    }
+
+    [Fact]
+    public void FailedMuteAndUnavailableFeedbackDoNotChangeControlResults()
+    {
+        var requests = 0;
+        var audio = new AudioControl(() => new AudioSnapshot(12, false),
+            set: level => level, toggleMute: () => false,
+            feedback: _ => { requests++; throw new DllNotFoundException(); });
+        audio.Current();
+        Assert.False(audio.ToggleMute());
+        Assert.Equal(0, requests);
+        Assert.True(audio.SetVolume(42));
+        Assert.Equal(1, requests);
+        Assert.Equal(42, audio.Current()?.Volume);
+    }
+
+    [Fact]
     public void ASuccessfulSetShowsTheNewVolumeAtOnce()
     {
         var audio = new AudioControl(() => new AudioSnapshot(50, false, true), set: level => level);

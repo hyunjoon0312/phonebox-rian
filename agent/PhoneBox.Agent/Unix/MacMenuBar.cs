@@ -8,8 +8,8 @@ namespace PhoneBox.Agent;
 /// through the Objective-C runtime from the agent's own process, so there is still one binary with one code signature
 /// (the Accessibility permission belongs to that identity, see sign-macos-agent). AppKit needs the process's main thread:
 /// Program runs the web host on a worker thread and gives the main thread to <see cref="Run"/>.
-/// It is on only inside PhoneBox.app (or with --menu-bar): the agent started by setup.sh / launchd or over SSH has no
-/// menu bar, and AppKit aborts the process without a login session, which is checked first.
+/// The icon is on only inside PhoneBox.app (or with --menu-bar). A GUI launch agent shares the event loop for the
+/// volume HUD without showing the icon. AppKit requires a login session, which is checked first.
 /// </summary>
 internal static class MacMenuBar
 {
@@ -47,6 +47,16 @@ internal static class MacMenuBar
     private static Terminate? _shouldTerminate;
     private static Reopen? _shouldReopen;
     private static volatile bool _quitting;
+    private static volatile bool _running;
+
+    [DllImport("PhoneBoxMedia", EntryPoint = "phonebox_volume_hud")]
+    private static extern void PresentVolume(int volume, int muted, [MarshalAs(UnmanagedType.LPUTF8Str)] string? outputName);
+
+    internal static void ShowVolume(AudioSnapshot state)
+    {
+        if (_running) PresentVolume(state.Volume, state.Muted ? 1 : 0, MacAudioProbe.SelectedOutputName());
+    }
+
     private static ILogger? _log;
     private static IntPtr _app, _menu, _handler;
     private static Action3? _closeMenuOnMain;
@@ -91,6 +101,14 @@ internal static class MacMenuBar
         NativeLibrary.Load("/System/Library/Frameworks/AppKit.framework/AppKit");
         var app = _app = Send(Cls("NSApplication"), Sel("sharedApplication"));
         Send(app, Sel("setActivationPolicy:"), (IntPtr)1); // accessory: no Dock icon, no menu bar of its own
+
+        // A launch agent only needs the nonactivating volume panel. Do not register
+        // a status item, app delegate or menu actions in this mode.
+        if (entries.Length == 0)
+        {
+            PumpEvents(app, [], hostStopped, stopping);
+            return;
+        }
 
         _clicked = (_, _, sender) =>
         {
@@ -170,13 +188,27 @@ internal static class MacMenuBar
             else Send(button, Sel("setTitle:"), Str("PhoneBox"));
             Send(item, Sel("setMenu:"), menu);
 
+            PumpEvents(app, items, hostStopped, stopping);
+        }
+        finally
+        {
+            // also when something above threw: an icon with no event loop behind it would just sit in the menu bar, dead
+            Send(bar, Sel("removeStatusItem:"), item);
+        }
+    }
+
+    private static void PumpEvents(IntPtr app, IntPtr[] items, Func<bool> hostStopped, CancellationToken stopping)
+    {
+        _running = true;
+        try
+        {
             Send(app, Sel("finishLaunching"));
             // While the menu is open, sendEvent: stays inside AppKit's menu tracking, so a stop (SIGTERM, a restart from the
             // settings, an update) would wait until the menu is closed: close it from the main thread when the host stops.
             using var wake = stopping.Register(CloseMenu);
             var mode = Str("kCFRunLoopDefaultMode");
-            var shown = new string?[entries.Length];
-            var failed = new bool[entries.Length];
+            var shown = new string?[items.Length];
+            var failed = new bool[items.Length];
             for (var tick = 0; !hostStopped() && !_quitting; tick++)
             {
                 var pool = objc_autoreleasePoolPush();
@@ -190,11 +222,7 @@ internal static class MacMenuBar
                 finally { objc_autoreleasePoolPop(pool); }
             }
         }
-        finally
-        {
-            // also when something above threw: an icon with no event loop behind it would just sit in the menu bar, dead
-            Send(bar, Sel("removeStatusItem:"), item);
-        }
+        finally { _running = false; }
     }
 
     /// <summary>Ends menu tracking on the main thread (the menu may be open); any thread may call it. A no-op with no menu open.</summary>

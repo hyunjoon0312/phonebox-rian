@@ -37,23 +37,24 @@ public sealed class Tray(ILogger<Tray> log, AgentEndpoint endpoint) : IHostedSer
 /// </summary>
 public static class MenuBarHost
 {
-    /// <summary>True when the host ran here, with the icon, until it stopped; false when the caller should just run it.</summary>
+    /// <summary>GUI sessions need the AppKit event loop for volume feedback, even without a menu bar icon.</summary>
     public static bool TryRun(WebApplication app, string[] args, AgentEndpoint endpoint, string configDir)
     {
         try
         {
             // inside the try: the system libraries behind CanRun may not load, and then the agent should simply run without an icon
-            if (!MacMenuBar.Wanted(args, UpdateService.RunningInBundle, Environment.GetEnvironmentVariable) || !MacMenuBar.CanRun()) return false;
+            if (!OperatingSystem.IsMacOS() || !MacMenuBar.CanRun()) return false;
         }
-        catch (Exception ex) { app.Logger.LogWarning("menu bar icon not available: {Msg}", ex.Message); return false; }
+        catch (Exception ex) { app.Logger.LogWarning("Mac GUI not available: {Msg}", ex.Message); return false; }
         var host = app.RunAsync();
         try
         {
-            MacMenuBar.Run(MacMenuBar.Entries(app.Services.GetRequiredService<AdbReverse>(), app.Services.GetRequiredService<UpdateService>(),
-                app.Lifetime, endpoint.SettingsUrl, configDir), () => host.IsCompleted, app.Lifetime.ApplicationStopping, app.Lifetime.StopApplication,
+            var icon = MacMenuBar.Wanted(args, UpdateService.RunningInBundle, Environment.GetEnvironmentVariable);
+            MacMenuBar.Run(icon ? MacMenuBar.Entries(app.Services.GetRequiredService<AdbReverse>(), app.Services.GetRequiredService<UpdateService>(),
+                app.Lifetime, endpoint.SettingsUrl, configDir) : [], () => host.IsCompleted, app.Lifetime.ApplicationStopping, app.Lifetime.StopApplication,
                 () => MacMenuBar.OpenUrl(endpoint.SettingsUrl), app.Logger);
         }
-        catch (Exception ex) { app.Logger.LogWarning(ex, "menu bar icon failed"); }
+        catch (Exception ex) { app.Logger.LogWarning(ex, "Mac GUI failed"); }
         host.GetAwaiter().GetResult();
         return true;
     }

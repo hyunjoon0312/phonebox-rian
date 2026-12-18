@@ -64,7 +64,7 @@ public sealed class CommandRunner(ConfigStore cfg, ILogger<CommandRunner> log)
         FindWidget(pageId, widgetId) is { } live && ResolveCommand(live) == command;
 
     private WidgetConfig? FindWidget(string pageId, string widgetId) =>
-        cfg.Get().Pages.FirstOrDefault(p => p.Enabled && p.Id == pageId)?.Widgets?.FirstOrDefault(x => x.Id == widgetId && x.Type == "command");
+        cfg.Get().AllPages().FirstOrDefault(p => p.Enabled && p.Id == pageId)?.Widgets?.FirstOrDefault(x => x.Id == widgetId && x.Type == "command");
 
     private static string ResolveCommand(WidgetConfig w) =>
         (!OperatingSystem.IsWindows() && w.Str("commandUnix") is { } unix && !string.IsNullOrWhiteSpace(unix) ? unix : null) ?? w.Str("command") ?? "";

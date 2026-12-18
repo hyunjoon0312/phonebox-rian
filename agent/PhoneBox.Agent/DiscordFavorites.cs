@@ -128,7 +128,7 @@ public static class DiscordFavorites
         var (current, liveVersion) = cfg.GetLive();
         var version = expectedVersion ?? liveVersion;
         var copy = JsonSerializer.Deserialize<AgentConfig>(JsonSerializer.Serialize(current, ConfigStore.WriteOpts), ConfigStore.WriteOpts);
-        var widget = copy?.Pages?.FirstOrDefault(p => p.Id == pageId)?.Widgets?.FirstOrDefault(w => w.Id == widgetId);
+        var widget = copy?.AllPages().FirstOrDefault(p => p.Id == pageId)?.Widgets?.FirstOrDefault(w => w.Id == widgetId);
         if (widget is null) return new(404, "widget not found");
         if (widget.Type != "discord") return new(400, "option not allowed");
 

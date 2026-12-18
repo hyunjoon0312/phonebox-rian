@@ -177,10 +177,17 @@ public sealed class AgentConfig
     private PhoneConfig? PhoneFor(string? deviceId) =>
         string.IsNullOrWhiteSpace(deviceId) ? null : Phones.FirstOrDefault(p => p.Id == deviceId);
 
+    // Page IDs are unique across layouts so commands, editable notes and pictures stay
+    // attached to the page that owns them. Only the desktop and background services use this union.
+    public IEnumerable<PageConfig> AllPages() => (Pages ?? []).Concat((Phones ?? [])
+        .SelectMany(ph => ph?.Layout?.Pages ?? []));
+
     /// <summary>The pages a phone shows: its own selection (Settings › Phones), or all of them.</summary>
     public IEnumerable<PageConfig> PagesFor(string? deviceId)
     {
-        var ids = PhoneFor(deviceId)?.Pages;
+        var phone = PhoneFor(deviceId);
+        if (phone?.Layout is { Pages.Count: > 0 } layout) return layout.Pages;
+        var ids = phone?.Pages;
         if (ids is not { Count: > 0 }) return Pages;
         var chosen = Pages.Where(p => ids.Contains(p.Id)).ToList();
         return chosen.Count > 0 ? chosen : Pages;
@@ -190,8 +197,32 @@ public sealed class AgentConfig
     /// otherwise, so a disabled one falls back to the global home page (the panel drops disabled pages before it looks).</summary>
     public string? HomePageFor(string? deviceId)
     {
-        var home = PhoneFor(deviceId)?.HomePage;
+        var phone = PhoneFor(deviceId);
+        if (phone?.Layout is { } layout)
+            return layout.Pages.FirstOrDefault(p => p.Enabled && p.Id == layout.HomePage)?.Id
+                ?? (Display.HomePage is { } shared ? layout.Pages.FirstOrDefault(p => p.Enabled && p.SourceId == shared)?.Id : null);
+        var home = phone?.HomePage;
         return home is not null && PagesFor(deviceId).Any(p => p.Id == home && p.Enabled) ? home : null;
+    }
+
+    // Only project the smaller tile into the selected panel's response. The shared grid and
+    // explicit upright placements must survive device switches and settings saves unchanged.
+    private WidgetConfig PanelWidget(WidgetConfig widget, PageConfig page, string? deviceId)
+    {
+        if (widget is not { W: 2, H: 2 } || PhoneFor(deviceId) is not { Layout: null } phone) return widget;
+        if (phone.CompactStocks && widget.Type == "stocks" && widget.Str("mode") == "slide")
+        {
+            var slide = widget.Clone();
+            slide.H = 1;
+            return slide;
+        }
+        if (widget.Type != "volume" || !phone.CompactVolume) return widget;
+        var compact = widget.Clone();
+        compact.H = 1;
+        // Keep the filled portion legible on the shorter track. Respect even a custom fill of 0.
+        if ((widget.Appearance?.SliderFill ?? page.Appearance?.SliderFill ?? Display.Appearance?.SliderFill) is null)
+            (compact.Appearance ??= new()).SliderFill = 64;
+        return compact;
     }
 
     /// <summary>The part sent to the phone: commands (shortcut cmd/args/cwd, command widget scripts) are never included.</summary>
@@ -226,13 +257,14 @@ public sealed class AgentConfig
             approval = soundRev("approval")?.ToString(System.Globalization.CultureInfo.InvariantCulture),
             notify = soundRev("notify")?.ToString(System.Globalization.CultureInfo.InvariantCulture),
         },
+        layoutGrid = PhoneFor(deviceId)?.Layout is { } layout ? new { layout.Cols, layout.Rows } : null,
         pages = PagesFor(deviceId).Select(p => new
         {
-            p.Id, p.Title, p.Icon, p.Enabled, p.IdleSec, p.Appearance, p.PhotoBg, p.Upright,
+            p.Id, p.SourceId, p.Title, p.Icon, p.Enabled, p.IdleSec, p.Appearance, p.PhotoBg, p.Upright,
             // the page's own picture (photo background "A picture for this page"): its revision goes in the address
             pictureRev = p.PhotoBg is { Enabled: true, Source: PhotoBgConfig.ImageSource } && pagePicture?.Invoke(p.Id) is { } pictureRev
                 ? pictureRev.ToString(System.Globalization.CultureInfo.InvariantCulture) : null,
-            widgets = (p.Widgets ?? []).Select(w => new
+            widgets = (p.Widgets ?? []).Select(w => PanelWidget(w, p, deviceId)).Select(w => new
             {
                 w.Id, w.Type, w.X, w.Y, w.W, w.H, w.Appearance, w.Upright, w.LandscapeHidden,
                 // command widgets: only what the panel shows; the scripts (command, commandUnix, …) stay on this computer
@@ -278,7 +310,7 @@ public sealed class AgentConfig
 
 
     /// <summary>Ending processes is allowed when an enabled page has a processes widget that allows it.</summary>
-    public IEnumerable<WidgetConfig> Widgets(bool enabledPagesOnly = false) => Pages.Where(p => !enabledPagesOnly || p.Enabled)
+    public IEnumerable<WidgetConfig> Widgets(bool enabledPagesOnly = false) => AllPages().Where(p => !enabledPagesOnly || p.Enabled)
         .SelectMany(p => p.Widgets ?? []).SelectMany(w => new[] { w }.Concat(StackWidgets.Children(w).Where(c => c.Enabled)
             .Select(c => new WidgetConfig { Type = c.Type, Options = c.Options })));
 
@@ -1022,6 +1054,8 @@ public sealed class ComputerNotificationsConfig
 
 public sealed class PageConfig
 {
+    // The original page remains a valid destination for existing rules and shortcuts.
+    public string? SourceId { get; set; }
     public AppearanceConfig? Appearance { get; set; }
     public string Id { get; set; } = "";
     public string Title { get; set; } = "";
@@ -1354,8 +1388,18 @@ public sealed class HomeAssistantConfig
     public string? Token { get; set; }
 }
 
+public sealed class DeviceLayout
+{
+    public int Cols { get; set; } = Catalog.Cols;
+    public int Rows { get; set; } = Catalog.Rows;
+    public List<PageConfig> Pages { get; set; } = [];
+    public string? HomePage { get; set; }
+}
+
 public sealed class PhoneConfig
 {
+    // Null keeps the shared layout, page filter and legacy compact settings intact.
+    public DeviceLayout? Layout { get; set; }
     /// <summary>The id the phone sends (X-PhoneBox-Device).</summary>
     public string Id { get; set; } = "";
     public string Name { get; set; } = "";
@@ -1367,6 +1411,11 @@ public sealed class PhoneConfig
     public int? IdleDimMin { get; set; }
     /// <summary>Per-device override for <see cref="DisplayConfig.PixelShift"/>; null = follow the global setting.</summary>
     public bool? PixelShift { get; set; }
+    /// <summary>Render 2×2 computer volume widgets in a single row on this device.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public bool CompactVolume { get; set; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public bool CompactStocks { get; set; }
 }
 
 public sealed class FeedSource
@@ -1896,8 +1945,17 @@ public sealed partial class ConfigStore(string path)
         // a value goes only to a key that starts a program or opens an address, and never to an on / off key
         foreach (var s in c.Shortcuts) s.Value = ShortcutValues.Normalize(s);
         c.Phones = (c.Phones ?? []).Where(p => p is not null && !string.IsNullOrWhiteSpace(p.Id)).GroupBy(p => p.Id).Select(g => g.First()).Take(20).ToList();
+        var usedPages = c.Pages.Select(p => p.Id).ToHashSet(StringComparer.Ordinal);
         foreach (var ph in c.Phones)
         {
+            if (ph.Layout is { } layout && layout.Pages?.Any(p => p is not null) == true)
+            {
+                layout.Cols = Math.Clamp(layout.Cols, 6, 18);
+                layout.Rows = Math.Clamp(layout.Rows, 4, Catalog.MaxRows);
+                layout.Pages = NormalizePages(layout.Pages, out var ids, usedPages, layout.Cols, layout.Rows);
+                layout.HomePage = layout.HomePage is { } home ? ids.GetValueOrDefault(home) : null;
+            }
+            else ph.Layout = null;
             ph.Name = ph.Name?.Trim() ?? "";
             ph.Pages = ph.Pages?.Where(id => !string.IsNullOrWhiteSpace(id)).Select(PageId).Distinct().ToList();
             if (ph.Pages is { Count: 0 }) ph.Pages = null;
@@ -2046,13 +2104,14 @@ public sealed partial class ConfigStore(string path)
     }
 
     /// <summary>Expands templates, migrates the old fixed pages, keeps widgets on the grid and makes ids unique.</summary>
-    private static List<PageConfig> NormalizePages(List<PageConfig>? input, out Dictionary<string, string> originalIds)
+    private static List<PageConfig> NormalizePages(List<PageConfig>? input, out Dictionary<string, string> originalIds,
+        HashSet<string>? usedPages = null, int cols = Catalog.Cols, int rows = Catalog.MaxRows)
     {
         originalIds = new(StringComparer.Ordinal);
         input = input?.Where(p => p is not null).ToList();
         var src = input is { Count: > 0 } ? input : DefaultPages.Select(t => new PageConfig { Template = t }).ToList();
         var pages = new List<PageConfig>();
-        var pageIds = new HashSet<string>();
+        var pageIds = usedPages ?? new HashSet<string>();
         var reservedPages = ReserveLayoutIds(src, p => p.Id, _ => "page", pageIds);
         foreach (var p in src)
         {
@@ -2082,6 +2141,7 @@ public sealed partial class ConfigStore(string path)
                 // turned off, a page's own picture keeps its choice (its picture stays on disk), so turning it on brings it back
                 if (!photoBg.Enabled && photoBg.Source != PhotoBgConfig.ImageSource) p.PhotoBg = null;
             }
+            p.SourceId = usedPages is null || string.IsNullOrWhiteSpace(p.SourceId) ? null : ExplicitPageId(p.SourceId);
             var originalId = p.Id;
             p.Id = reservedPages.TryGetValue(p, out var reservedPage)
                 ? reservedPage : UniqueLayoutId(LayoutId(tpl?.Id ?? p.Title, "page"), pageIds);
@@ -2100,10 +2160,11 @@ public sealed partial class ConfigStore(string path)
                 w.Appearance?.Normalize(widget: true);
                 if (w.LandscapeHidden != true) w.LandscapeHidden = null;
                 var (minW, minH) = Catalog.MinSize(w.Type);
-                w.W = Math.Clamp(w.W, Math.Min(minW, Catalog.Cols), Catalog.Cols);
-                w.H = Math.Clamp(w.H, Math.Min(minH, Catalog.MaxRows), Catalog.MaxRows);
-                w.X = Math.Clamp(w.X, 0, Catalog.Cols - w.W);
-                w.Y = Math.Clamp(w.Y, 0, Catalog.MaxRows - w.H);
+                var singleRow = usedPages is not null && (w.Type == "volume" || w.Type == "stocks" && w.Str("mode") == "slide");
+                w.W = Math.Clamp(w.W, Math.Min(minW, cols), cols);
+                w.H = Math.Clamp(w.H, singleRow ? 1 : Math.Min(minH, rows), rows);
+                w.X = Math.Clamp(w.X, 0, cols - w.W);
+                w.Y = Math.Clamp(w.Y, 0, rows - w.H);
                 // an upright place counts only on a page arranged for upright, and stays inside its 6 × 12 grid
                 if (p.Upright != true) w.Upright = null;
                 else if (w.Upright is { } u)

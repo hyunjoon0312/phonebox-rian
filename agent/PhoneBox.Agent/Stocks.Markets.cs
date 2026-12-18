@@ -90,9 +90,13 @@ public sealed partial class StockService
         if (row.TryGetProperty("overMarketPriceInfo", out var over) && over.ValueKind == JsonValueKind.Object &&
             DateTimeOffset.TryParse(Field(over, "localTradedAt"), out var when) && when >= time &&
             ParseD(Field(over, "overPrice").Replace(",", "")) is > 0 and var extended &&
-            Field(over, "tradingSessionType") is "PRE_MARKET" or "AFTER_MARKET")
+            (Field(over, "tradingSessionType") is "PRE_MARKET" or "AFTER_MARKET" ||
+             prefix == "us" && Field(over, "tradingSessionType") == "OVERNIGHT"))
         {
-            session = Field(over, "tradingSessionType") == "PRE_MARKET" ? "pre" : "post";
+            session = Field(over, "tradingSessionType") switch
+            {
+                "PRE_MARKET" => "pre", "AFTER_MARKET" => "post", _ => "overnight"
+            };
             time = when;
             price = extended;
             trading = Field(over, "overMarketStatus") == "OPEN";

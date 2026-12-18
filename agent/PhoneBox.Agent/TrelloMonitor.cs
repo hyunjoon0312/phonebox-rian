@@ -85,7 +85,7 @@ public sealed class TrelloMonitor : BackgroundService
     {
         // a widget id is unique on its page only: the page that asks is named too
         if (string.IsNullOrEmpty(widgetId) || string.IsNullOrEmpty(pageId)) return false;
-        foreach (var w in c.Pages.Where(p => p.Enabled && p.Id == pageId).SelectMany(p => p.Widgets ?? []))
+        foreach (var w in c.AllPages().Where(p => p.Enabled && p.Id == pageId).SelectMany(p => p.Widgets ?? []))
         {
             if (w.Id == widgetId) return w.Type == WidgetType && w.Bool("open") == true;
             foreach (var child in StackWidgets.Children(w))

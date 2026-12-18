@@ -24,7 +24,7 @@ public static class NoteEdit
         var version = expectedVersion ?? liveVersion;
         var json = JsonSerializer.Serialize(current, ConfigStore.WriteOpts);
         var copy = JsonSerializer.Deserialize<AgentConfig>(json, ConfigStore.WriteOpts);
-        var page = copy?.Pages?.FirstOrDefault(p => p.Id == pageId);
+        var page = copy?.AllPages().FirstOrDefault(p => p.Id == pageId);
         var widget = page?.Widgets?.FirstOrDefault(w => w.Id == widgetId);
         if (widget is null) return new(404, "widget not found");
         if (widget.Type != "note") return new(400, "option not allowed");

@@ -81,8 +81,11 @@
   </ItemGroup>
 
   <PropertyGroup Condition="$([MSBuild]::IsOSPlatform('OSX'))">
+    <!-- Match the macOS app host instead of inheriting the build Mac’s OS version. -->
+    <MacDeploymentTarget>12.0</MacDeploymentTarget>
     <MacPasteboardSource>$(MSBuildProjectDirectory)/Unix/MacPasteboard.m</MacPasteboardSource>
     <MacMediaSource>$(MSBuildProjectDirectory)/Unix/MacMedia.m</MacMediaSource>
+    <MacHudSource>$(MSBuildProjectDirectory)/Unix/MacVolumeHud.m</MacHudSource>
     <MacPasteboardArch Condition="'$(RuntimeIdentifier)' == 'osx-arm64'">-arch arm64</MacPasteboardArch>
     <MacPasteboardArch Condition="'$(RuntimeIdentifier)' == 'osx-x64'">-arch x86_64</MacPasteboardArch>
     <MacMediaEnabled Condition="'$(RuntimeIdentifier)' == '' or $([System.String]::Copy('$(RuntimeIdentifier)').StartsWith('osx-'))">true</MacMediaEnabled>
@@ -95,13 +98,13 @@
   <Target Name="BuildMacPasteboard" Inputs="$(MacPasteboardSource)" Outputs="$(IntermediateOutputPath)libPhoneBoxPasteboard.dylib"
           Condition="$([MSBuild]::IsOSPlatform('OSX'))">
     <MakeDir Directories="$(IntermediateOutputPath)" />
-    <Exec Command="/usr/bin/clang -dynamiclib -O2 -fobjc-exceptions -framework Foundation $(MacPasteboardArch) -o &quot;$(IntermediateOutputPath)libPhoneBoxPasteboard.dylib&quot; &quot;$(MacPasteboardSource)&quot;" />
+    <Exec Command="/usr/bin/clang -dynamiclib -mmacosx-version-min=$(MacDeploymentTarget) -O2 -fobjc-exceptions -framework Foundation $(MacPasteboardArch) -o &quot;$(IntermediateOutputPath)libPhoneBoxPasteboard.dylib&quot; &quot;$(MacPasteboardSource)&quot;" />
   </Target>
 
-  <Target Name="BuildMacMedia" Inputs="$(MacMediaSource)" Outputs="$(IntermediateOutputPath)libPhoneBoxMedia.dylib"
+  <Target Name="BuildMacMedia" Inputs="$(MacMediaSource);$(MacHudSource)" Outputs="$(IntermediateOutputPath)libPhoneBoxMedia.dylib"
           Condition="'$(MacMediaEnabled)' == 'true'">
     <MakeDir Directories="$(IntermediateOutputPath)" />
-    <Exec Command="/usr/bin/clang -dynamiclib -O2 -fobjc-arc -fobjc-exceptions -fblocks -framework Foundation $(MacPasteboardArch) -o &quot;$(IntermediateOutputPath)libPhoneBoxMedia.dylib&quot; &quot;$(MacMediaSource)&quot;" />
+    <Exec Command="/usr/bin/clang -dynamiclib -mmacosx-version-min=$(MacDeploymentTarget) -O2 -fobjc-arc -fobjc-exceptions -fblocks -framework Foundation -framework AppKit -framework QuartzCore $(MacPasteboardArch) -o &quot;$(IntermediateOutputPath)libPhoneBoxMedia.dylib&quot; &quot;$(MacMediaSource)&quot; &quot;$(MacHudSource)&quot;" />
   </Target>
 
   <Target Name="IncludeMacPasteboard" BeforeTargets="AssignTargetPaths" DependsOnTargets="BuildMacPasteboard"

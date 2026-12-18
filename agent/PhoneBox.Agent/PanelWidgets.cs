@@ -12,7 +12,7 @@ public static class PanelWidgets
         : Keyed(c.PagesFor(deviceId)).FirstOrDefault(x => x.W.Type == type && x.Key == key).W;
 
     /// <summary>Every widget of <paramref name="type"/> on an enabled page of any phone (and, in a stack, an enabled card).</summary>
-    public static IEnumerable<WidgetConfig> OnEnabledPages(AgentConfig c, string type) => Keyed(c.Pages).Select(x => x.W).Where(w => w.Type == type);
+    public static IEnumerable<WidgetConfig> OnEnabledPages(AgentConfig c, string type) => Keyed(c.AllPages()).Select(x => x.W).Where(w => w.Type == type);
 
     // the widgets of the enabled pages among these, Smart Stack cards as widgets of their own, each with its key
     private static IEnumerable<(string Key, WidgetConfig W)> Keyed(IEnumerable<PageConfig> pages) =>

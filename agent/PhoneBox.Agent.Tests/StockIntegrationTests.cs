@@ -147,6 +147,10 @@ public sealed class StockIntegrationTests : IDisposable
     }
 
     [Theory]
+    [InlineData("OVERNIGHT", "2026-12-10T21:12:00-05:00", "106", "overnight", 106)]
+    [InlineData("OVERNIGHT", "2026-12-11T01:01:00-05:00", "104", "overnight", 104)]
+    [InlineData("OVERNIGHT", "2026-12-10T01:01:00-05:00", "102", "regular", 100)]
+    [InlineData("UNKNOWN", "2026-12-10T21:12:00-05:00", "106", "regular", 100)]
     [InlineData("AFTER_MARKET", "2026-12-10T19:59:00-05:00", "105", "post", 105)]
     [InlineData("PRE_MARKET", "2026-12-11T08:12:00-05:00", "103", "pre", 103)]
     [InlineData("PRE_MARKET", "2026-12-10T08:12:00-05:00", "103", "regular", 100)]
@@ -203,6 +207,47 @@ public sealed class StockIntegrationTests : IDisposable
         Assert.Equal("post", quote.Session);
         Assert.Equal(102, quote.Price);
         Assert.False(quote.Trading);
+    }
+
+    [Fact]
+    public void OvernightSeriesKeepsOneSessionAcrossMidnightAndRejectsOutOfOrderTrades()
+    {
+        var series = new StockService.OvernightSeries();
+        void Trade(string at, double price) => series.Add(new("usdemo", "Demo", price, 100, price - 100,
+            price - 100, "US", $"2026-12-{at}-05:00", Session: "overnight"));
+        Trade("10T23:59:07", 100);
+        Trade("11T00:01:02", 101);
+        var first = series.Snapshot();
+        Trade("11T00:01:40", 102);
+        Trade("11T00:01:15", 103);
+        Assert.Equal(101d, first.Points![1][1]);
+        var current = series.Snapshot();
+        Assert.Equal(2, current.Points!.Count);
+        Assert.Equal(102d, current.Points[1][1]);
+        Trade("11T20:01:40", 105);
+        Assert.Equal(105d, Assert.Single(series.Snapshot().Points!)[1]);
+    }
+
+    [Fact]
+    public async Task OvernightSlideUsesObservedPricesInsteadOfPreviousAfterHoursChart()
+    {
+        var store = new ConfigStore(Path.Combine(_root, "config.json"));
+        Assert.Null(store.Save("""{"stocks":["usdemo"]}"""));
+        using var feed = new QuoteFeed { Body = """
+            {"datas":[{"stockExchangeType":{"nationType":"USA"},"symbolCode":"DEMO","closePrice":"100",
+            "localTradedAt":"2026-12-10T16:00:00-05:00","overMarketPriceInfo":{"tradingSessionType":"OVERNIGHT",
+            "localTradedAt":"2026-12-10T21:12:00-05:00","overPrice":"99","overMarketStatus":"OPEN",
+            "compareToPreviousClosePrice":"-1","fluctuationsRatio":"-1"}}]}
+            """ };
+        using var http = new HttpClient(feed);
+        var service = new StockService(store, NullLogger<StockService>.Instance, http);
+        var quote = Assert.Single((await service.SnapshotAsync()).Quotes);
+        Assert.Equal("overnight", quote.Session);
+        Assert.Equal(-1, quote.ChangePct);
+        var chart = await service.MinutesAsync("usdemo");
+        Assert.Equal(100, chart.PrevClose);
+        Assert.Equal(99d, Assert.Single(chart.Points!)[1]);
+        Assert.Null((await service.MinutesAsync("usother")).Points);
     }
 
     private sealed class QuoteFeed : HttpMessageHandler

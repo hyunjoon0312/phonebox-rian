@@ -593,13 +593,13 @@ app.MapPut("/api/settings", async (HttpRequest req, ConfigStore cfg, ControlDeck
     long savedVersion;
     lock (IconCommit)
     {
-        var pagesBefore = cfg.Get().Pages.Select(p => p.Id).ToList();
+        var pagesBefore = cfg.Get().AllPages().Select(p => p.Id).ToList();
         err = cfg.Save(body, expected, out savedVersion);
         // a removed page's picture goes with it, even when a new page in the same save is given its freed id
         if (err is null)
             pagePictures.SettingsSaved(pagesBefore,
-                (proposed?.Pages ?? []).Where(p => p is not null).Select(p => ConfigStore.ExplicitPageId(p.Id)).Where(id => id != ""),
-                () => cfg.Get().Pages.Select(p => p.Id));
+                (proposed?.AllPages() ?? []).Where(p => p is not null).Select(p => ConfigStore.ExplicitPageId(p.Id)).Where(id => id != ""),
+                () => cfg.Get().AllPages().Select(p => p.Id));
     }
     if (err == ConfigStore.Conflict) return Results.Json(new { error = err }, statusCode: StatusCodes.Status409Conflict);
     if (err is not null) return Results.BadRequest(new { error = err });
@@ -725,7 +725,7 @@ app.MapGet("/api/stocks", async (StockService stocks, ConfigStore cfg) =>
 app.MapGet("/api/stocks/minutes", async (StockService stocks, ConfigStore cfg, string? code) =>
 {
     var settings = cfg.Get();
-    if (!settings.Widgets(enabledPagesOnly: true).Any(w => w.Type == "stocks" && (settings.Stocks.Count == 1 || w.Str("mode") == "chart"))) return Results.NotFound();
+    if (!settings.Widgets(enabledPagesOnly: true).Any(w => w.Type == "stocks" && (settings.Stocks.Count == 1 || w.Str("mode") is "chart" or "slide"))) return Results.NotFound();
     var (points, prev, date, updated, error) = await stocks.MinutesAsync(code ?? "");
     return points is null
         ? Results.Json(new { error = error ?? "no data" }, statusCode: 404)
@@ -1680,7 +1680,7 @@ app.MapDelete("/api/settings/wallpaper", (HttpRequest req, ConfigStore cfg, Wall
 {
     lock (IconCommit)
     {
-        if (page is not null && !cfg.GetLive().Config.Pages.Any(p => p.Id == page)) return Results.NotFound(new { error = UnknownPage });
+        if (page is not null && !cfg.GetLive().Config.AllPages().Any(p => p.Id == page)) return Results.NotFound(new { error = UnknownPage });
         if (cfg.VersionConflict(req.Headers["X-Config-Version"])) return Results.Json(new { error = ConfigStore.Conflict }, statusCode: StatusCodes.Status409Conflict);
         var error = page is null ? wallpaper.Remove() : pagePictures.Remove(page);
         cfg.Touch(); // also when a file stayed: the panel must load whatever is there now
@@ -2155,7 +2155,7 @@ public partial class Program
     internal static IResult WallpaperFile(WallpaperStore wallpaper, PagePictures pagePictures, ConfigStore cfg,
         HttpResponse res, string? v, string? page)
     {
-        if (page is not null && !cfg.Get().Pages.Any(p => p.Id == page)) return Results.NotFound();
+        if (page is not null && !cfg.Get().AllPages().Any(p => p.Id == page)) return Results.NotFound();
         var found = page is null ? wallpaper.Read() : pagePictures.Read(page);
         if (found is null)
             return (page is null ? wallpaper.Exists() : pagePictures.Exists(page))
@@ -2175,7 +2175,7 @@ public partial class Program
     internal static async Task<IResult> UploadWallpaperAsync(HttpRequest req, ConfigStore cfg, WallpaperStore wallpaper,
         PagePictures pagePictures, string? page)
     {
-        bool PageGone() => page is not null && !cfg.Get().Pages.Any(p => p.Id == page);
+        bool PageGone() => page is not null && !cfg.Get().AllPages().Any(p => p.Id == page);
         if (PageGone()) return Results.NotFound(new { error = UnknownPage });
         var configVersion = req.Headers["X-Config-Version"].ToString();
         if (cfg.VersionConflict(configVersion)) return Results.Json(new { error = ConfigStore.Conflict }, statusCode: StatusCodes.Status409Conflict);

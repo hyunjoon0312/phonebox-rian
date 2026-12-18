@@ -1010,6 +1010,23 @@ main .card { box-shadow:none; border:1px solid var(--line); border-radius:16px; 
   #whExamples .ex code { grid-column: 1 / -1; grid-row: 2; }
   #whExamples .ex .btn { min-height: 40px; }
 }
+#layoutDirty {display:none;}
+@media (max-width:1160px) {
+  #layoutDirty {display:block;float:inline-end;visibility:hidden;font-size:13px;line-height:30px;max-width:60%;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;color:var(--text);}
+  #hdr.is-dirty ~ * #layoutDirty {visibility:visible;}
+}
+#layoutBar {display:flex;flex-wrap:wrap;align-items:center;gap:8px 16px;margin-block:0 16px;}
+#layoutBar label,#layoutGrid:not([hidden]) {display:flex;align-items:center;gap:8px;min-width:0;}
+#layoutBar label {color:var(--text);font-size:14px;}
+#layoutBar select {width:auto;min-width:0;min-height:38px;font-variant-numeric:tabular-nums;}
+#layoutBar #layoutTarget {width:clamp(200px,24vw,360px);color:var(--accent);font-weight:600;}
+#layoutBar :focus-visible {outline:2px solid var(--accent);outline-offset:2px;}
+#layoutReset {margin-inline-start:auto;white-space:normal;}
+@media (max-width:760px), (pointer:coarse) {
+  #layoutBar select,#layoutReset {min-height:44px;font-size:16px;}
+  #layoutBar > label {width:100%;}
+  #layoutBar #layoutTarget {flex:1;width:0;}
+}
 </style>
 </head>
 <body class="starting">
@@ -1060,10 +1077,19 @@ main .card { box-shadow:none; border:1px solid var(--line); border-radius:16px; 
   <main>
     <p id="crumb" hidden></p>
     <section id="pages" class="on">
+      <span id="layoutDirty" aria-hidden="true" data-i18n="s.unsavedChanges">Unsaved changes</span>
       <h2 data-i18n="s.nav.pages">Pages</h2>
       <p class="lead" data-i18n="s.pages.lead">Each page is a 12 × 6 grid of widgets. Pick a page on the left, arrange its widgets on the phone below and set their options.
         Drag pages to reorder them; the first one is the home page the panel returns to when idle. On the phone, swipe, use the volume keys,
         or tap a dot to go to its page (or slide along the dots to pick one); tap the current dot or the grid button next to the dots, or long-press an empty part of a page, for an overview of all pages.</p>
+      <div id="layoutBar">
+        <label><span data-i18n="s.layout.target">Editing</span><select id="layoutTarget"></select></label>
+        <div id="layoutGrid" hidden>
+          <label><span data-i18n="s.js.col">Column</span><select id="layoutCols"></select></label>
+          <label><span data-i18n="s.js.row">Row</span><select id="layoutRows"></select></label>
+        </div>
+        <button type="button" class="btn sm danger" id="layoutReset" hidden data-i18n-title="s.layout.confirm" data-i18n="s.layout.reset">Delete device layout</button>
+      </div>
       <div class="pages-layout">
         <div id="pageTabs"></div>
         <div id="pageEditor">
@@ -2404,7 +2430,7 @@ function setPath(o, p, v) {
 // that the agent has already changed (a later Save would then undo the Disconnect)
 let phoneActionPending = false;
 function changed() {
-  const page = cfg.pages?.[selPage];
+  const page = editPages()?.[selPage];
   if (page) {
     fitLandscapeFallbacks(page);
     $('pageTabs')?.querySelector('.ptab.on .layout-mini')?.replaceWith(miniature(page));
@@ -2432,12 +2458,157 @@ const EDITOR_SCREENS = {
   // a page's own upright layout (grid.js UPRIGHT_COLS × UPRIGHT_ROWS), drawn in a 800 × 1280 tablet's proportions
   upright: { cols: 6, rows: 12, aspect: (800 - 28) / (1280 - 27), previewW: 800, previewH: 1280, upright: true },
 };
+// Keep the shared pages and each device's pages in the same settings transaction.
+// Changing the editor target must never swap cfg.pages or redirect global settings.
+let layoutTarget = '';
+const deviceLayout = (c = cfg) => layoutTarget && c?.phones?.find(p => p.id === layoutTarget)?.layout || null;
+const editPages = () => deviceLayout()?.pages || cfg.pages;
+const allPages = c => [...(c?.pages || []), ...(c?.phones || []).flatMap(p => p.layout?.pages || [])];
+const singleRow = w => w.type === 'volume' || (w.type === 'stocks' && w.options?.mode === 'slide');
+const layoutDef = w => {
+  const d = widgetDef(w.type);
+  return deviceLayout() && !uprightOn() && singleRow(w) ? { ...d, minH: 1 } : d;
+};
+const layoutDevice = () => phonesSeen.find(p => p.id === layoutTarget);
+const layoutName = p => cfg.phones?.find(x => x.id === p.id)?.name || p.name || p.model || p.id;
+
+function syncLayoutBar() {
+  const layout = deviceLayout(), picker = $('layoutTarget');
+  const choices = new Map((cfg.phones || []).filter(p => p.layout).map(p => [p.id, p]));
+  for (const p of phonesSeen) choices.set(p.id, p);
+  const options = [['', t('s.layout.shared')], ...Array.from(choices.values(), p => {
+    const saved = cfg.phones?.some(x => x.id === p.id && x.layout);
+    return [p.id, layoutName(p) + (saved ? '' : ' · ' + t('s.layout.copy'))];
+  })];
+  const key = JSON.stringify(options);
+  if (picker.dataset.key !== key) {
+    picker.replaceChildren(...options.map(([value, title]) => h('option', {value}, title)));
+    picker.dataset.key = key;
+  }
+  picker.value = layout ? layoutTarget : '';
+  $('layoutGrid').hidden = $('layoutReset').hidden = !layout;
+  for (const [name, min] of [['Cols', 6], ['Rows', 4]]) {
+    const input = $('layout' + name);
+    if (!input.options.length) for (let n = min; n <= 18; n++) input.add(new Option(n, n));
+    if (layout) input.value = String(layout[name.toLowerCase()]);
+    input.disabled = uprightOn();
+  }
+}
+
+function copySharedLayout(device, screen) {
+  const selected = cfg.pages.filter(p => device.pages?.includes(p.id));
+  const pages = JSON.parse(JSON.stringify(selected.length ? selected : cfg.pages));
+  const ids = new Map();
+  for (const page of pages) {
+    // A saved id must stay globally unique for per-page actions, pictures and notes.
+    if (page.id) page.sourceId = page.id;
+    page.id = 'panel-' + Array.from(crypto.getRandomValues(new Uint32Array(2)), n => n.toString(16)).join('');
+    if (page.sourceId) ids.set(page.sourceId, page.id);
+  }
+  applyCompactWidgets(pages, device);
+  for (const p of pages) for (const w of p.widgets) {
+    if (w.type === 'pagebuttons' && Array.isArray(w.options?.ids))
+      w.options.ids = w.options.ids.map(id => ids.get(id)).filter(Boolean);
+  }
+  const rows = Math.max(screen.rows, ...pages.flatMap(p => p.widgets.map(w => w.y + w.h)));
+  return { cols: screen.cols, rows, pages, homePage: ids.get(device.homePage) || null };
+}
+
+function switchLayout(id) {
+  const prior = curPage();
+  if (id) {
+    cfg.phones ??= [];
+    let phone = cfg.phones.find(p => p.id === id);
+    if (!phone) {
+      if (cfg.phones.length >= 20) { syncLayoutBar(); toast(t('s.couldNotSave'), true); return; }
+      phone = {id, name:''};
+      cfg.phones.push(phone);
+    }
+    const v = phonesSeen.find(p => p.id === id)?.viewport;
+    if (!phone.layout) phone.layout = copySharedLayout(phone, gridLib.designGrid(v?.width || 780, v?.height || 360, { tabletRows: cfg.display.tabletRows }));
+  }
+  layoutTarget = id;
+  try { sessionStorage.setItem('pb-layout-target', id); } catch (_) {}
+  selPage = Math.max(0, editPages().findIndex(p => (p.sourceId || p.id) === (prior?.sourceId || prior?.id)));
+  selWidget = activeStackSubIdx = -1;
+  editorScreenId = 'phone';
+  previewDeviceId = previewPhones.some(p => p.id === id) ? id : '';
+  renderPages(); renderPhones(); renderOpenPhonePick(); changed();
+}
+
+// Extra cells are free space. On shrink, keep widgets in place where possible,
+// then pack outlying tiles, respecting minimum sizes. Commit only if every page fits.
+function regrid(pages, cols, rows, oldCols, oldRows) {
+  const moves = [];
+  for (const page of pages) {
+    const occupied = {widgets: []}, pending = [];
+    const at = w => w;
+    for (const w of page.widgets) {
+      if (w.landscapeHidden) continue;
+      const { x, y } = w;
+      const width = x === 0 && w.w === oldCols ? cols : w.w;
+      const height = y === 0 && w.h === oldRows ? rows : w.h;
+      if (x + width <= cols && y + height <= rows) {
+        const place = {x, y, w:width, h:height};
+        occupied.widgets.push(place); moves.push([w, place]);
+      } else pending.push(w);
+    }
+    for (const w of pending.sort((a,b) => b.w*b.h - a.w*a.h)) {
+      const d = widgetDef(w.type), minH = singleRow(w) ? 1 : d.minH;
+      if (cols < d.minW || rows < minH) return false;
+      const place = freeSpot(occupied, w.w, w.h, d.minW, minH, cols, rows, at);
+      if (!place) return false;
+      occupied.widgets.push(place); moves.push([w, place]);
+    }
+  }
+  for (const [widget, place] of moves) Object.assign(widget, place);
+  return true;
+}
+
+$('layoutTarget').onchange = e => switchLayout(e.target.value);
+$('layoutReset').onclick = () => {
+  const phone = cfg.phones.find(p => p.id === layoutTarget);
+  if (!phone || !confirm(t('s.layout.confirm'))) return;
+  delete phone.layout;
+  switchLayout('');
+  $('layoutTarget').focus();
+};
+$('layoutGrid').onchange = () => {
+  const layout = deviceLayout(), cols = +$('layoutCols').value, rows = +$('layoutRows').value;
+  if (!layout || !regrid(layout.pages, cols, rows, layout.cols, layout.rows)) {
+    syncLayoutBar(); toast(t('s.layout.full'), true); return;
+  }
+  Object.assign(layout, {cols, rows});
+  renderPages(); changed();
+};
+
+function applyCompactWidgets(pages, device) {
+  if (device) {
+    for (const page of pages || []) for (const w of page.widgets || []) {
+      if (w.w !== 2 || w.h !== 2) continue;
+      if (device.compactStocks && w.type === 'stocks' && w.options?.mode === 'slide') w.h = 1;
+      if (!device.compactVolume || w.type !== 'volume') continue;
+      w.h = 1;
+      if ((w.appearance?.sliderFill ?? page.appearance?.sliderFill ?? cfg.display?.appearance?.sliderFill) == null)
+        (w.appearance ??= {}).sliderFill = 64;
+    }
+  }
+}
+
 let editorScreenId = 'phone';
 try { editorScreenId = localStorage.getItem('pb-editor-screen') || 'phone'; } catch (_) {}
 if (!EDITOR_SCREENS[editorScreenId]) editorScreenId = 'phone';
 // Without Settings › Display › More rows on a tablet, every screen shows the phone page, so the editor does too.
-const tabletRowsOn = () => cfg?.display?.tabletRows === true;
-const editorScreen = () => EDITOR_SCREENS[editorScreenId === 'upright' || tabletRowsOn() ? editorScreenId : 'phone'];
+const tabletRowsOn = () => !deviceLayout() && cfg?.display?.tabletRows === true;
+function editorScreen() {
+  if (editorScreenId === 'upright') return EDITOR_SCREENS.upright;
+  const layout = deviceLayout();
+  if (!layout) return EDITOR_SCREENS[tabletRowsOn() ? editorScreenId : 'phone'];
+  const v = layoutDevice()?.viewport;
+  const width = v ? Math.max(v.width,v.height) : layout.rows > 6 ? 1194 : 780;
+  const height = v ? Math.min(v.width,v.height) : layout.rows > 6 ? 834 : 360;
+  return {cols:layout.cols, rows:layout.rows, aspect:(width-28)/(height-27), previewW:width, previewH:height};
+}
 const uprightOn = () => editorScreen().upright === true;
 // The cells a widget takes on the screen being edited: its own x/y/w/h, or its place on the page's upright layout
 // (null when it is left off that layout).
@@ -2451,7 +2622,7 @@ let gridLib = null;
 const ownUpright = (page) => gridLib.hasUprightLayout(page, (w) => catalog.widgets.some((cw) => cw.type === w.type));
 // The upright screen the editor stands for: the preview phone (or an 800 × 1280 tablet) held upright.
 function uprightScreen() {
-  const v = previewViewport(EDITOR_SCREENS.upright), opts = { tabletRows: tabletRowsOn() };
+  const v = previewViewport(EDITOR_SCREENS.upright), opts = { tabletRows: tabletRowsOn(), layoutGrid: deviceLayout() };
   return { viewport: gridLib.gridForViewport(v.width, v.height, opts), designed: gridLib.designGrid(v.width, v.height, opts) };
 }
 const uprightKey = () => { const { viewport, designed } = uprightScreen(); return `${viewport.cols} ${designed.cols} ${designed.rows}`; };
@@ -2502,8 +2673,9 @@ const previewSizes = [
 ];
 let previewPhones = [], previewDeviceId = '', automaticPreviewDeviceId = '';
 const chosenSize = () => previewSizes.find(p => p.id === previewDeviceId);
+const previewPhone = () => !chosenSize() && cfg?.phones?.find(p => p.id === (previewDeviceId || automaticPreviewDeviceId));
 function previewViewport(fallback) {
-  const phone = previewPhones.find(p => p.id === (previewDeviceId || automaticPreviewDeviceId));
+  const phone = deviceLayout() && !previewDeviceId ? layoutDevice() : previewPhones.find(p => p.id === (previewDeviceId || automaticPreviewDeviceId));
   const preset = chosenSize();
   const v = preset ? { width: preset.width, height: preset.height }
     : phone?.viewport ?? { width: fallback.previewW, height: fallback.previewH };
@@ -2530,8 +2702,10 @@ function syncPreviewDeviceSelectors() {
     }
     if (select.value !== previewDeviceId) select.value = previewDeviceId;
     select.onchange = () => {
+      const compact = previewPhone();
       previewDeviceId = select.value;
       syncPreviewViewports();
+      if (compact !== previewPhone()) queuePreview();
     };
   }
 }
@@ -2567,10 +2741,10 @@ function selectWidgetTab(tab) {
 }
 let activeStackSubIdx = -1;
 const widgetDef = (type) => catalog.widgets.find((w) => w.type === type) || { type, name: type, icon: '◻', options: [], minW: 1, minH: 1, w: 2, h: 2 };
-const curPage = () => cfg.pages[selPage];
+const curPage = () => editPages()[selPage];
 
 function deckCols() {
-  for (const p of cfg.pages) for (const w of p.widgets || []) if (w.type === 'shortcuts') return w.options?.columns || 4;
+  for (const p of editPages()) for (const w of p.widgets || []) if (w.type === 'shortcuts') return w.options?.columns || 4;
   return 4;
 }
 
@@ -2711,11 +2885,11 @@ function freeSpot(page, ww, hh, minW, minH, cols = gridCols(), rows = gridRows()
   return null;
 }
 /** Give older panels usable landscape coordinates for widgets they do not know to leave off. */
-function fitLandscapeFallbacks(page) {
+function fitLandscapeFallbacks(page, layout = deviceLayout()) {
   const hidden = page.widgets.filter((w) => w.landscapeHidden === true);
   if (!hidden.length) return;
-  const cols = catalog.cols || 12, rows = catalog.rows || 6;
-  const maxRows = tabletRowsOn() ? catalog.maxRows || 18 : rows;
+  const cols = layout?.cols || catalog.cols || 12, rows = layout?.rows || catalog.rows || 6;
+  const maxRows = !layout && cfg.display?.tabletRows ? catalog.maxRows || 18 : rows;
   const occupied = { widgets: page.widgets.filter((w) => w.landscapeHidden !== true) };
   const position = (w) => w;
   for (const w of hidden) {
@@ -2744,9 +2918,9 @@ function newWidgetSpot(page, ww, hh, minW, minH) {
   let spot;
   if (!uprightOn()) spot = freeSpot(page, ww, hh, minW, minH);
   else {
-    const landscape = gridLib.landscapePlace, cols = catalog.cols || 12;
+    const landscape = gridLib.landscapePlace, cols = deviceLayout()?.cols || catalog.cols || 12;
     // Prefer the landscape rows a phone can show before trying extra tablet rows.
-    spot = freeSpot(page, ww, hh, minW, minH, cols, catalog.rows || 6, landscape)
+    spot = freeSpot(page, ww, hh, minW, minH, cols, deviceLayout()?.rows || catalog.rows || 6, landscape)
       || (tabletRowsOn() ? freeSpot(page, ww, hh, minW, minH, cols, catalog.maxRows || 18, landscape) : null);
   }
   if (spot && ownUpright(page)) {
@@ -2759,7 +2933,7 @@ function newWidgetSpot(page, ww, hh, minW, minH) {
 // Widgets that arrive through Apply JSON or an imported page file can lack a grid position. Without one a drag
 // wrote NaN into x/y/w/h, JSON.stringify turned that into null and the server refused the whole save as invalid.
 const gridNum = (v, min, max, fallback) => Math.min(max, Math.max(min, Number.isFinite(v) ? Math.round(v) : fallback));
-function fitPages(pages) {
+function fitPages(pages, layout = null) {
   const list = (Array.isArray(pages) ? pages : []).filter((p) => p && typeof p === 'object' && !Array.isArray(p));
   for (const p of list) {
     if (typeof p.id !== 'string') p.id = '';
@@ -2768,9 +2942,9 @@ function fitPages(pages) {
       if (typeof w.id !== 'string') w.id = '';
       if (w.landscapeHidden !== true) delete w.landscapeHidden;
       const d = widgetDef(w.type);
-      const cols = catalog.cols || 12, rows = catalog.maxRows || 18;
+      const cols = layout?.cols || catalog.cols || 12, rows = layout?.rows || catalog.maxRows || 18;
       w.w = gridNum(w.w, Math.min(d.minW, cols), cols, d.w);
-      w.h = gridNum(w.h, Math.min(d.minH, rows), rows, d.h);
+      w.h = gridNum(w.h, layout && singleRow(w) ? 1 : Math.min(d.minH, rows), rows, d.h);
       w.x = gridNum(w.x, 0, cols - w.w, 0);
       w.y = gridNum(w.y, 0, rows - w.h, 0);
       const u = w.upright, uc = EDITOR_SCREENS.upright.cols, ur = EDITOR_SCREENS.upright.rows;
@@ -2782,21 +2956,24 @@ function fitPages(pages) {
     }
     const placed = p.widgets.some((w) => w.upright);
     if (p.upright !== true || !placed) delete p.upright;
-    fitLandscapeFallbacks(p);
+    fitLandscapeFallbacks(p, layout);
   }
   return list;
 }
 
 function miniature(p, preview) {
-  const rows = Math.max(6,...(p.widgets || []).map(x=>x.y+x.h));
+  const rows = Math.max(deviceLayout()?.rows || 6,...(p.widgets || []).map(x=>x.y+x.h));
+  const cols = Math.max(deviceLayout()?.cols || 12,...(p.widgets || []).map(x=>x.x+x.w));
   return h('span',{class:'layout-mini'+(preview?' sample':''),'aria-hidden':'true',
-    style:{gridTemplateRows:'repeat('+rows+',1fr)'}},...(p.widgets||[]).map(x=>
+    style:{gridTemplateColumns:'repeat('+cols+',1fr)',gridTemplateRows:'repeat('+rows+',1fr)'}},...(p.widgets||[]).map(x=>
       h('span',{style:{gridColumn:(x.x+1)+' / span '+x.w,gridRow:(x.y+1)+' / span '+x.h}})));
 }
 function renderPages() {
-  if (selPage >= cfg.pages.length) selPage = Math.max(0, cfg.pages.length - 1);
+  if (layoutTarget && !deviceLayout()) { layoutTarget = ''; selWidget = -1; previewDeviceId = ''; }
+  syncLayoutBar();
+  if (selPage >= editPages().length) selPage = Math.max(0, editPages().length - 1);
   const list = $('pageTabs');
-  list.replaceChildren(...cfg.pages.map((p, i) => {
+  list.replaceChildren(...editPages().map((p, i) => {
     const row = h('button', { type: 'button', 'aria-pressed': String(i === selPage), class: 'ptab' + (i === selPage ? ' on' : '') + (p.enabled === false ? ' off' : ''), draggable: 'true', 'data-i': i,
       onclick: (e) => {
         selPage = i; selWidget = -1; renderPages();
@@ -2805,13 +2982,13 @@ function renderPages() {
       h('span', { class: 'pt-num' }, String(i + 1)), h('span', { class: 'pt-ico' }, p.icon ? rich(p.icon) : null), h('span', { class: 'pt-name' }, p.title || '(untitled)'),
       h('span', { class: 'pt-n' }, String((p.widgets || []).length)));
     row.prepend(miniature(p));
-    dragSort(row, cfg.pages, (from, to) => { selPage = to; renderPages(); changed(); });
+    dragSort(row, editPages(), (from, to) => { selPage = to; renderPages(); changed(); });
     return row;
   }), h('button', { class: 'btn pt-add', type: 'button', title: t('s.js.newPage'), 'aria-label': t('s.js.newPage'),
     style: { width: '100%', marginTop: '8px' }, onclick: () => openTemplates(null) },
     icon('plus','m'), h('span', { class: 'pt-label' }, t('s.js.newPage'))),
     h('div', { class: 'row', style: { gap: '6px', marginTop: '8px' } },
-      h('button', { class: 'btn sm', style: { flex: '1' }, title: t('s.js.saveAllPages'), onclick: () => exportPages(cfg.pages, 'phonebox-pages') }, icon('download', 'm'), t('s.js.export')),
+      h('button', { class: 'btn sm', style: { flex: '1' }, title: t('s.js.saveAllPages'), onclick: () => exportPages(editPages(), 'phonebox-pages') }, icon('download', 'm'), t('s.js.export')),
       h('button', { class: 'btn sm', style: { flex: '1' }, title: t('s.js.loadPages'), onclick: importPages }, icon('upload', 'm'), t('s.js.import'))));
   const selected = list.querySelector('.ptab.on');
   if (selected) {
@@ -2827,7 +3004,11 @@ function renderPages() {
 }
 
 const fmtIdle = (s) => (!s ? t('s.js.never') : s < 60 ? `${s} s` : s % 60 ? `${Math.round(s / 6) / 10} ${t('s.js.min')}` : `${s / 60} ${t('s.js.min')}`);
-const isHome = (p) => (cfg.display.homePage ? cfg.display.homePage === p.id : cfg.pages.find((x) => x.enabled !== false) === p);
+const isHome = p => {
+  const id = deviceLayout()?.homePage || cfg.display.homePage;
+  return (editPages().find(x => x.enabled !== false && id && (x.id === id || x.sourceId === id))
+    || editPages().find(x => x.enabled !== false)) === p;
+};
 function fillHomeSelect() {
   const sel = $('homePageSel');
   if (!sel) return;
@@ -2880,7 +3061,7 @@ function renderPageEditor() {
   $('stage').hidden = !p;
   if (!p) { $('peHead').replaceChildren(h('p', { class: 'lead' }, t('s.js.noPages'))); $('peRest').replaceChildren(); return; }
   p.widgets ??= [];
-  const move = (d) => { const j = selPage + d; [cfg.pages[selPage], cfg.pages[j]] = [cfg.pages[j], cfg.pages[selPage]]; selPage = j; renderPages(); changed(); };
+  const move = (d) => { const j = selPage + d; [editPages()[selPage], editPages()[j]] = [editPages()[j], editPages()[selPage]]; selPage = j; renderPages(); changed(); };
   const pb = p.photoBg;
   const pbEnabled = !!(pb && pb.enabled);
   const pbDim = pb?.dim ?? 45;
@@ -2896,14 +3077,14 @@ function renderPageEditor() {
         h('input', { type: 'text', value: p.title || '', placeholder: t('s.js.pageName'), 'aria-label': t('s.js.pageName'), style: { flex: '1', fontSize: '16px', fontWeight: '600' }, oninput: (e) => { p.title = e.target.value; changed(); renderTabsOnly(); } }),
         h('label', { class: 'check', title: t('s.js.showOnPhone') }, h('label', { class: 'switch' },
           h('input', { type: 'checkbox', checked: p.enabled !== false, onchange: (e) => {
-            if (!e.target.checked && cfg.pages.filter((x) => x.enabled !== false).length === 1) { e.target.checked = true; toast(t('s.js.keepOnePage'), true); return; }
+            if (!e.target.checked && editPages().filter((x) => x.enabled !== false).length === 1) { e.target.checked = true; toast(t('s.js.keepOnePage'), true); return; }
             p.enabled = e.target.checked; changed(); renderTabsOnly();
           } }), h('span')), t('s.js.shown')),
         h('button', { class: 'icon-btn', title: t('s.js.moveEarlier'), disabled: selPage === 0, onclick: () => move(-1) }, icon('chevron-up')),
-        h('button', { class: 'icon-btn', title: t('s.js.moveLater'), disabled: selPage === cfg.pages.length - 1, onclick: () => move(1) }, icon('chevron-down'))),
+        h('button', { class: 'icon-btn', title: t('s.js.moveLater'), disabled: selPage === editPages().length - 1, onclick: () => move(1) }, icon('chevron-down'))),
       h('div', { class: 'row', style: { gap: '6px', marginTop: '10px' } },
         h('button', { class: 'btn sm', onclick: () => openTemplates(selPage) }, t('s.js.replaceTpl')),
-        h('button', { class: 'btn sm', onclick: () => { const c = JSON.parse(JSON.stringify(p)); c.id = ''; c.title += t('s.js.dupPageSuffix'); cfg.pages.splice(selPage + 1, 0, c); selPage++; renderPages(); changed(); } }, t('s.js.dupPage')),
+        h('button', { class: 'btn sm', onclick: () => { const c = JSON.parse(JSON.stringify(p)); c.id = ''; delete c.sourceId; c.title += t('s.js.dupPageSuffix'); editPages().splice(selPage + 1, 0, c); selPage++; renderPages(); changed(); } }, t('s.js.dupPage')),
         h('button', { class: 'btn sm', title: t('s.js.exportPageHint'), onclick: () => exportPages([p], 'phonebox-page-' + (p.id || 'page')) }, t('s.js.exportPage')),
         h('button', { class: 'btn sm', onclick: () => {
           if (!p.widgets.length || !confirm(t('s.js.clear') + ' – ' + p.title + ' (' + p.widgets.length + ')?')) return;
@@ -2911,15 +3092,15 @@ function renderPageEditor() {
         } }, t('s.js.clear')),
         h('span', { class: 'spacer' }),
         h('button', { class: 'btn sm' + (isHome(p) ? ' on' : ''), title: t('s.js.homePageHint'),
-          onclick: () => { if (!p.id) { toast(t('s.js.saveFirstForId'), true); return; } cfg.display.homePage = p.id; renderPageEditor(); changed(); } },
+          onclick: () => { if (!p.id) { toast(t('s.js.saveFirstForId'), true); return; } (deviceLayout() || cfg.display).homePage = p.id; renderPageEditor(); changed(); } },
           icon('home', 'm'), isHome(p) ? t('s.js.homePage') : t('s.js.makeHome')),
         h('label', { class: 'hint', title: t('s.js.backHomeAfterHint') }, t('s.js.backHomeAfter'),
           h('select', { onchange: (e) => { p.idleSec = e.target.value === '' ? null : +e.target.value; changed(); } },
             ...[['', `${tc('default')} (${fmtIdle(cfg.display.idleReturnSec ?? 90)})`], ['0', tc('never')], ['30', tcv('{n} s', { n: 30 })], ['60', tcv('{n} min', { n: 1 })], ['120', tcv('{n} min', { n: 2 })], ['300', tcv('{n} min', { n: 5 })], ['900', tcv('{n} min', { n: 15 })], ['3600', tc('1 hour')]]
               .map(([v, l]) => h('option', { value: v, selected: String(p.idleSec ?? '') === v }, l)))),
-        h('button', { class: 'btn sm danger', disabled: cfg.pages.length === 1, onclick: () => {
+        h('button', { class: 'btn sm danger', disabled: editPages().length === 1, onclick: () => {
           if (!confirm(t('s.js.deletePageConfirm', { title: p.title }))) return;
-          cfg.pages.splice(selPage, 1); selWidget = -1; renderPages(); changed();
+          editPages().splice(selPage, 1); selWidget = -1; renderPages(); changed();
         } }, t('s.js.deletePage'))),
       h('div', { class: 'row', style: { gap: '10px', alignItems: 'center', marginTop: '10px' } },
         h('label', { class: 'check', title: t('s.js.photoBgHint') }, h('label', { class: 'switch' },
@@ -3020,6 +3201,15 @@ function sendPreview() {
   // the settings file has no wallpaper revision (the agent adds it for the phone): the preview gets the picture shown
   // here, so the darkening and blur being edited can be seen on it
   config.wallpaperRev = wallpaperShown;
+  // Match AgentConfig.ToPublic on the preview copy, never on the shared layout.
+  const device = previewPhone();
+  const sharedPages = config.pages, layout = deviceLayout(config);
+  if (layout) {
+    config.pages = layout.pages;
+    config.layoutGrid = {cols:layout.cols, rows:layout.rows};
+    config.homePage = layout.homePage;
+  } else if (!device?.layout) applyCompactWidgets(config.pages, device);
+  delete config.phones;
   // and the custom font the same way (the agent adds it for the phone)
   config.customFont = customFontShown;
   // and each page's own picture the same way (the agent adds pictureRev for the phone)
@@ -3041,8 +3231,12 @@ function sendPreview() {
   }
   if (previewFrame && previewReady && stageMode === 'live')
     previewFrame.contentWindow.postMessage({ type: 'phonebox-preview', config, page: selPage }, location.origin);
-  if (appearancePreviewFrame && appearancePreviewReady)
+  if (appearancePreviewFrame && appearancePreviewReady) {
+    config.pages = sharedPages;
+    delete config.layoutGrid;
+    delete config.homePage;
     appearancePreviewFrame.contentWindow.postMessage({ type: 'phonebox-preview', config, page: Number($('appearancePreviewPage')?.value || 0) }, location.origin);
+  }
 }
 function queuePreview() { clearTimeout(previewTimer); previewTimer = setTimeout(sendPreview, 120); }
 
@@ -3061,7 +3255,7 @@ $('uprightReset').onclick = () => {
 };
 for (const b of $('screenSeg').children) b.onclick = () => {
   if (!EDITOR_SCREENS[b.dataset.screen]) return;
-  editorScreenId = b.dataset.screen;
+  editorScreenId = b.dataset.screen; syncLayoutBar();
   try { localStorage.setItem('pb-editor-screen', editorScreenId); } catch (_) {}
   if (!cfg) { applyEditorScreen(); return; }
   renderCanvas();
@@ -3071,7 +3265,7 @@ setStage(stageMode);
 
 function renderTabsOnly() {
   const tabs = $('pageTabs').querySelectorAll('.ptab');
-  cfg.pages.forEach((p, i) => {
+  editPages().forEach((p, i) => {
     const t = tabs[i];
     if (!t) return;
     t.querySelector('.pt-ico').replaceChildren(...(p.icon ? [rich(p.icon)] : []));
@@ -3274,7 +3468,7 @@ function selectCanvasWidget(i) {
 function startDrag(e, w, i, mode) {
   if (e.button || !e.isPrimary || layoutDragPointer !== null) return;
   e.preventDefault();
-  const canvas = $('canvas'), p = curPage(), d = widgetDef(w.type), screen = editorScreen();
+  const canvas = $('canvas'), p = curPage(), d = layoutDef(w), screen = editorScreen();
   selectCanvasWidget(i);
   // A drag can preview the planned upright layout without saving it until the drop.
   const plan = screen.upright && !ownUpright(p) ? uprightPlan(p) : null;
@@ -3297,7 +3491,7 @@ function startDrag(e, w, i, mode) {
   };
   if (!plan && !begin()) return;
 
-  const onThisLayout = () => curPage() === p && editorScreen() === screen && (!el || el.isConnected);
+  const onThisLayout = () => curPage() === p && editorScreen().cols === screen.cols && editorScreen().rows === screen.rows && uprightOn() === !!screen.upright && (!el || el.isConnected);
   const swapAt = (ev) => {
     if (mode !== 'move' || s.x + s.w > cols || s.y + s.h > rows) return null;
     const tile = document.elementFromPoint(ev.clientX, ev.clientY)?.closest('.wb');
@@ -3557,7 +3751,7 @@ function renderPalette(retain = false) {
     b.setAttribute('aria-pressed', String(active));
   }
   const byId = new Map(catalog.widgets.map(d => [d.type, d]));
-  const hasOrca = cfg.pages.some(p => p.enabled !== false && p.id === 'orca-sessions' &&
+  const hasOrca = editPages().some(p => p.enabled !== false && (p.id === 'orca-sessions' || p.sourceId === 'orca-sessions') &&
     p.widgets?.some(w => w.id === 'orca-session-list' && w.options?.orcaControl === true));
   const recommendations = [
     ['actions', ['screen-lock', 'shortcuts', osName === 'windows' ? 'volume' : 'apps', 'pagebuttons']],
@@ -3569,6 +3763,7 @@ function renderPalette(retain = false) {
   const p = curPage(), customPortrait = ownUpright(p), upright = uprightOn();
   const cache = new Map();
   function offer(d) {
+    d = paletteSize(d);
     const key = [d.w, d.h, d.minW, d.minH].join('/');
     if (!cache.has(key)) {
       const spot = newWidgetSpot(p, d.w, d.h, d.minW, d.minH);
@@ -3664,7 +3859,14 @@ function renderPalette(retain = false) {
   palette.scrollTop = top;
 }
 
+function paletteSize(d) {
+  if (!deviceLayout() || uprightOn() || !['volume','stocks'].includes(d.type)) return d;
+  if (!singleRow({type:d.type, options:defaultOptions(d.type)})) return d;
+  const compact = d.type === 'volume' && (layoutDevice()?.viewport?.height || 0) >= 600;
+  return {...d, w:2, h:compact ? 1 : 2, minH:1};
+}
 function addWidget(d) {
+  d = paletteSize(d);
   const p = curPage();
   const spot = newWidgetSpot(p, d.w, d.h, d.minW, d.minH);
   if (!spot) { toast(t('s.js.noFreeSpace'), true); return; }
@@ -3681,9 +3883,9 @@ function renderInspector() {
   if (!box) return;
   const w = p?.widgets[selWidget];
   if (!w && p) {
-    const rows=Math.max(6,...p.widgets.map(w=>w.y+w.h));
-    const map=h('div',{class:'map',style:{aspectRatio:'12 / '+rows,gridTemplateRows:'repeat('+rows+', minmax(0,1fr))'}});
-    for(let i=0;i<rows*12;i++) map.append(h('span',{class:'spot','aria-hidden':'true',style:{gridColumn:i%12+1,gridRow:Math.floor(i/12)+1}}));
+    const cols=deviceLayout()?.cols || 12, rows=Math.max(deviceLayout()?.rows || 6,...p.widgets.map(w=>w.y+w.h));
+    const map=h('div',{class:'map',style:{aspectRatio:cols+' / '+rows,gridTemplateColumns:'repeat('+cols+', minmax(0,1fr))',gridTemplateRows:'repeat('+rows+', minmax(0,1fr))'}});
+    for(let i=0;i<rows*cols;i++) map.append(h('span',{class:'spot','aria-hidden':'true',style:{gridColumn:i%cols+1,gridRow:Math.floor(i/cols)+1}}));
     p.widgets.forEach((item,i)=>{
       const name=widgetDef(item.type).name;
       map.append(h('button',{type:'button',class:'spot',title:name,'aria-label':name,
@@ -3694,7 +3896,7 @@ function renderInspector() {
     return;
   }
   if (!w) return;
-  const d = widgetDef(w.type);
+  const d = layoutDef(w);
   // Upright on the automatic layout, the fields show (and edit) the places the page's own layout would start from;
   // the page gets its own layout only when an edit is accepted.
   const autoPlan = () => (uprightOn() && !ownUpright(p) ? uprightPlan(p) : null);
@@ -4030,8 +4232,17 @@ function optionField(w, o, onValChange) {
       }
     case 'select': {
       // the options that depend on this one are drawn again when it changes
-      const drives = widgetDef(w.type)?.options?.some((x) => x.showWhen?.key === o.key);
-      const select = h('select', { onchange: (e) => { set(o.key, e.target.value); if (drives) renderInspector(); } });
+      const stockMode = !onValChange && deviceLayout() && w.type === 'stocks' && o.key === 'mode';
+      const drives = stockMode || widgetDef(w.type)?.options?.some((x) => x.showWhen?.key === o.key);
+      const select = h('select', { onchange: (e) => {
+        if (stockMode && w.h === 1 && e.target.value !== 'slide') {
+          if (w.y + 2 > deviceLayout().rows || overlaps(curPage(), w, w.x, w.y, w.w, 2, gridLib.landscapePlace)) {
+            e.target.value = v; toast(t('s.layout.full'), true); return;
+          }
+          w.h = 2;
+        }
+        set(o.key, e.target.value); if (drives) renderInspector();
+      } });
       const fill = (choices) => {
         const selected = optVal(w, o);
         const seen = new Set(choices.map((c) => c[0]));
@@ -4199,9 +4410,9 @@ function optionField(w, o, onValChange) {
     case 'pages': {
       // the pages to show, in page order; none ticked shows every page. A page not saved yet has no id to keep.
       const cur = () => { const x = optVal(w, o); return Array.isArray(x) ? x.filter(Boolean) : []; };
-      return field(h('div', { class: 'opts' }, ...cfg.pages.map((p) => h('label', { class: 'check' }, h('input', { type: 'checkbox', disabled: !p.id, checked: !!p.id && cur().includes(p.id), onchange: (e) => {
+      return field(h('div', { class: 'opts' }, ...editPages().map((p) => h('label', { class: 'check' }, h('input', { type: 'checkbox', disabled: !p.id, checked: !!p.id && cur().includes(p.id), onchange: (e) => {
         if (!p.id) return;
-        set(o.key, cfg.pages.map((x) => x.id).filter((id) => id && (id === p.id ? e.target.checked : cur().includes(id))));
+        set(o.key, editPages().map((x) => x.id).filter((id) => id && (id === p.id ? e.target.checked : cur().includes(id))));
       } }), rich(`${p.icon || ''} ${p.title || p.id}`.trim())))));
     }
     case 'ha-items': return haItemsEditor(w, o, set);
@@ -4466,19 +4677,21 @@ function openTemplates(index) {
     const widgets = JSON.parse(JSON.stringify(t ? t.widgets : []));
     // a template lists only what differs from the defaults; the rest is written out like for a widget added by hand
     for (const w of widgets) w.options = { ...defaultOptions(w.type), ...(w.options || {}) };
+    const layout = deviceLayout();
+    if (layout && !regrid([{ widgets }], layout.cols, layout.rows, 12, 6)) { toast(t('s.layout.full'), true); return; }
     if (index == null) {
-      cfg.pages.push({ id: '', title: t ? t.title : 'New page', icon: t ? t.icon : '◻', enabled: true, widgets });
-      selPage = cfg.pages.length - 1;
+      editPages().push({ id: '', title: t ? t.title : 'New page', icon: t ? t.icon : '◻', enabled: true, widgets });
+      selPage = editPages().length - 1;
     } else {
       // the new widgets have no upright places: the page goes back to the automatic upright layout
-      cfg.pages[index].widgets = widgets;
-      dropUpright(cfg.pages[index]);
+      editPages()[index].widgets = widgets;
+      dropUpright(editPages()[index]);
     }
     selWidget = -1;
     closeModal(); renderPages(); changed();
   };
   $('modalBody').replaceChildren(
-    h('h3', {}, index == null ? tc('New page') : tc('Replace the widgets of "{title}"').replace('{title}', () => cfg.pages[index].title)),
+    h('h3', {}, index == null ? tc('New page') : tc('Replace the widgets of "{title}"').replace('{title}', () => editPages()[index].title)),
     h('div', { class: 'tpl-grid' },
       h('button', { class: 'tpl', onclick: () => pick(null) }, h('div', { class: 'mini empty-mini' }, icon('plus')), h('b', {}, t('s.js.blankPage')), h('small', {}, t('s.js.blankPageHint'))),
       ...catalog.templates.map((t) => h('button', { class: 'tpl', onclick: () => pick(t) }, miniMap(t.widgets), h('b', {}, rich(`${t.icon} ${t.title}`)), h('small', {}, t.desc)))));
@@ -4607,11 +4820,14 @@ async function pairOverWifi() {
 let phonesSeen = [];
 async function loadPhones(renderList = true) {
   try { phonesSeen = await (await fetch('/api/phones')).json(); } catch (_) { return; }
+  syncLayoutBar();
+  const compact = previewPhone();
   previewPhones = phonesSeen.filter(p => p.viewport && Date.now() - p.lastSeen < 45_000);
   if (!chosenSize() && !previewPhones.some(p => p.id === previewDeviceId)) previewDeviceId = '';
   if (!previewPhones.some(p => p.id === automaticPreviewDeviceId))
     automaticPreviewDeviceId = previewPhones[0]?.id ?? '';
   syncPreviewViewports();
+  if (compact !== previewPhone()) queuePreview();
   if ($('openPhoneMenu').hidden) renderOpenPhonePick();
   if (renderList) renderPhones();
 }
@@ -4667,6 +4883,7 @@ async function phoneAccessAction(id, blocked, btn) {
       if (blocked && cfg.lan?.token) s.lan = { ...(s.lan || {}), token: cfg.lan.token };
       saved = JSON.stringify(s);
     } catch (_) {}
+    if (blocked && layoutTarget === id) renderPages();
     changed();
     await loadPhones();
     loadInfo();
@@ -4719,6 +4936,10 @@ function renderPhones() {
         h('span', { class: 'hint' }, `${ph.model || tc('Android device')} · ${ago(ph.lastSeen)}${ph.via ? tc(' over ') + ph.via : ''}${wvMajor ? ' · WebView ' + wvMajor : ''}`),
         h('button', { type: 'button', class: 'btn sm', style: { marginLeft: 'auto' }, onclick: (e) => setPhoneBlocked(ph.id, true, e.currentTarget) }, t('s.phones.disconnect'))),
       ph.webviewProblem ? h('p', { class: 'hint', style: { margin: '6px 0 0', color: 'var(--warn)' } }, icon('warn', 'm'), ph.webviewProblem) : null,
+      h('button', {type:'button', class:'btn sm', style:{marginBlockStart:'8px'}, onclick: () => {
+        switchLayout(ph.id); location.hash = '#pages'; route(); $('layoutTarget').focus();
+      }}, t('s.layout.edit') + ' · ' + (conf?.layout ? conf.layout.cols + '×' + conf.layout.rows : t('s.layout.copy'))),
+      ...(conf?.layout ? [] : [
       h('label', { class: 'check', style: { marginTop: '8px' } },
         h('input', { type: 'checkbox', checked: all, onchange: (e) => { entry(ph.id).pages = e.target.checked ? null : cfg.pages.map((p) => p.id).filter(Boolean); changed(); renderPhones(); } }),
         t('s.js.showsAllPages')),
@@ -4733,14 +4954,23 @@ function renderPhones() {
           // the list was rebuilt: keep the keyboard on the box just changed
           [...$('phoneList').querySelectorAll('input[data-page]')].find((x) => x.dataset.phone === ph.id && x.dataset.page === p.id)?.focus();
         } }), rich(`${p.icon || ''} ${p.title}`.trim())))),
+      h('label', { class: 'check', style: { marginTop: '8px' } },
+        h('input', { type: 'checkbox', 'data-field': 'compactVolume', checked: !!conf?.compactVolume,
+          onchange: (e) => { entry(ph.id).compactVolume = e.target.checked; changed(); } }),
+        t('s.phones.compactVolume')),
+      h('label', { class: 'check', style: { marginTop: '8px' } },
+        h('input', { type: 'checkbox', 'data-field': 'compactStocks', checked: !!conf?.compactStocks,
+          onchange: (e) => { entry(ph.id).compactStocks = e.target.checked; changed(); } }),
+        t('s.phones.compactStocks')),
+      ]),
       // per-device overrides: empty follows the global setting (Pages › page switching / Screen protection)
       h('div', { class: 'row', style: { flexWrap: 'wrap', gap: '12px', marginTop: '8px', alignItems: 'flex-start' } },
         h('div', { class: 'field', style: { flex: '1 1 200px', maxWidth: '260px' } },
           h('label', { for: fid('homePage') }, t('s.pageSwitch.homePage')),
-          h('select', { id: fid('homePage'), 'data-field': 'homePage', onchange: (e) => { entry(ph.id).homePage = e.target.value || null; changed(); } },
+          h('select', { id: fid('homePage'), 'data-field': 'homePage', onchange: (e) => { (conf?.layout || entry(ph.id)).homePage = e.target.value || null; renderTabsOnly(); changed(); } },
             h('option', { value: '' }, t('s.phones.homeDefault')),
-            ...cfg.pages.filter((p) => p.id && (all || chosen.includes(p.id))).map((p) =>
-              h('option', { value: p.id, selected: p.id === conf?.homePage }, plain(`${p.icon || ''} ${p.title}`))))),
+            ...(conf?.layout?.pages || cfg.pages).filter((p) => p.id && (conf?.layout ? p.enabled !== false : all || chosen.includes(p.id))).map((p) =>
+              h('option', { value: p.id, selected: p.id === (conf?.layout || conf)?.homePage }, plain(`${p.icon || ''} ${p.title}`))))),
         h('div', { class: 'field', style: { flex: '1 1 180px', maxWidth: '240px' } },
           h('label', { for: fid('idleDimMin') }, t('s.phones.idleDim')),
           h('input', {
@@ -4797,7 +5027,7 @@ function exportPages(pages, name) {
 function pageImportChoice(pages, dropped, risky) {
   return new Promise(resolve => {
     const box = $('modal').querySelector('.modal-box');
-    const existing = cfg.pages.length;
+    const existing = editPages().length;
     const include = h('input', { type: 'checkbox' });
     let choice = null;
     const choose = replace => {
@@ -4841,7 +5071,7 @@ async function importPages() {
   const pages = Array.isArray(data) ? data : Array.isArray(data?.pages) ? data.pages : data?.widgets ? [data] : null;
   if (!pages?.length || !pages.every(x => x && Array.isArray(x.widgets))) { toast(t('s.js.noPagesInFile'), true); return; }
   const known = new Set(catalog.widgets.map(w => w.type));
-  const clean = fitPages(pages.map(x => ({ ...x, id: '', widgets: x.widgets.filter(w => known.has(w?.type)).map(w => ({ ...w, id: '' })) })));
+  const clean = fitPages(pages.map(x => ({ ...x, id: '', widgets: x.widgets.filter(w => known.has(w?.type)).map(w => ({ ...w, id: '' })) })), deviceLayout() ? {cols:18, rows:18} : null);
   const dropped = pages.reduce((n,x) => n + x.widgets.length, 0) - clean.reduce((n,x) => n + x.widgets.length, 0);
   // The text in the review is inert. Include executable content only by
   // explicit request, even when a page carries widgets inside a Smart Stack.
@@ -4875,15 +5105,17 @@ async function importPages() {
   const replace = choice.replace;
   // Keep page references, automation targets and widget identities when restoring a whole layout.
   // Appending still requires fresh IDs to avoid colliding with the current pages.
-  if (replace || !cfg.pages.length) {
+  if (replace || !editPages().length) {
     clean.forEach((p,i)=>{
       p.id=typeof pages[i].id==='string' ? pages[i].id : '';
       const kept=pages[i].widgets.filter(w=>known.has(w?.type));
       p.widgets.forEach((w,j)=>{w.id=typeof kept[j]?.id==='string'?kept[j].id:'';});
     });
   }
-  if (replace) cfg.pages = clean; else cfg.pages.push(...clean);
-  selPage = replace ? 0 : cfg.pages.length - clean.length;
+  const layout = deviceLayout();
+  if (layout && !regrid(clean, layout.cols, layout.rows, 12, 6)) { toast(t('s.layout.full'), true); return; }
+  if (replace) editPages().splice(0, editPages().length, ...clean); else editPages().push(...clean);
+  selPage = replace ? 0 : editPages().length - clean.length;
   selWidget = -1;
   renderPages(); changed();
   $('pageTabs').querySelector('.ptab.on')?.focus({ preventScroll: true });
@@ -7268,7 +7500,7 @@ function renderControlSettings() {
   // Smart Stack children count too, like the agent's Widgets(enabledPagesOnly)
   const kids=w=>{ if(w.type!=='stack') return []; let a=w.options?.widgets; if(typeof a==='string') try{ a=JSON.parse(a); }catch(e){ a=[]; }
     return Array.isArray(a)?a.filter(x=>x && x.enabled!==false && x.active!==false):[]; };
-  if(cfg.pages?.some(p=>p.enabled!==false && (p.widgets||[]).some(w=>w.type==='spotify-library' || kids(w).some(x=>x.type==='spotify-library'))))
+  if(allPages(cfg).some(p=>p.enabled!==false && (p.widgets||[]).some(w=>w.type==='spotify-library' || kids(w).some(x=>x.type==='spotify-library'))))
     fetch('/api/controls/spotify/state').then(r=>r.ok?r.json():null).then(j=>{const n=$('spotifyLibraryNote');if(n&&j?.libraryReconnect){n.hidden=false;spotify.open=true;}}).catch(()=>{});
   // Plex: the server address and token stay on this computer; the token goes to the server only, never to the player
   const plexStatus=h('p',{class:'hint'});
@@ -7997,6 +8229,12 @@ function fillDefaults() {
   cfg.libreHardwareMonitorPort ??= 8085;
   cfg.nvidiaSmi ??= true;
   cfg.batteries ??= { corsair: false };
+  for (const phone of cfg.phones || []) if (phone.layout) {
+    const l = phone.layout;
+    l.cols = gridNum(l.cols, 6, 18, 12); l.rows = gridNum(l.rows, 4, 18, 6);
+    l.pages = fitPages(l.pages, l);
+    if (!l.pages.length) delete phone.layout;
+  }
   cfg.pages = fitPages(cfg.pages); cfg.shortcuts ??= []; cfg.rules ??= []; cfg.display ??= {}; cfg.display.wallpaper ??= { dim: 45, blur: 0 }; cfg.night = { enabled: false, start: '00:30', end: '07:30', brightness: 0.02, torch: 'off', torchMin: 5, ...cfg.night }; cfg.weather ??= {}; cfg.weather.unit ??= 'celsius'; cfg.weather.model ??= ''; cfg.photos ??= { source: 'folder', folder: '', subfolders: true, immichUrl: '', immichKey: '', immichAlbum: '', immichAlbumName: '' }; cfg.lan ??= { enabled: false, port: 8766 }; cfg.updates ??= { auto: true, repo: 'ersinkoc/phonebox' }; cfg.claude ??= { phoneApprovals: true, timeoutSec: 90, onlyWhenAway: false, shareSessionTitles: false, shareConversation: false, replyOnStop: false, watchWsl: false }; cfg.claude.extraCredentialDirs ??= []; cfg.opencode ??= { phoneApprovals: false, timeoutSec: 90, onlyWhenAway: false, alwaysCountdownSec: 10, watchWsl: false, shareSessionTitles: false, sessions: false };
   cfg.codexBar ??= { providers: DEFAULT_PROVIDERS, rotate: true, pageSize: 2, rotateInterval: 8 };
   for (const [k, v] of Object.entries({ language: 'auto', hour12: false, idleReturnSec: 90, switchCountdownSec: 3, touchGraceSec: 20, minDwellSec: 15, holdMaxMin: 30, keepAwake: true, openOnConnect: true,
@@ -8059,6 +8297,12 @@ async function load({ keepView = false } = {}) {
   if (reply.os) showPlatformSettings();
   cfgVersion = reply.version;
   cfg = fresh;
+  if (!keepView) {
+    let previous;
+    try { previous = sessionStorage.getItem('pb-layout-target'); } catch (_) {}
+    layoutTarget = previous ?? cfg.phones?.find(p => p?.layout)?.id ?? '';
+    if (!deviceLayout()) layoutTarget = '';
+  }
   takeMailSaved(cfg); // before the Mail rows are drawn
   fillDefaults();
   // the saved language must be active before the first render: the settings page is built in JavaScript, so a browser
@@ -8141,7 +8385,7 @@ function renderOpenPhonePick() {
   const pick = $('openPhonePick'), menu = $('openPhoneMenu');
   openPhoneIds = new Set([...openPhoneIds].filter((id) => phones.some((p) => p.id === id)));
   if (!pick.firstChild) pick.append(icon('chevron-down'));
-  pick.hidden = phones.length < 2;
+  pick.hidden = !!deviceLayout() || phones.length < 2;
   if (pick.hidden) { menu.hidden = true; pick.setAttribute('aria-expanded', 'false'); return; }
   const name = (p) => cfg?.phones?.find((x) => x.id === p.id)?.name || p.name || p.model || p.id;
   menu.replaceChildren(
@@ -8155,6 +8399,7 @@ function renderOpenPhonePick() {
 // the list follows phones that connect or leave while the page is open, without touching the editor's previews
 async function refreshOpenPhonePick() {
   try { phonesSeen = await (await fetch('/api/phones')).json(); } catch (_) { return; }
+  if (cfg && document.activeElement !== $('layoutTarget')) syncLayoutBar();
   renderOpenPhonePick();
 }
 $('openPhonePick').onclick = async () => {
@@ -8178,13 +8423,13 @@ $('openPhone').onclick = async () => {
   try { info = await (await fetch('/api/info')).json(); } catch (_) { }
   if (!info?.connected) { toast(t('s.noPhoneConnected'), true); return; }
   // adb cannot tell which phone is which: with phones picked, wake over USB only when no phone left out is on USB
-  const picked = [...openPhoneIds];
-  const leftOutOnUsb = picked.length > 0 && connectedPhones().some((p) => !openPhoneIds.has(p.id) && p.via === 'USB');
+  const picked = deviceLayout() ? [layoutTarget] : [...openPhoneIds];
+  const leftOutOnUsb = picked.length > 0 && connectedPhones().some((p) => !picked.includes(p.id) && p.via === 'USB');
   if (info.via === 'USB' && !leftOutOnUsb) await fetch('/api/phone/open', { method: 'POST' });
-  const p = cfg?.pages?.[selPage];
+  const p = curPage();
   // the phone only has the saved pages: a page that is new or hidden in unsaved edits is not there yet
   let onPhone = null;
-  try { onPhone = (JSON.parse(saved || '{}').pages || []).find((s) => s.id === p?.id && s.enabled !== false); } catch (_) { }
+  try { onPhone = allPages(JSON.parse(saved || '{}')).find((s) => s.id === p?.id && s.enabled !== false); } catch (_) { }
   if (p?.id && p.enabled !== false && !onPhone) {
     toast(tcv('Save first: {title} is not on the phone yet', { title: p.title || tc('this page') }), true);
     return;
@@ -8770,7 +9015,7 @@ function pagePictureStale(id) {
   return !entry || (entry.failedAt > 0 && Date.now() - entry.failedAt > 5000);
 }
 function savedPageIds() {
-  try { return new Set((JSON.parse(saved || '{}').pages || []).map((p) => p.id)); } catch (_) { return new Set(); }
+  try { return new Set(allPages(JSON.parse(saved || '{}')).map((p) => p.id)); } catch (_) { return new Set(); }
 }
 async function refreshPagePicture(id) {
   const entry = pagePics.get(id) || { refresh: 0 };
@@ -8788,7 +9033,7 @@ async function refreshPagePicture(id) {
   entry.failedAt = failed ? Date.now() : 0;
   if (failed) {
     setTimeout(() => {
-      const wanted = cfg?.pages?.some((x) => x.id === id && x.photoBg?.source === 'image');
+      const wanted = allPages(cfg).some((x) => x.id === id && x.photoBg?.source === 'image');
       if (wanted && pagePics.get(id) === entry && pagePictureStale(id)) refreshPagePicture(id);
     }, 5500);
     return;
@@ -8840,7 +9085,7 @@ function setCrop(look, crop) {
 }
 // the page is looked up by its id: saving or reverting meanwhile replaces the page objects
 function setPageCrop(id, crop) {
-  setCrop(cfg.pages.find((x) => x.id === id)?.photoBg, crop);
+  setCrop(allPages(cfg).find((x) => x.id === id)?.photoBg, crop);
   const row = $('pagePicRow');
   if (row && curPage()?.id === id) row.replaceWith(pagePictureRow(curPage()));
 }

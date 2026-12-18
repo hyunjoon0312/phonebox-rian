@@ -2896,7 +2896,7 @@ let lastHour12 = null;
 export const isPortrait = () => window.innerHeight > window.innerWidth * 1.05;
 
 // Settings › Display › More rows on a tablet. Off by default, so an arranged tablet keeps its 12 × 6 pages.
-const gridOptions = () => ({ tabletRows: cfg.display?.tabletRows === true });
+const gridOptions = () => ({ tabletRows: cfg.display?.tabletRows === true, layoutGrid: cfg.layoutGrid });
 
 function pageLayout(page, viewport, designed) {
   if (!viewport.portrait) return {
@@ -3479,11 +3479,11 @@ export function gotoProcesses(sortTarget = 'cpu') {
 }
 
 export const resolvePage = (ref) => {
-  const n = typeof ref === 'number' ? ref - 1 : /^\d+$/.test(String(ref)) ? +ref - 1 : pages.findIndex((p) => p.id === ref || p.title.toLowerCase() === String(ref).toLowerCase());
+  const n = typeof ref === 'number' ? ref - 1 : /^\d+$/.test(String(ref)) ? +ref - 1 : pages.findIndex((p) => p.id === ref || (p.sourceId && p.sourceId === ref) || p.title.toLowerCase() === String(ref).toLowerCase());
   return n >= 0 && n < pages.length ? n : -1;
 };
 // this device's own home page (Settings › Phones) comes before the global one
-export const homeIndex = () => { const id = cfg.homePage || cfg.display?.homePage; const i = id ? pages.findIndex((p) => p.id === id) : -1; return i >= 0 ? i : 0; };
+export const homeIndex = () => { const id = cfg.homePage || cfg.display?.homePage; const i = id ? pages.findIndex((p) => p.id === id || p.sourceId === id) : -1; return i >= 0 ? i : 0; };
 
 // ================================================================= calm page switching
 // Rules, webhooks and the idle return ask for a page instead of jumping to it. A request waits while you are using the
@@ -3648,7 +3648,7 @@ function rotationPages() {
   const ids = pages.filter((p) => p && p.id && p.enabled !== false).map((p) => p.id);
   const want = dsp().rotationPages;
   // An explicit selection keeps the configured order; without one the panel order wins.
-  const list = want && want.length ? want.filter((id) => ids.includes(id)) : ids;
+  const list = want && want.length ? want.map(id => pages.find(p => p.id === id || p.sourceId === id)?.id).filter(Boolean) : ids;
   return list.length >= 2 ? list : null;
 }
 /** The next page id to step to, or null when a step would have to wait: it is skipped, never queued. */

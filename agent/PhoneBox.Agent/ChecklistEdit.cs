@@ -72,7 +72,7 @@ public static class ChecklistEdit
         // Work on a copy: the live config is shared, and a save may still refuse.
         var (current, liveVersion) = cfg.GetLive();
         var copy = JsonSerializer.Deserialize<AgentConfig>(JsonSerializer.Serialize(current, ConfigStore.WriteOpts), ConfigStore.WriteOpts);
-        var widget = copy?.Pages?.FirstOrDefault(p => p.Id == pageId)?.Widgets?.FirstOrDefault(w => w.Id == widgetId);
+        var widget = copy?.AllPages().FirstOrDefault(p => p.Id == pageId)?.Widgets?.FirstOrDefault(w => w.Id == widgetId);
         if (widget is null) return new(404, "widget not found");
         if (widget.Type != "checklist") return new(400, "option not allowed");
 

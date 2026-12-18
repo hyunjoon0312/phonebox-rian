@@ -19,14 +19,21 @@ const PAD_Y = 27;
 /**
  * @param {number} width viewport width, CSS pixels
  * @param {number} height viewport height, CSS pixels
- * @param {{ tabletRows?: boolean }} [options] tabletRows: Settings › Display › More rows on a tablet (off by default).
+ * @param {{ tabletRows?: boolean, layoutGrid?: {cols:number, rows:number} }} [options] tabletRows: Settings › Display › More rows on a tablet (off by default).
  *   Off, every screen keeps the 12 × 6 page and portrait packs into 6 columns, as before the setting existed.
  * @returns {{ cols: number, rows: number, tablet: boolean, portrait: boolean }}
  */
-export function gridForViewport(width, height, { tabletRows = false } = {}) {
+export function gridForViewport(width, height, { tabletRows = false, layoutGrid } = {}) {
   const w = Math.max(1, Number(width) || 1);
   const h = Math.max(1, Number(height) || 1);
   const portrait = h > w * 1.05;
+  // An explicit device grid is stable across window resizing. Manual upright pages
+  // keep their own 6×12 grid; automatic upright packs into the rotated width.
+  if (Number.isInteger(layoutGrid?.cols) && Number.isInteger(layoutGrid?.rows)) {
+    const cols = Math.max(6, Math.min(18, layoutGrid.cols));
+    const rows = Math.max(4, Math.min(MAX_ROWS, layoutGrid.rows));
+    return { cols: portrait ? rows : cols, rows: portrait ? cols : rows, tablet: Math.min(w, h) >= TABLET_MIN_PX, portrait };
+  }
   const tablet = tabletRows && Math.min(w, h) >= TABLET_MIN_PX;
   // Upright: pack into columns that keep a cell about as wide as on a phone in landscape.
   // A phone stays at 6; a tablet has room for the full 12, so two phone-width widgets sit side by side.

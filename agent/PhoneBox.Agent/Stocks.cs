@@ -67,6 +67,17 @@ public sealed partial class StockService(ConfigStore config, ILogger<StockServic
                 }).Select(g => FetchBatchAsync(g.Key, g.ToArray())));
                 var next = batches.SelectMany(b => b.Quotes).ToDictionary(q => q.Code);
                 foreach (var (code, q) in next) _cache[code] = q;
+                lock (_minuteGate)
+                {
+                    foreach (var code in _overnight.Keys.Except(list).ToList()) _overnight.Remove(code);
+                    foreach (var (code, q) in next)
+                    {
+                        if (q.Session != "overnight") { _overnight.Remove(code); continue; }
+                        if (!_overnight.TryGetValue(code, out var series))
+                            _overnight[code] = series = new OvernightSeries();
+                        series.Add(q);
+                    }
+                }
                 _error = next.Count == list.Length ? null : next.Count == 0 ? "no quotes" : "incomplete quotes";
                 if (_error == null) _updatedAt = now;
                 _symbolsKey = key;
@@ -104,6 +115,8 @@ public sealed partial class StockService(ConfigStore config, ILogger<StockServic
         {
             var now = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
             foreach (var stale in _minutes.Keys.Except(watchlist).ToList()) _minutes.Remove(stale);
+            if (_overnight.TryGetValue(selected, out var series))
+                return Task.FromResult(series.Snapshot());
             if (_minutes.TryGetValue(selected, out var cached) && now - cached.Attempted < 30_000)
                 return cached.Request;
             var previous = cached.Request is { IsCompletedSuccessfully: true } request ? request.Result : null;
@@ -114,6 +127,29 @@ public sealed partial class StockService(ConfigStore config, ILogger<StockServic
     }
 
     public sealed record MinuteResult(List<object[]>? Points, double PrevClose, string Date, long Updated, string? Error);
+    // The US minute provider stops at the end of after-hours. During overnight
+    // trading only plot trades observed by this agent. The exchange session spans
+    // midnight. Store the first trade and one close per minute, in memory only.
+    internal sealed class OvernightSeries
+    {
+        private readonly List<object[]> _points = [];
+        private DateTimeOffset _last;
+        private double _close;
+        public void Add(StockQuote quote)
+        {
+            if (!DateTimeOffset.TryParse(quote.Time, out var time) || time <= _last) return;
+            if (_points.Count > 0 && time.AddHours(-12).Date != _last.AddHours(-12).Date)
+                _points.Clear();
+            string stamp = time.ToString("HHmm", CultureInfo.InvariantCulture);
+            if (_points.Count > 1 && (string)_points[^1][0] == stamp) _points.RemoveAt(_points.Count - 1);
+            _points.Add([stamp, quote.Price]);
+            _last = time;
+            _close = quote.PrevClose;
+        }
+        public MinuteResult Snapshot() => new([.. _points], _close,
+            _last.ToString("yyyyMMdd", CultureInfo.InvariantCulture), _last.ToUnixTimeMilliseconds(), null);
+    }
+    private readonly Dictionary<string, OvernightSeries> _overnight = [];
     private readonly Lock _minuteGate = new();
     private readonly Dictionary<string, (long Attempted, Task<MinuteResult> Request)> _minutes = [];
 
