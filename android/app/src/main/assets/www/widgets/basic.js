@@ -617,8 +617,8 @@ W.stat = {
   create(box, { o }) {
     const m = METRICS[o.metric] || METRICS.cpu;
     const floor = m.rate ? networkScaleFloor(o.netMinKBps) : 0;
-    const ram = o.metric === 'ram';
-    if (ram) box.classList.add('stat-ram');
+    const memory = o.metric === 'ram' || o.metric === 'swap';
+    if (memory || o.metric === 'disk') box.classList.add('stat-capacity');
     const c = color(m.color);
     box.style.setProperty('--c', c);
     const canvas = h('canvas');
@@ -627,16 +627,15 @@ W.stat = {
     const val = h('b', null, '—'), unit = h('small'), sub = h('div', 't-sub', ' ');
     box.append(canvas, lbl, h('div', 't-val', val, unit), sub);
     if (o.metric === 'cpu') bindCpuDetails(box);
-    else if (ram) bindProcessLink(box, 'mem');
+    else if (o.metric === 'ram') bindProcessLink(box, 'mem');
     return {
       update() {
         const s = D.state;
         if (!s) return;
         const load = m.pct?.(s);
-        const [v, u] = ram ? [load == null ? '—' : String(Math.round(load)), tp('%')] : metricText(m, s);
+        const [v, u] = memory ? [load == null ? '—' : String(Math.round(load)), tp('%')] : metricText(m, s);
         val.textContent = v;
         unit.textContent = u;
-        if (o.metric === 'swap') lbl.textContent = load == null ? tp(m.label) : `${tp(m.label)} (${Math.round(load)}%)`;
         sub.replaceChildren(h('bdi', null, m.sub?.(s) || ' '));
         if (!canvas.hidden) chart(canvas, [{ data: hist[m.hist || o.metric] || hist.cpu, color: c, max: Math.max(floor, m.max(s)) }]);
       },

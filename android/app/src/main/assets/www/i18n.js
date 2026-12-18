@@ -17191,6 +17191,17 @@
   for (const [language, labels] of Object.entries(workCatalog)) {
     CATALOG[language] = { ...CATALOG[language], ...Object.fromEntries(workCatalogKeys.map((key, i) => [key, labels[i]])) };
   }
+  const diskUsage = {
+    en: 'Disk usage', tr: 'Disk kullanımı', de: 'Festplattenbelegung', fr: 'Espace disque utilisé',
+    es: 'Uso del disco', it: 'Utilizzo disco', pt: 'Utilização do disco', 'pt-BR': 'Uso do disco',
+    ro: 'Spațiu utilizat pe disc', nl: 'Schijfgebruik', pl: 'Zajętość dysku', ru: 'Использование диска',
+    el: 'Χρήση δίσκου', vi: 'Dung lượng đĩa đã dùng', zh: '磁盘使用量', ja: 'ディスク使用量', ko: '디스크 사용량',
+    id: 'Penggunaan disk', th: 'การใช้พื้นที่ดิสก์', uk: 'Використання диска', hi: 'डिस्क उपयोग',
+    cs: 'Využití disku', ar: 'استخدام القرص', fa: 'فضای مصرفی دیسک', 'zh-Hant': '磁碟使用量',
+  };
+  for (const [lang, text] of Object.entries(diskUsage)) {
+    CATALOG[lang] = { ...CATALOG[lang], 'Disk usage': text };
+  }
   const CLOCK_USAGE_LABEL = {
     en: 'Usage', tr: 'Kullanım', de: 'Verbrauch', fr: 'Utilisation', es: 'Uso', it: 'Uso',
     pt: 'Uso', 'pt-BR': 'Uso', ro: 'Utilizare', nl: 'Verbruik', pl: 'Zużycie', ru: 'Расход',

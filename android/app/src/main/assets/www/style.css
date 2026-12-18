@@ -13,6 +13,7 @@
   --gpu: #84cc16;
   --ram: #a78bfa;
   --swap: #f472b6;
+  --disk: #67d4ff;
   --net: #f59e0b;
   --up: #60a5fa;
   --ok: #22c55e;
@@ -914,11 +915,33 @@ body.offline .w-media.phone-song .offline-msg { display: none; }
 .t-sub { position: relative; font-size: clamp(9.5px, 13cqh, 13px); color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 @container (max-height: 60px) {
   .w-stat .t-sub { display: none; font-size: min(calc(11px * var(--widget-font-scale, 1)), 28cqh); }
-  /* The RAM capacity line is the only place that shows the amount used. */
   .w-stat :is(.t-label, .t-val) { display: inline-block; line-height: 1; }
   .w-stat .t-label { margin-inline-end: 5px; letter-spacing: .04em; }
-  .w-stat.stat-ram .t-sub { display: block; }
   .w-stat .t-val b { font-size: min(calc(18px * var(--widget-font-scale, 1)), 48cqh); }
+}
+
+/* These three tiles need both the percentage and the capacity, even in one row. */
+.w-stat.stat-capacity { line-height: 0; }
+.w-stat.stat-capacity :is(.t-sub, .t-val small) { color: color-mix(in srgb, var(--text) 65%, var(--muted)); }
+.w-stat.stat-capacity .t-val { display: flex; align-items: baseline; line-height: 1.05; }
+body[data-theme="white"] .w-stat .t-val, body[data-theme="white"] .w-stat .t-sub { text-shadow: none; }
+.w-stat.stat-capacity .t-sub {
+  display: block; line-height: 1.15;
+  font-size: min(clamp(11px, 13cqh, 13px) * var(--widget-font-scale, 1), 32cqh, 13cqw);
+}
+.w-stat.stat-capacity .t-label {
+  line-height: 1.1;
+  font-size: min(clamp(9px, 12cqh, 11px) * var(--widget-font-scale, 1), 20cqh, 16cqw);
+}
+@container (min-height: 60px) {
+  .w-stat.stat-capacity .t-sub { font-size: min(clamp(11px, 13cqh, 13px) * var(--widget-font-scale, 1), 20cqh, 12cqw); }
+  .large-type.stat-capacity .t-val b { font-size: min(40cqh, 29cqw, calc(40px * var(--widget-font-scale, 1))); }
+}
+@container (max-height: 60px) {
+  .w-stat.stat-capacity .t-val { display: inline-flex; }
+  .w-stat.stat-capacity .t-label { font-size: min(calc(11px * var(--widget-font-scale, 1)), 30cqh, 10cqw); }
+  .w-stat.stat-capacity .t-val b { font-size: min(calc(18px * var(--widget-font-scale, 1)), 48cqh, 19cqw); }
+  .w-stat.stat-capacity .t-val small { font-size: min(calc(11px * var(--widget-font-scale, 1)), 28cqh, 11cqw); }
 }
 
 /* Focus gap. A short tile shows the duration and the reason for it on one side,
@@ -3349,6 +3372,8 @@ body[data-theme="white"] {
   --cpu: #0f7067;
   --gpu: #4a6810;
   --ram: #6740a2;
+  --swap: #a62d6b;
+  --disk: #046890;
   --net: #825306;
   --up: #245c98;
   --ok: #17613a;
@@ -4763,7 +4788,7 @@ body[data-theme=white] .tiles .queue-row { --surface: white; --tint: 12%; }
   .large-type .obs-time { font-size: min(13cqw, calc(11px * var(--widget-font-scale, 1))); }
 }
 @container (max-height: 125px) {
-  .large-type.w-stat .t-sub { display: none; }
+  .large-type.w-stat:not(.stat-capacity) .t-sub { display: none; }
   .large-type.w-stopwatch .w-title { display: none; }
   .large-type .kp-mini-top { flex-wrap: wrap; row-gap: 3px; }
   .large-type .w-title { font-size: min(17px, calc(11px * var(--widget-font-scale, 1))); }

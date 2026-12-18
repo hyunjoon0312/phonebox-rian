@@ -1676,7 +1676,7 @@ window.PhoneBoxLocaleData = Object.assign(window.PhoneBoxLocaleData || {}, {
       "Meeting timer": "회의 타이머",
       "Memory": "메모리",
       "Memory & disks": "메모리와 디스크",
-      "Metric": "미터법",
+      "Metric": "측정 항목",
       "Metric tile": "시스템 수치",
       "Microphone": "마이크",
       "Microphone gain, mute and live activity.": "마이크 게인, 음소거 및 라이브 활동.",

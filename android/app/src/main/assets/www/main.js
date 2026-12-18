@@ -174,7 +174,7 @@ export let pushVersion = null;
 export const D = { state: null, quotas: null, llamaswap: null, work: null, procs: null, push: {}, weather: null, calendar: null, notes: store.get('notes', []) };
 
 export const HIST = 90;
-export const hist = { timestamp: [], cpu: [], gpu: [], ram: [], swap: [], vram: [], down: [], up: [], ping: [], gputemp: [], cputemp: [], hotspot: [], gpupower: [], gpuclock: [], cpupower: [] };
+export const hist = { timestamp: [], cpu: [], gpu: [], ram: [], swap: [], disk: [], vram: [], down: [], up: [], ping: [], gputemp: [], cputemp: [], hotspot: [], gpupower: [], gpuclock: [], cpupower: [] };
 export const pushHist = (k, v) => { const a = hist[k]; a.push(v ?? null); if (a.length > HIST) a.shift(); };
 // the agent numbers its samples (pc.seq); a state sent again for a media or volume change carries the same one and
 // adds no point, so the charts move once per sample. Agents before seq send none: every state adds a point, as before
@@ -940,6 +940,16 @@ const memText = (m) => `${r1(m.used)} / ${Math.round(m.total)} ${tp('GB')}`;
 export const gpuPower = (g) => (g?.power != null ? `${Math.round(g.power)} ${tp("W")}` : g?.powerPct != null ? tpv('{n}% power', { n: Math.round(g.powerPct) }) : null);
 export const netMax = () => Math.max(1, ...hist.down, ...hist.up) * 1.15;
 
+// A single disk tile follows the startup volume, never the fullest external drive.
+// The agent reports mount points on Unix and drive letters on Windows.
+function systemDisk(s) {
+  const disks = s.pc?.disks;
+  if (!Array.isArray(disks)) return null;
+  const d = disks.find(d => d?.name === '/') || disks.find(d => d?.name === 'C:');
+  return d && Number.isFinite(d.usedGb) && Number.isFinite(d.totalGb) &&
+    d.totalGb > 0 && d.usedGb >= 0 && d.usedGb <= d.totalGb ? d : null;
+}
+
 export const METRICS = {
   cpu: { label: 'CPU', name: 'Processor', color: '--cpu', unit: '%', max: () => 100, val: (s) => s.pc?.cpu,
     sub: (s) => {
@@ -960,8 +970,11 @@ export const METRICS = {
     pct: (s) => (Number.isFinite(s.pc?.ramUsedGb) && s.pc.ramTotalGb > 0 ? (s.pc.ramUsedGb / s.pc.ramTotalGb) * 100 : null),
     sub: (s) => (s.pc?.ramTotalGb > 0 ? `${r1(s.pc.ramUsedGb)} / ${Math.round(s.pc.ramTotalGb)} ${tp('GB')}` : '') },
   swap: { label: 'SWAP', name: 'Swap', color: '--swap', unit: 'GB', max: (s) => s.pc?.swapTotalGb || 1, val: (s) => s.pc?.swapUsedGb, fmt: swapGb,
-    pct: (s) => (s.pc?.swapTotalGb ? (s.pc.swapUsedGb / s.pc.swapTotalGb) * 100 : null),
-    sub: (s) => (s.pc?.swapTotalGb ? `${swapGb(s.pc.swapUsedGb)} / ${swapGb(s.pc.swapTotalGb)} ${tp('GB')}` : tp('No swap')) },
+    pct: (s) => (Number.isFinite(s.pc?.swapUsedGb) && s.pc.swapTotalGb > 0 ? (s.pc.swapUsedGb / s.pc.swapTotalGb) * 100 : null),
+    sub: (s) => (s.pc?.swapTotalGb > 0 ? `${swapGb(s.pc.swapUsedGb)} / ${swapGb(s.pc.swapTotalGb)} ${tp('GB')}` : tp('No swap')) },
+  disk: { label: 'DISK', name: 'DISK', color: '--disk', unit: '%', max: () => 100,
+    val: (s) => { const d = systemDisk(s); return d ? (d.usedGb / d.totalGb) * 100 : null; },
+    sub: (s) => { const d = systemDisk(s); return d ? `${d.usedGb} / ${d.totalGb} ${tp('GB')}` : ''; } },
   vram: { label: 'VRAM', name: 'Video memory', color: '--gpu', unit: '%', max: () => 100,
     val: (s) => { const m = gpuMem(gpuOf(s)); return m ? (m.used / m.total) * 100 : null; },
     sub: (s) => { const m = gpuMem(gpuOf(s)); return m ? memText(m) : tp('No GPU data'); } },
@@ -5396,7 +5409,9 @@ export function applyState(s, replayGen = null) {
       pushHist('ram', pc.ramUsedGb);
       // no swap, or an agent that doesn't measure it (Windows): no samples rather than a measured 0, so a chart shows
       // nothing for it instead of a flat line at zero
-      if (pc.swapTotalGb != null) pushHist('swap', pc.swapUsedGb); else hist.swap.length = 0;
+      if (pc.swapTotalGb > 0) pushHist('swap', pc.swapUsedGb); else hist.swap.length = 0;
+      const disk = METRICS.disk.val(s);
+      if (disk != null) pushHist('disk', disk); else hist.disk.length = 0;
       const mem = gpuMem(pc.gpu);
       pushHist('vram', mem ? (mem.used / mem.total) * 100 : null);
       pushHist('down', pc.netDownBps);
